@@ -838,6 +838,15 @@
                     <label class="block text-sm font-medium text-slate-700 mb-1">Image URL</label>
                     <input type="url" id="inv-form-image" placeholder="https://..." class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
                 </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Category</label>
+                    <input type="text" id="inv-form-category" list="category-suggestions" placeholder="e.g. Cutlery, Stickers, Apparel" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                    <datalist id="category-suggestions"></datalist>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Product Description</label>
+                    <textarea id="inv-form-description" rows="2" placeholder="Short description shown on the storefront..." class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"></textarea>
+                </div>
                 <div class="flex gap-4">
                     <div class="flex-1">
                         <label class="block text-sm font-medium text-slate-700 mb-1">Price ($)</label>
@@ -1310,7 +1319,7 @@
         window.closeModals = () => {
             document.getElementById('modal-backdrop').classList.add('hidden');
             ['inv-form-sku', 'inv-form-name', 'inv-form-image', 'inv-form-price', 'inv-form-location', 'inv-form-floor', 'inv-form-backroom',
-            'user-form-id', 'user-form-name', 'user-form-pin'].forEach(id => {
+            'user-form-id', 'user-form-name', 'user-form-pin', 'inv-form-category', 'inv-form-description'].forEach(id => {
                 const el = document.getElementById(id);
                 if(el) el.value = '';
             });
@@ -1388,13 +1397,15 @@
             const floorStock = parseInt(document.getElementById('inv-form-floor').value) || 0;
             const backroomStock = parseInt(document.getElementById('inv-form-backroom').value) || 0;
             const imageUrl = document.getElementById('inv-form-image').value.trim();
+            const category = document.getElementById('inv-form-category').value.trim();
+            const description = document.getElementById('inv-form-description').value.trim();
 
-            if (!sku || !name || isNaN(price)) {
+            if (!sku || !name || isNaN(price) || !category || !description) {
                 showToast("Please fill all required fields correctly.", "error");
                 return;
             }
 
-            const itemData = { sku, name, price, location, floorStock, backroomStock, imageUrl };
+            const itemData = { sku, name, price, location, floorStock, backroomStock, imageUrl, category, description, updatedAt: serverTimestamp() };
 
             try {
                 await setDoc(doc(inventoryRef, sku), itemData);
@@ -1425,7 +1436,8 @@
             document.getElementById('inv-form-location').value = item.location || '';
             document.getElementById('inv-form-floor').value = item.floorStock || 0;
             document.getElementById('inv-form-backroom').value = item.backroomStock || 0;
-            
+            document.getElementById('inv-form-category').value = item.category || '';
+            document.getElementById('inv-form-description').value = item.description || '';
             openModal('inventory-modal');
         }
 

@@ -70,6 +70,17 @@
 
         <!-- Main Product Grid -->
         <main class="max-w-7xl mx-auto p-6 mt-4">
+            <!-- Search & Category Controls -->
+            <div class="mb-6 space-y-4">
+                <div class="relative max-w-md">
+                    <i class="ph ph-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-lg"></i>
+                    <input type="text" id="store-search" oninput="handleSearch(this.value)" placeholder="Search items by name, description, or SKU..." 
+                        class="w-full pl-10 pr-4 py-2.5 bg-slate-900/90 border border-slate-700 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 shadow-md">
+                </div>
+
+                <!-- Dynamic Category Tabs -->
+                <div id="category-tabs" class="flex flex-wrap gap-2"></div>
+            </div>
             <div id="product-list" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
                 <div class="col-span-full text-center text-slate-500 py-12 animate-pulse">Loading inventory...</div>
             </div>
@@ -233,6 +244,8 @@
             let cart = [];
             let fulfillmentMode = 'shipping'; // 'shipping' | 'pickup'
             let activePromo = null;
+            let selectedCategory = 'All';
+            let searchQuery = '';
 
             const formatMoney = (amt) => `$${parseFloat(amt).toFixed(2)}`;
 
@@ -379,19 +392,60 @@
                 const snapshot = await getDocs(inventoryRef);
                 inventory = [];
                 snapshot.forEach(doc => inventory.push({ id: doc.id, ...doc.data() }));
+                renderCategoryTabs();
                 renderProducts();
+            }
+
+            window.handleSearch = (val) => {
+                searchQuery = val.toLowerCase().trim();
+                renderProducts();
+            };
+
+            window.selectCategory = (cat) => {
+                selectedCategory = cat;
+                renderCategoryTabs();
+                renderProducts();
+            };
+
+            function renderCategoryTabs() {
+                const tabContainer = document.getElementById('category-tabs');
+                const categories = ['All', ...new Set(inventory.map(i => i.category || 'Uncategorized'))];
+
+                tabContainer.innerHTML = categories.map(cat => {
+                    const isActive = selectedCategory === cat;
+                    return `
+                        <button onclick="selectCategory('${cat.replace(/'/g, "\\'")}')" 
+                            class="px-4 py-2 rounded-lg text-xs md:text-sm font-bold uppercase tracking-wider transition-all border ${
+                                isActive 
+                                ? 'bg-blue-600 text-white border-blue-500 shadow-md' 
+                                : 'bg-slate-900/70 text-slate-400 border-slate-700/70 hover:text-white hover:border-slate-500'
+                            }">
+                            ${cat}
+                        </button>
+                    `;
+                }).join('');
             }
 
             function renderProducts() {
                 const grid = document.getElementById('product-list');
                 grid.innerHTML = '';
-                
-                if (inventory.length === 0) {
-                    grid.innerHTML = '<div class="col-span-full text-center text-slate-500 py-12">No products available at this time.</div>';
+
+                const filtered = inventory.filter(item => {
+                    const itemCat = item.category || 'Uncategorized';
+                    const matchesCat = selectedCategory === 'All' || itemCat === selectedCategory;
+                    const matchesSearch = !searchQuery || 
+                        item.name.toLowerCase().includes(searchQuery) ||
+                        item.sku.toLowerCase().includes(searchQuery) ||
+                        (item.description && item.description.toLowerCase().includes(searchQuery));
+                    return matchesCat && matchesSearch;
+                });
+
+                if (filtered.length === 0) {
+                    grid.innerHTML = '<div class="col-span-full text-center text-slate-500 py-12">No matching products found.</div>';
                     return;
                 }
 
-                inventory.forEach(item => {
+                filtered.forEach(item => {
                     let finalPrice = item.price;
                     if (item.modifier && item.modifier.active) {
                         if (item.modifier.type === 'percent') finalPrice = item.price * (1 + (item.modifier.value / 100));
@@ -402,31 +456,33 @@
                     const outOfStock = (item.stock || (item.floorStock || 0) + (item.backroomStock || 0)) <= 0 && !item.isBundle;
 
                     const card = document.createElement('div');
-                    card.className = "bg-slate-800/50 border border-slate-700/50 p-5 rounded-2xl flex flex-col hover:bg-slate-800 transition-colors shadow-lg backdrop-blur-sm";
-                    card.innerHTML = `
-                        <div class="h-48 w-full bg-slate-900 rounded-xl mb-4 overflow-hidden flex items-center justify-center border border-slate-700/50">
-                            ${item.imageUrl 
-                                ? `<img src="${item.imageUrl}" alt="${item.name}" class="object-cover h-full w-full hover:scale-105 transition-transform duration-300">` 
-                                : `<i class="ph ph-image text-5xl text-slate-700"></i>`
-                            }
-                        </div>
-                        <div class="flex-1">
-                            <div class="flex justify-between items-start mb-2">
-                                <h3 class="font-bold text-lg text-white leading-tight">${item.name}</h3>
-                                <span class="bg-slate-900 border border-blue-900 text-blue-400 px-2 py-1 rounded text-sm font-bold font-mono">${formatMoney(finalPrice)}</span>
+                        card.className = "bg-slate-800/50 border border-slate-700/50 p-5 rounded-2xl flex flex-col hover:bg-slate-800 transition-colors shadow-lg backdrop-blur-sm";
+                        card.innerHTML = `
+                            <div class="h-48 w-full bg-slate-900 rounded-xl mb-4 overflow-hidden flex items-center justify-center border border-slate-700/50 relative">
+                                ${item.category ? `<span class="absolute top-2 left-2 bg-slate-900/90 border border-slate-700 text-slate-300 text-[10px] uppercase tracking-wider px-2 py-0.5 rounded">${item.category}</span>` : ''}
+                                ${item.imageUrl 
+                                    ? `<img src="${item.imageUrl}" alt="${item.name}" class="object-cover h-full w-full hover:scale-105 transition-transform duration-300">` 
+                                    : `<i class="ph ph-image text-5xl text-slate-700"></i>`
+                                }
                             </div>
-                            <p class="text-xs text-slate-500 font-mono mb-4">SKU: ${item.sku}</p>
-                        </div>
-                        <button onclick="addToCart('${item.sku}', ${finalPrice})" 
-                            class="w-full py-3 rounded-lg font-bold transition-all flex justify-center items-center gap-2 ${outOfStock ? 'bg-slate-700 text-slate-500 cursor-not-allowed' : 'bg-blue-600 hover:bg-blue-500 text-white shadow-md'}"
-                            ${outOfStock ? 'disabled' : ''}>
-                            <i class="ph ${outOfStock ? 'ph-prohibit' : 'ph-shopping-cart-simple'} text-xl"></i>
-                            ${outOfStock ? 'Out of Stock' : 'Add to Cart'}
-                        </button>
-                    `;
-                    grid.appendChild(card);
-                });
-            }
+                            <div class="flex-1">
+                                <div class="flex justify-between items-start mb-2 gap-2">
+                                    <h3 class="font-bold text-lg text-white leading-tight">${item.name}</h3>
+                                    <span class="bg-slate-900 border border-blue-900 text-blue-400 px-2 py-1 rounded text-sm font-bold font-mono shrink-0">${formatMoney(finalPrice)}</span>
+                                </div>
+                                ${item.description ? `<p class="text-xs text-slate-300 leading-relaxed mb-3">${item.description}</p>` : ''}
+                                <p class="text-xs text-slate-500 font-mono mb-4">SKU: ${item.sku}</p>
+                            </div>
+                            <button onclick="addToCart('${item.sku}', ${finalPrice})" 
+                                class="w-full py-3 rounded-lg font-bold transition-all flex justify-center items-center gap-2 ${outOfStock ? 'bg-slate-700 text-slate-500 cursor-not-allowed' : 'bg-blue-600 hover:bg-blue-500 text-white shadow-md'}"
+                                ${outOfStock ? 'disabled' : ''}>
+                                <i class="ph ${outOfStock ? 'ph-prohibit' : 'ph-shopping-cart-simple'} text-xl"></i>
+                                ${outOfStock ? 'Out of Stock' : 'Add to Cart'}
+                            </button>
+                        `;
+                        grid.appendChild(card);
+                    });
+                }
 
             window.addToCart = (sku, price) => {
                 const item = inventory.find(i => i.sku === sku);
