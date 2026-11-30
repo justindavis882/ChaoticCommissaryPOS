@@ -209,74 +209,7 @@
 
     <!-- Main Content -->
     <main class="flex-1 flex flex-col h-full overflow-hidden relative">
-        <!-- VIEW: DISCOUNTS -->
-<section id="view-discounts" class="view-section">
-    <div class="flex flex-col lg:flex-row gap-6">
-        <!-- Left: Create Promo Form -->
-        <div class="w-full lg:w-1/3 bg-white rounded-xl shadow-sm border border-slate-200 p-6 h-fit">
-            <h3 class="text-lg font-semibold text-slate-800 mb-4">Create Promo Code</h3>
-            <div class="space-y-4">
-                <div>
-                    <label class="block text-sm font-medium text-slate-700 mb-1">Promo Code</label>
-                    <input type="text" id="disc-code" placeholder="e.g. WELCOME10" class="w-full px-3 py-2 border border-slate-300 rounded-lg uppercase font-mono focus:ring-2 focus:ring-blue-500 outline-none">
-                </div>
-                <div class="flex gap-3">
-                    <div class="flex-1">
-                        <label class="block text-sm font-medium text-slate-700 mb-1">Type</label>
-                        <select id="disc-type" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
-                            <option value="percent">Percent (%)</option>
-                            <option value="flat">Flat ($)</option>
-                            <option value="free_shipping">Free Shipping</option>
-                        </select>
-                    </div>
-                    <div class="w-28">
-                        <label class="block text-sm font-medium text-slate-700 mb-1">Value</label>
-                        <input type="number" id="disc-value" step="0.01" placeholder="10" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
-                    </div>
-                </div>
-                <div class="flex gap-3">
-                    <div class="flex-1">
-                        <label class="block text-sm font-medium text-slate-700 mb-1">Min Subtotal ($)</label>
-                        <input type="number" id="disc-min-sub" step="0.01" value="0" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
-                    </div>
-                    <div class="flex-1">
-                        <label class="block text-sm font-medium text-slate-700 mb-1">Min Items</label>
-                        <input type="number" id="disc-min-items" value="0" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
-                    </div>
-                </div>
-                <div class="flex gap-3">
-                    <div class="flex-1">
-                        <label class="block text-sm font-medium text-slate-700 mb-1">Expires (Optional)</label>
-                        <input type="date" id="disc-expires" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
-                    </div>
-                    <div class="w-28">
-                        <label class="block text-sm font-medium text-slate-700 mb-1">Max Uses</label>
-                        <input type="number" id="disc-max-uses" placeholder="∞" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
-                    </div>
-                </div>
-                <button onclick="saveDiscount()" class="w-full bg-blue-600 hover:bg-blue-700 text-white py-3 rounded-lg font-bold transition-colors shadow-sm">
-                    Save Promo Code
-                </button>
-            </div>
-        </div>
-
-        <!-- Right: Active Codes Table -->
-        <div class="flex-1 bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden h-fit">
-            <table class="w-full text-left border-collapse">
-                <thead class="bg-slate-50 border-b border-slate-200">
-                    <tr>
-                        <th class="py-3 px-4 font-semibold text-sm text-slate-600">Code</th>
-                        <th class="py-3 px-4 font-semibold text-sm text-slate-600">Offer</th>
-                        <th class="py-3 px-4 font-semibold text-sm text-slate-600">Rules</th>
-                        <th class="py-3 px-4 font-semibold text-sm text-slate-600 text-center">Uses</th>
-                        <th class="py-3 px-4 font-semibold text-sm text-slate-600 text-right">Action</th>
-                    </tr>
-                </thead>
-                <tbody id="discounts-tbody" class="divide-y divide-slate-200"></tbody>
-            </table>
-        </div>
-    </div>
-</section>
+       
         <!-- Header -->
         <header class="bg-white border-b border-slate-200 h-16 flex items-center px-8 shadow-sm flex-shrink-0 justify-between">
             <h2 id="view-title" class="text-xl font-semibold text-slate-800">Inventory Management</h2>
@@ -747,6 +680,7 @@
                                 <option value="eod">End of Day (Z-Report) & Drawer Reconcile</option>
                                 <option value="reorder">Reorder Stock Projections</option>
                                 <option value="hourly">Hourly Sales Velocity</option>
+                                <option value="inventory">Inventory CSV</option>
                             </select>
                         </div>
                         <div>
@@ -2708,9 +2642,17 @@
             }
         }
 
-        // --- REPORTS LOGIC ---
-        window.runReport = async () => {
+       window.runReport = async () => {
             const type = document.getElementById('report-type').value;
+
+            // Handle Inventory CSV immediately without requiring date inputs
+            if (type === 'inventory') {
+                showToast("Generating Inventory CSV...", "info");
+                await fetchInventory();
+                generateInventoryCSV();
+                return;
+            }
+
             const startVal = document.getElementById('report-start').value;
             const endVal = document.getElementById('report-end').value;
 
@@ -2721,11 +2663,9 @@
 
             showToast("Compiling analytics...", "info");
 
-            // Force a fresh fetch so we have the absolute latest sales and stock data
             await fetchReceipts();
             await fetchInventory();
 
-            // Explicitly parse as local time instead of UTC to fix day-shifting
             const [sYear, sMonth, sDay] = startVal.split('-');
             const startDate = new Date(sYear, sMonth - 1, sDay, 0, 0, 0, 0);
             
@@ -3062,6 +3002,63 @@
             printArea.classList.remove('hidden');
             window.print();
             printArea.classList.add('hidden');
+        }
+
+        function generateInventoryCSV() {
+            // Helper to wrap text in quotes and escape internal quotes
+            const escapeCSV = (val) => {
+                if (val === null || val === undefined) return '""';
+                const str = String(val).replace(/"/g, '""');
+                return `"${str}"`;
+            };
+
+            const headers = [
+                "SKU",
+                "Item Name",
+                "Category",
+                "Description",
+                "Price",
+                "Floor Stock",
+                "Backroom Stock",
+                "Total Stock",
+                "Location",
+                "Image URL"
+            ];
+
+            const rows = state.inventory.map(item => {
+                const floor = item.floorStock || 0;
+                const backroom = item.backroomStock || 0;
+                const total = floor + backroom;
+
+                return [
+                    escapeCSV(item.sku),
+                    escapeCSV(item.name),
+                    escapeCSV(item.category || ''),
+                    escapeCSV(item.description || ''),
+                    (parseFloat(item.price) || 0).toFixed(2),
+                    floor,
+                    backroom,
+                    total,
+                    escapeCSV(item.location || ''),
+                    escapeCSV(item.imageUrl || '')
+                ].join(',');
+            });
+
+            const csvContent = [headers.join(','), ...rows].join('\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+
+            // Create a temporary link to trigger download
+            const today = new Date().toISOString().split('T')[0];
+            const link = document.createElement('a');
+            link.href = url;
+            link.setAttribute('download', `inventory-report-${today}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+
+            showToast("Inventory CSV downloaded!", "success");
         }
 
         // --- AUDIT LOGIC ---
