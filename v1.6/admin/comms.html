@@ -1,0 +1,1065 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Team Comms | Chaotic Commissary</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <link rel="icon" type="image/png" href="logo.png">
+    <link rel="apple-touch-icon" href="logo.png">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700;800&display=swap');
+
+        body {
+            font-family: 'JetBrains Mono', monospace;
+            background-color: #05001F;
+            color: #e2e8f0;
+            overflow: hidden;
+        }
+
+        .bg-logo {
+            position: fixed;
+            bottom: -5%;
+            right: -5%;
+            width: 900px;
+            height: 900px;
+            background-image: url('logo.png');
+            background-size: contain;
+            background-repeat: no-repeat;
+            background-position: bottom right;
+            opacity: 0.08;
+            z-index: -1;
+            pointer-events: none;
+        }
+
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.5); }
+        ::-webkit-scrollbar-thumb { background: #3b82f6; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #60a5fa; }
+
+        #toast {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            transform: translateY(100px) translateX(-50%);
+            opacity: 0;
+            pointer-events: none;
+        }
+        #toast.show {
+            transform: translateY(0) translateX(-50%);
+            opacity: 1;
+        }
+    </style>
+</head>
+<body class="flex h-screen w-screen overflow-hidden relative">
+    <div class="bg-logo"></div>
+
+    <!-- PIN LOCK SCREEN -->
+    <div id="comms-lock-screen" class="fixed inset-0 bg-[#05001F]/95 backdrop-blur-md z-50 flex flex-col justify-center items-center p-4 transition-opacity duration-300">
+        <div class="text-center bg-slate-900/95 p-8 md:p-10 rounded-2xl shadow-2xl border border-teal-800/60 w-full max-w-sm">
+            <div class="w-16 h-16 rounded-2xl bg-teal-600/20 border border-teal-500/50 flex items-center justify-center mx-auto mb-4">
+                <i class="ph-fill ph-chats-circle text-4xl text-teal-400"></i>
+            </div>
+            <h1 class="text-2xl font-extrabold text-white tracking-tight uppercase mb-1">Team Comms</h1>
+            <p class="text-teal-300/90 mb-6 text-xs uppercase tracking-wider font-bold">Enter Employee PIN</p>
+
+            <input type="password" id="comms-pin-input" maxlength="8"
+                class="w-full text-center text-3xl p-4 rounded-xl tracking-[0.5em] mb-4 bg-slate-950 text-teal-400 border-2 border-slate-700 focus:border-teal-500 outline-none font-mono"
+                placeholder="••••">
+
+            <div class="text-xs text-slate-500 space-y-3 mt-2">
+                <div>Press <kbd class="bg-slate-800 text-slate-300 px-1.5 py-0.5 rounded border border-slate-700">ENTER</kbd> to Sign In</div>
+                <button type="button" onclick="window.location.href='dash.html'"
+                    class="w-full py-2.5 px-4 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white rounded-xl font-bold border border-slate-700 transition-colors">
+                    Return to Gateway
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- SIDEBAR: CHANNELS -->
+    <aside id="sidebar" class="w-72 bg-slate-950/95 border-r border-blue-900/40 text-slate-300 flex flex-col h-full shadow-2xl z-20 flex-shrink-0">
+        <div class="p-4 flex items-center justify-between border-b border-slate-800">
+            <div class="flex items-center gap-2.5">
+                <i class="ph-fill ph-chats-teardrop text-2xl text-teal-400"></i>
+                <div>
+                    <h1 class="text-sm font-extrabold text-white tracking-wide uppercase">Team Comms</h1>
+                    <span class="text-[10px] text-slate-500 uppercase">Zero-Storage Mesh</span>
+                </div>
+            </div>
+            <button onclick="lockComms()" class="text-slate-400 hover:text-red-400 p-1.5 rounded-lg bg-slate-900 border border-slate-800" title="Sign Out">
+                <i class="ph ph-sign-out text-base"></i>
+            </button>
+        </div>
+
+        <!-- Manager/Admin Only: Create Channel Button -->
+        <div id="manager-channel-controls" class="hidden p-3 border-b border-slate-800/80">
+            <button onclick="openChannelModal()" class="w-full bg-teal-600 hover:bg-teal-500 text-white py-2 px-3 rounded-xl font-extrabold text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-colors shadow">
+                <i class="ph ph-plus-circle text-base"></i> New Channel
+            </button>
+        </div>
+
+        <!-- Channel Lists -->
+        <div class="flex-1 overflow-y-auto p-3 space-y-5 text-xs">
+            <div>
+                <div class="px-2 mb-1.5 text-[10px] font-extrabold uppercase tracking-wider text-slate-500">Core Channels</div>
+                <div id="core-channels-list" class="space-y-1"></div>
+            </div>
+
+            <div id="custom-channels-section" class="hidden">
+                <div class="px-2 mb-1.5 text-[10px] font-extrabold uppercase tracking-wider text-slate-500">Team Channels</div>
+                <div id="custom-channels-list" class="space-y-1"></div>
+            </div>
+
+            <div>
+                <div class="px-2 mb-1.5 text-[10px] font-extrabold uppercase tracking-wider text-slate-500 flex items-center justify-between">
+                    <span id="private-section-label">Direct to Managers</span>
+                    <i class="ph ph-lock-simple text-amber-400"></i>
+                </div>
+                <div id="private-channels-list" class="space-y-1"></div>
+            </div>
+        </div>
+
+        <!-- User Badge & Gateway Link -->
+        <div class="p-3 border-t border-slate-800 space-y-2 bg-slate-950">
+            <div class="flex items-center justify-between px-2 py-1.5 rounded-xl bg-slate-900 border border-slate-800">
+                <div class="truncate pr-2">
+                    <div id="current-user-name" class="font-extrabold text-white text-xs truncate">Not Signed In</div>
+                    <div id="current-user-role" class="text-[10px] uppercase font-bold text-teal-400">Role</div>
+                </div>
+                <span class="h-2.5 w-2.5 rounded-full bg-emerald-500 flex-shrink-0"></span>
+            </div>
+            <button onclick="window.location.href='dash.html'" class="w-full bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white py-2 px-3 rounded-xl border border-slate-700 text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 transition-colors">
+                <i class="ph ph-arrow-left"></i> Gateway
+            </button>
+        </div>
+    </aside>
+
+    <!-- MAIN CHAT AREA -->
+    <main class="flex-1 flex flex-col h-full overflow-hidden relative">
+        <!-- Header -->
+        <header class="bg-slate-900/85 backdrop-blur-md border-b border-blue-900/50 h-16 flex items-center px-6 shadow-lg flex-shrink-0 justify-between">
+            <div class="flex items-center gap-3 min-w-0">
+                <div id="active-channel-icon" class="w-9 h-9 rounded-xl bg-teal-950 border border-teal-700/60 flex items-center justify-center text-teal-400 flex-shrink-0">
+                    <i class="ph-fill ph-hash text-lg"></i>
+                </div>
+                <div class="min-w-0">
+                    <h2 id="active-channel-title" class="text-base md:text-lg font-extrabold text-white uppercase tracking-tight truncate">Select a Channel</h2>
+                    <p id="active-channel-desc" class="text-[11px] text-slate-400 truncate">Real-time team communication</p>
+                </div>
+            </div>
+
+            <div id="active-channel-actions" class="flex items-center gap-2 flex-shrink-0"></div>
+            <div class="flex items-center gap-2 flex-shrink-0">
+                <button id="notif-toggle-btn" onclick="toggleNotifications()"
+                    class="bg-slate-800 hover:bg-slate-700 text-slate-300 px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-700 flex items-center gap-1.5 transition-colors"
+                    title="Enable or Mute Push Notifications">
+                    <i id="notif-icon" class="ph ph-bell-slash text-base text-amber-400"></i>
+                    <span id="notif-label" class="hidden sm:inline">Alerts Off</span>
+                </button>
+                <div id="active-channel-actions" class="flex items-center gap-2"></div>
+            </div>
+        </header>
+
+        <!-- Messages Feed -->
+        <div id="messages-container" class="flex-1 overflow-y-auto p-6 space-y-4">
+            <div class="h-full flex flex-col items-center justify-center text-slate-500 text-xs">
+                <i class="ph ph-chat-teardrop-dots text-4xl mb-2 text-slate-600"></i>
+                <p>Select a channel on the left to view messages.</p>
+            </div>
+        </div>
+
+        <!-- Low-Data Image Attachment Preview Bar -->
+        <div id="attachment-preview-bar" class="hidden px-6 py-2.5 bg-slate-900 border-t border-slate-800 flex items-center justify-between text-xs">
+            <div class="flex items-center gap-3">
+                <img id="attachment-thumb" src="" alt="Preview" class="w-10 h-10 object-cover rounded-lg border border-slate-700 bg-slate-950">
+                <div>
+                    <div class="font-bold text-emerald-400" id="attachment-label">Image Ready (Low-Data Compressed)</div>
+                    <div class="text-[10px] text-slate-400" id="attachment-size">0 KB • Stored inline (Zero Storage Fee)</div>
+                </div>
+            </div>
+            <button onclick="clearAttachment()" class="text-red-400 hover:bg-red-950 px-2.5 py-1 rounded-lg font-bold">Remove</button>
+        </div>
+
+        <!-- Message Composer -->
+        <footer id="composer-area" class="p-4 bg-slate-950/90 border-t border-slate-800 flex-shrink-0 hidden">
+            <form id="message-form" class="flex items-end gap-2.5 max-w-6xl mx-auto">
+                <!-- Hidden File Input for Auto-Compressed Micro-Images -->
+                <input type="file" id="micro-image-input" accept="image/*" class="hidden">
+
+                <button type="button" onclick="document.getElementById('micro-image-input').click()"
+                    class="p-3 bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-teal-400 rounded-xl border border-slate-700 transition-colors flex-shrink-0"
+                    title="Attach Low-Res Image (Auto-Compressed <40KB)">
+                    <i class="ph ph-image text-xl"></i>
+                </button>
+
+                <button type="button" onclick="promptImageUrl()"
+                    class="p-3 bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-blue-400 rounded-xl border border-slate-700 transition-colors flex-shrink-0"
+                    title="Embed External Image Link (Zero KB)">
+                    <i class="ph ph-link text-xl"></i>
+                </button>
+
+                <div class="flex-1 relative">
+                    <textarea id="message-input" rows="1" placeholder="Type a message to the team..."
+                        class="w-full px-4 py-3 bg-slate-900 border border-slate-700 focus:border-teal-500 rounded-xl text-sm text-white placeholder-slate-500 outline-none resize-none max-h-32"></textarea>
+                </div>
+
+                <button type="submit"
+                    class="px-5 py-3 bg-teal-600 hover:bg-teal-500 text-white rounded-xl font-extrabold text-xs uppercase tracking-wider transition-colors shadow-lg flex items-center gap-2 flex-shrink-0">
+                    <span>Send</span>
+                    <i class="ph-fill ph-paper-plane-right text-base"></i>
+                </button>
+            </form>
+        </footer>
+    </main>
+
+    <!-- MODAL: CREATE / EDIT CHANNEL (MANAGERS & ADMINS ONLY) -->
+    <div id="channel-modal" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-40 hidden flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden">
+            <div class="p-5 border-b border-slate-800 flex justify-between items-center bg-slate-950/60">
+                <h3 id="channel-modal-title" class="font-extrabold text-base text-white uppercase">Create Channel</h3>
+                <button onclick="closeChannelModal()" class="text-slate-400 hover:text-white"><i class="ph ph-x text-xl"></i></button>
+            </div>
+            <div class="p-5 space-y-4 text-xs max-h-[75vh] overflow-y-auto">
+                <input type="hidden" id="chan-form-id">
+                <div>
+                    <label class="block font-bold uppercase text-slate-400 mb-1">Channel Name *</label>
+                    <input type="text" id="chan-form-name" placeholder="e.g. weekend-events or stock-alerts"
+                        class="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-white focus:border-teal-500 outline-none">
+                </div>
+                <div>
+                    <label class="block font-bold uppercase text-slate-400 mb-1">Topic / Description</label>
+                    <input type="text" id="chan-form-desc" placeholder="What is this channel used for?"
+                        class="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-white focus:border-teal-500 outline-none">
+                </div>
+                <div>
+                    <label class="block font-bold uppercase text-slate-400 mb-2">Subscribed Team Members</label>
+                    <p class="text-[11px] text-slate-400 mb-2">Admins & Managers automatically see all channels. Check Cashiers/Stockers who should access this channel:</p>
+                    <div id="chan-subscribers-list" class="space-y-1.5 max-h-48 overflow-y-auto bg-slate-950 p-3 rounded-xl border border-slate-800"></div>
+                </div>
+            </div>
+            <div class="p-4 border-t border-slate-800 bg-slate-950/60 flex justify-end gap-2">
+                <button onclick="closeChannelModal()" class="px-4 py-2 text-slate-300 font-bold text-xs uppercase bg-slate-800 hover:bg-slate-700 rounded-xl">Cancel</button>
+                <button onclick="saveChannel()" class="px-5 py-2 bg-teal-600 hover:bg-teal-500 text-white font-extrabold text-xs uppercase rounded-xl">Save Channel</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: EDIT MESSAGE -->
+    <div id="edit-msg-modal" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-40 hidden flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl w-full max-w-md overflow-hidden">
+            <div class="p-5 border-b border-slate-800 flex justify-between items-center bg-slate-950/60">
+                <h3 class="font-extrabold text-base text-white uppercase">Edit Message</h3>
+                <button onclick="closeEditMsgModal()" class="text-slate-400 hover:text-white"><i class="ph ph-x text-xl"></i></button>
+            </div>
+            <div class="p-5 space-y-3 text-xs">
+                <input type="hidden" id="edit-msg-id">
+                <label class="block font-bold uppercase text-slate-400">Message Text</label>
+                <textarea id="edit-msg-text" rows="4" class="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-sm text-white focus:border-teal-500 outline-none"></textarea>
+            </div>
+            <div class="p-4 border-t border-slate-800 bg-slate-950/60 flex justify-end gap-2">
+                <button onclick="closeEditMsgModal()" class="px-4 py-2 text-slate-300 font-bold text-xs uppercase bg-slate-800 rounded-xl">Cancel</button>
+                <button onclick="submitEditMessage()" class="px-5 py-2 bg-blue-600 hover:bg-blue-500 text-white font-extrabold text-xs uppercase rounded-xl">Update Message</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- TOAST -->
+    <div id="toast" class="fixed bottom-6 left-1/2 bg-slate-800 text-white px-6 py-3 rounded-xl shadow-2xl text-sm font-bold z-50 flex items-center gap-3 border border-slate-700">
+        <i id="toast-icon" class="ph ph-info text-lg"></i>
+        <span id="toast-msg">Message</span>
+    </div>
+
+    <!-- FIREBASE SDK -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import {
+            getFirestore, collection, doc, getDocs, setDoc, addDoc, updateDoc, deleteDoc,
+            onSnapshot, query, where, orderBy, serverTimestamp
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-pos-app';
+        const firebaseConfig = {
+            apiKey: "AIzaSyDuFg74Dvh8FydVdnvKlhShWTHq7SZASC0",
+            authDomain: "chaotic-commissary.firebaseapp.com",
+            projectId: "chaotic-commissary",
+            storageBucket: "chaotic-commissary.firebasestorage.app",
+            messagingSenderId: "282428310882",
+            appId: "1:282428310882:web:226ebc367cc69c296cd83b",
+            measurementId: "G-9S32HHN1Y2"
+        };
+        const customAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        // Shared Ecosystem Collections
+        const accountsRef = collection(db, 'artifacts', appId, 'public', 'data', 'accounts');
+        const channelsRef = collection(db, 'artifacts', appId, 'public', 'data', 'comms_channels');
+        const messagesRef = collection(db, 'artifacts', appId, 'public', 'data', 'comms_messages');
+
+        let currentUser = null;
+        let allEmployees = [];
+        let allChannels = [];
+        let activeChannel = null;
+        let unsubscribeMessages = null;
+        let unsubscribeChannels = null;
+        let pendingImagePayload = null; // Holds either a tiny DataURL (<45KB) or external URL
+
+        // Helpers
+        const isLeadership = (user = currentUser) => {
+            if (!user) return false;
+            const dept = (user.department || '').toLowerCase();
+            return dept === 'admin' || dept === 'manager';
+        };
+
+        window.showToast = (message, type = 'info') => {
+            const toast = document.getElementById('toast');
+            const icon = document.getElementById('toast-icon');
+            document.getElementById('toast-msg').textContent = message;
+
+            if (type === 'error') {
+                toast.className = 'fixed bottom-6 left-1/2 bg-red-600 text-white px-6 py-3 rounded-xl shadow-2xl text-sm font-bold z-50 flex items-center gap-3 border border-red-500';
+                icon.className = 'ph ph-warning-circle text-lg';
+            } else if (type === 'success') {
+                toast.className = 'fixed bottom-6 left-1/2 bg-emerald-600 text-white px-6 py-3 rounded-xl shadow-2xl text-sm font-bold z-50 flex items-center gap-3 border border-emerald-500';
+                icon.className = 'ph ph-check-circle text-lg';
+            } else {
+                toast.className = 'fixed bottom-6 left-1/2 bg-slate-800 text-white px-6 py-3 rounded-xl shadow-2xl text-sm font-bold z-50 flex items-center gap-3 border border-slate-700';
+                icon.className = 'ph ph-info text-lg';
+            }
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 3000);
+        };
+
+        const escapeHtml = (str) => {
+            const div = document.createElement('div');
+            div.textContent = str ?? '';
+            return div.innerHTML;
+        };
+
+        async function initApp() {
+            try {
+                if (customAuthToken) await signInWithCustomToken(auth, customAuthToken);
+                else await signInAnonymously(auth);
+                document.getElementById('comms-pin-input').focus();
+            } catch (err) {
+                console.error(err);
+                showToast("Database connection error.", "error");
+            }
+        }
+
+        // --- PIN LOGIN ---
+        document.getElementById('comms-pin-input').addEventListener('keydown', async (e) => {
+            if (e.key !== 'Enter') return;
+            const pinInput = e.target;
+            const pin = pinInput.value.trim();
+            if (!pin) return;
+
+            pinInput.disabled = true;
+            showToast("Verifying PIN...", "info");
+
+            try {
+                const snap = await getDocs(accountsRef);
+                allEmployees = [];
+                let matched = null;
+
+                snap.forEach(d => {
+                    const emp = { id: d.id, ...d.data() };
+                    allEmployees.push(emp);
+                    if (emp.pin === pin) matched = emp;
+                });
+
+                if (!matched) {
+                    showToast("Invalid PIN.", "error");
+                    pinInput.value = '';
+                    pinInput.disabled = false;
+                    pinInput.focus();
+                    return;
+                }
+
+                currentUser = matched;
+                const displayName = currentUser.preferredName || currentUser.name || 'Team Member';
+                document.getElementById('current-user-name').textContent = displayName;
+                document.getElementById('current-user-role').textContent = currentUser.department || 'Staff';
+
+                if (isLeadership()) {
+                    document.getElementById('manager-channel-controls').classList.remove('hidden');
+                    document.getElementById('private-section-label').textContent = 'Private Staff Threads';
+                } else {
+                    document.getElementById('manager-channel-controls').classList.add('hidden');
+                    document.getElementById('private-section-label').textContent = 'Direct to Managers';
+                }
+
+                await ensureCoreChannels();
+                subscribeToChannels();
+                startGlobalNotificationListener();
+
+                const lockScreen = document.getElementById('comms-lock-screen');
+                lockScreen.classList.add('opacity-0', 'pointer-events-none');
+                setTimeout(() => lockScreen.style.display = 'none', 300);
+
+                showToast(`Signed in as ${displayName}`, "success");
+            } catch (err) {
+                console.error(err);
+                showToast("Login failed.", "error");
+            } finally {
+                pinInput.disabled = false;
+            }
+        });
+
+        window.lockComms = () => {
+            if (unsubscribeMessages) unsubscribeMessages();
+            if (unsubscribeChannels) unsubscribeChannels();
+            if (unsubscribeGlobalNotifs) unsubscribeGlobalNotifs();
+            currentUser = null;
+            activeChannel = null;
+            const lockScreen = document.getElementById('comms-lock-screen');
+            lockScreen.style.display = 'flex';
+            lockScreen.classList.remove('opacity-0', 'pointer-events-none');
+            const pinInput = document.getElementById('comms-pin-input');
+            pinInput.value = '';
+            pinInput.focus();
+        };
+
+        // --- AUTO-PROVISION CORE & PRIVATE CHANNELS ---
+        async function ensureCoreChannels() {
+            const snap = await getDocs(channelsRef);
+            const existingIds = new Set();
+            snap.forEach(d => existingIds.add(d.id));
+
+            // 1. All Team Members Channel
+            if (!existingIds.has('all-team')) {
+                await setDoc(doc(channelsRef, 'all-team'), {
+                    name: 'All Team Members',
+                    description: 'Store-wide announcements, shift swaps, and general team chat.',
+                    type: 'all',
+                    isSystem: true,
+                    subscribers: [],
+                    createdAt: serverTimestamp()
+                });
+            }
+
+            // 2. Managers Only Channel
+            if (!existingIds.has('managers-only')) {
+                await setDoc(doc(channelsRef, 'managers-only'), {
+                    name: 'Managers Only',
+                    description: 'Private leadership coordination, audit notes, and escalations.',
+                    type: 'managers',
+                    isSystem: true,
+                    subscribers: [],
+                    createdAt: serverTimestamp()
+                });
+            }
+
+            // 3. Private User-to-Managers Channel for each non-manager employee
+            for (const emp of allEmployees) {
+                if (!isLeadership(emp)) {
+                    const privId = `priv-${emp.id}`;
+                    const empName = emp.preferredName || emp.name || 'Employee';
+                    if (!existingIds.has(privId)) {
+                        await setDoc(doc(channelsRef, privId), {
+                            name: `${empName} ↔ Managers`,
+                            description: `Private direct channel between ${empName} and Store Management.`,
+                            type: 'private_dm',
+                            ownerUserId: emp.id,
+                            isSystem: true,
+                            subscribers: [emp.id],
+                            createdAt: serverTimestamp()
+                        });
+                    }
+                }
+            }
+        }
+
+        // --- REAL-TIME CHANNEL LISTENER ---
+        function subscribeToChannels() {
+            if (unsubscribeChannels) unsubscribeChannels();
+
+            unsubscribeChannels = onSnapshot(channelsRef, (snapshot) => {
+                allChannels = [];
+                snapshot.forEach(d => allChannels.push({ id: d.id, ...d.data() }));
+
+                // Filter visible channels based on RBAC
+                const visible = allChannels.filter(ch => {
+                    if (isLeadership()) return true; // Admins & Managers see ALL channels
+                    if (ch.type === 'all') return true;
+                    if (ch.type === 'managers') return false;
+                    if (ch.type === 'private_dm') return ch.ownerUserId === currentUser.id;
+                    if (ch.type === 'custom') return Array.isArray(ch.subscribers) && ch.subscribers.includes(currentUser.id);
+                    return false;
+                });
+
+                renderChannelSidebar(visible);
+
+                // Auto-select All Team Members on initial login or if active channel was deleted
+                if (!activeChannel || !visible.some(c => c.id === activeChannel.id)) {
+                    const defaultChan = visible.find(c => c.id === 'all-team') || visible[0];
+                    if (defaultChan) selectChannel(defaultChan.id);
+                } else {
+                    const updatedActive = visible.find(c => c.id === activeChannel.id);
+                    if (updatedActive) {
+                        activeChannel = updatedActive;
+                        updateChannelHeader();
+                    }
+                }
+            });
+        }
+
+        let unsubscribeGlobalNotifs = null;
+        let notificationsEnabled = localStorage.getItem('cc_comms_notifs') === 'true';
+        const sessionStartEpoch = Math.floor(Date.now() / 1000);
+        const notifiedMessageIds = new Set();
+
+        // Register Service Worker & listen for notification clicks while app is open
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('../sw.js').catch(console.warn);
+            navigator.serviceWorker.addEventListener('message', (event) => {
+                if (event.data?.type === 'OPEN_CHANNEL' && event.data.channelId) {
+                    window.selectChannel(event.data.channelId);
+                }
+            });
+        }
+
+        function updateNotificationButtonUI() {
+            const icon = document.getElementById('notif-icon');
+            const label = document.getElementById('notif-label');
+            if (!icon || !label) return;
+
+            const granted = ('Notification' in window) && Notification.permission === 'granted' && notificationsEnabled;
+            if (granted) {
+                icon.className = 'ph-fill ph-bell-ringing text-base text-emerald-400';
+                label.textContent = 'Alerts On';
+            } else {
+                icon.className = 'ph ph-bell-slash text-base text-amber-400';
+                label.textContent = 'Alerts Off';
+            }
+        }
+
+        window.toggleNotifications = async () => {
+            if (!('Notification' in window)) {
+                return showToast("This browser does not support OS notifications.", "error");
+            }
+
+            if (Notification.permission === 'denied') {
+                return showToast("Notifications are blocked in Windows/Android browser settings.", "error");
+            }
+
+            if (Notification.permission !== 'granted') {
+                const perm = await Notification.requestPermission();
+                if (perm !== 'granted') {
+                    notificationsEnabled = false;
+                    localStorage.setItem('cc_comms_notifs', 'false');
+                    updateNotificationButtonUI();
+                    return showToast("Permission denied for notifications.", "error");
+                }
+                notificationsEnabled = true;
+            } else {
+                notificationsEnabled = !notificationsEnabled;
+            }
+
+            localStorage.setItem('cc_comms_notifs', String(notificationsEnabled));
+            updateNotificationButtonUI();
+            showToast(notificationsEnabled ? "Push notifications enabled!" : "Push notifications muted.", notificationsEnabled ? "success" : "info");
+        };
+
+        function startGlobalNotificationListener() {
+            if (unsubscribeGlobalNotifs) unsubscribeGlobalNotifs();
+            updateNotificationButtonUI();
+
+            // Listen to recent messages across all channels
+            const q = query(messagesRef, orderBy('createdAt', 'desc'));
+            unsubscribeGlobalNotifs = onSnapshot(q, (snapshot) => {
+                snapshot.docChanges().forEach((change) => {
+                    if (change.type !== 'added') return;
+
+                    const msg = { id: change.doc.id, ...change.doc.data() };
+                    if (notifiedMessageIds.has(msg.id)) return;
+                    notifiedMessageIds.add(msg.id);
+
+                    // Ignore historical messages loaded at login or sent by self
+                    const msgSeconds = msg.createdAt?.seconds || Math.floor(Date.now() / 1000);
+                    if (msgSeconds < sessionStartEpoch - 3) return;
+                    if (!currentUser || msg.senderId === currentUser.id) return;
+
+                    // Verify this user has permission to see the target channel
+                    const channel = allChannels.find(c => c.id === msg.channelId);
+                    if (!channel) return;
+
+                    const canAccess = isLeadership()
+                        || channel.type === 'all'
+                        || (channel.type === 'private_dm' && channel.ownerUserId === currentUser.id)
+                        || (channel.type === 'custom' && Array.isArray(channel.subscribers) && channel.subscribers.includes(currentUser.id));
+
+                    if (!canAccess) return;
+
+                    // Skip OS popup only if user is actively looking at that exact channel in the foreground
+                    const isViewingChannelInFocus = document.visibilityState === 'visible' && activeChannel?.id === channel.id;
+                    if (isViewingChannelInFocus) return;
+
+                    triggerOSNotification(channel, msg);
+                });
+            });
+        }
+
+        async function triggerOSNotification(channel, msg) {
+            if (!notificationsEnabled || !('Notification' in window) || Notification.permission !== 'granted') return;
+
+            const title = `${channel.name} has a new message`;
+            const bodyText = msg.text
+                ? `${msg.senderName}: ${msg.text}`
+                : `${msg.senderName} sent an image attachment`;
+
+            const options = {
+                body: bodyText,
+                icon: 'logo.png',
+                badge: 'logo.png',
+                tag: `comms-${channel.id}`,
+                renotify: true,
+                vibrate: [150, 75, 150],
+                data: {
+                    channelId: channel.id,
+                    url: window.location.href
+                }
+            };
+
+            try {
+                // ServiceWorkerRegistration.showNotification is required for Android PWAs
+                const reg = await navigator.serviceWorker?.ready;
+                if (reg && reg.showNotification) {
+                    await reg.showNotification(title, options);
+                } else {
+                    const n = new Notification(title, options);
+                    n.onclick = () => {
+                        window.focus();
+                        window.selectChannel(channel.id);
+                        n.close();
+                    };
+                }
+            } catch (err) {
+                console.warn("Notification dispatch error:", err);
+            }
+        }
+
+        function renderChannelSidebar(visibleChannels) {
+            const coreList = document.getElementById('core-channels-list');
+            const customSec = document.getElementById('custom-channels-section');
+            const customList = document.getElementById('custom-channels-list');
+            const privList = document.getElementById('private-channels-list');
+
+            coreList.innerHTML = '';
+            customList.innerHTML = '';
+            privList.innerHTML = '';
+
+            const core = visibleChannels.filter(c => c.type === 'all' || c.type === 'managers');
+            const custom = visibleChannels.filter(c => c.type === 'custom');
+            const priv = visibleChannels.filter(c => c.type === 'private_dm');
+
+            const makeBtn = (ch, iconClass) => {
+                const isSelected = activeChannel && activeChannel.id === ch.id;
+                const btn = document.createElement('button');
+                btn.onclick = () => selectChannel(ch.id);
+                btn.className = `w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left transition-colors font-bold ${
+                    isSelected
+                        ? 'bg-teal-600 text-white shadow'
+                        : 'text-slate-300 hover:bg-slate-900 hover:text-white'
+                }`;
+                btn.innerHTML = `<i class="${iconClass} text-base flex-shrink-0"></i><span class="truncate">${escapeHtml(ch.name)}</span>`;
+                return btn;
+            };
+
+            core.sort((a, b) => (a.id === 'all-team' ? -1 : 1)).forEach(ch => {
+                const icon = ch.type === 'managers' ? 'ph-fill ph-shield-star text-amber-400' : 'ph-fill ph-megaphone';
+                coreList.appendChild(makeBtn(ch, icon));
+            });
+
+            if (custom.length > 0) {
+                customSec.classList.remove('hidden');
+                custom.sort((a, b) => a.name.localeCompare(b.name)).forEach(ch => {
+                    customList.appendChild(makeBtn(ch, 'ph ph-hash'));
+                });
+            } else {
+                customSec.classList.add('hidden');
+            }
+
+            priv.sort((a, b) => a.name.localeCompare(b.name)).forEach(ch => {
+                privList.appendChild(makeBtn(ch, 'ph-fill ph-chat-circle-text text-blue-400'));
+            });
+        }
+
+        // --- SELECT CHANNEL & REAL-TIME MESSAGES ---
+        window.selectChannel = (channelId) => {
+            const ch = allChannels.find(c => c.id === channelId);
+            if (!ch) return;
+
+            activeChannel = ch;
+            renderChannelSidebar(allChannels.filter(c => {
+                if (isLeadership()) return true;
+                if (c.type === 'all') return true;
+                if (c.type === 'private_dm') return c.ownerUserId === currentUser.id;
+                if (c.type === 'custom') return Array.isArray(c.subscribers) && c.subscribers.includes(currentUser.id);
+                return false;
+            }));
+
+            updateChannelHeader();
+            document.getElementById('composer-area').classList.remove('hidden');
+
+            if (unsubscribeMessages) unsubscribeMessages();
+
+            const q = query(
+                messagesRef,
+                where('channelId', '==', channelId),
+                orderBy('createdAt', 'asc')
+            );
+
+            unsubscribeMessages = onSnapshot(q, (snapshot) => {
+                const msgs = [];
+                snapshot.forEach(d => msgs.push({ id: d.id, ...d.data() }));
+                renderMessages(msgs);
+            }, (err) => {
+                // Fallback if composite index hasn't been created yet in Firebase Console
+                console.warn("Falling back to client-side sort:", err.message);
+                const fallbackQ = query(messagesRef, where('channelId', '==', channelId));
+                unsubscribeMessages = onSnapshot(fallbackQ, (snap) => {
+                    const msgs = [];
+                    snap.forEach(d => msgs.push({ id: d.id, ...d.data() }));
+                    msgs.sort((a, b) => (a.createdAt?.seconds || 0) - (b.createdAt?.seconds || 0));
+                    renderMessages(msgs);
+                });
+            });
+        };
+
+        function updateChannelHeader() {
+            if (!activeChannel) return;
+            document.getElementById('active-channel-title').textContent = activeChannel.name;
+            document.getElementById('active-channel-desc').textContent = activeChannel.description || 'Team channel';
+
+            const actions = document.getElementById('active-channel-actions');
+            actions.innerHTML = '';
+
+            // Managers & Admins get Channel CRUD controls on custom channels (and edit description on core channels)
+            if (isLeadership()) {
+                actions.innerHTML += `
+                    <button onclick="openChannelModal('${activeChannel.id}')"
+                        class="bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-700 flex items-center gap-1.5 transition-colors"
+                        title="Edit Channel & Subscribers">
+                        <i class="ph ph-sliders"></i> <span class="hidden sm:inline">Channel Settings</span>
+                    </button>
+                `;
+                if (!activeChannel.isSystem) {
+                    actions.innerHTML += `
+                        <button onclick="deleteChannel('${activeChannel.id}')"
+                            class="bg-red-950/80 hover:bg-red-800 text-red-300 hover:text-white px-3 py-1.5 rounded-xl text-xs font-bold border border-red-800 flex items-center gap-1.5 transition-colors"
+                            title="Delete Channel">
+                            <i class="ph ph-trash"></i>
+                        </button>
+                    `;
+                }
+            }
+        }
+
+        function renderMessages(messages) {
+            const container = document.getElementById('messages-container');
+            container.innerHTML = '';
+
+            if (messages.length === 0) {
+                container.innerHTML = `
+                    <div class="h-full flex flex-col items-center justify-center text-slate-500 text-xs">
+                        <i class="ph ph-chat-centered-text text-4xl mb-2 text-slate-700"></i>
+                        <p>No messages in <strong class="text-slate-300">${escapeHtml(activeChannel.name)}</strong> yet. Say hello!</p>
+                    </div>`;
+                return;
+            }
+
+            messages.forEach(msg => {
+                const isMine = msg.senderId === currentUser.id;
+                const canEdit = isMine || isLeadership();
+                const canDelete = isLeadership(); // Only Managers & Admins can delete messages
+
+                const roleBadge = (msg.senderRole || '').toLowerCase() === 'admin'
+                    ? 'bg-red-950 text-red-300 border-red-700'
+                    : (msg.senderRole || '').toLowerCase() === 'manager'
+                    ? 'bg-amber-950 text-amber-300 border-amber-700'
+                    : 'bg-slate-800 text-slate-300 border-slate-700';
+
+                const timeStr = msg.createdAt
+                    ? new Date(msg.createdAt.seconds * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                    : 'Sending...';
+
+                const wrapper = document.createElement('div');
+                wrapper.className = `flex flex-col ${isMine ? 'items-end' : 'items-start'}`;
+
+                const imgHtml = msg.imageData
+                    ? `<img src="${msg.imageData}" alt="Attachment" class="mt-2 max-w-[260px] max-h-[220px] rounded-xl border border-slate-700 object-contain bg-slate-950">`
+                    : '';
+
+                const controlsHtml = (canEdit || canDelete) ? `
+                    <div class="opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1 ml-2">
+                        ${canEdit ? `<button onclick="openEditMsgModal('${msg.id}', \`${escapeHtml(msg.text || '').replace(/`/g, '\\`')}\`)" class="text-slate-400 hover:text-blue-400 p-1 rounded" title="Edit"><i class="ph ph-pencil-simple"></i></button>` : ''}
+                        ${canDelete ? `<button onclick="deleteMessage('${msg.id}')" class="text-slate-400 hover:text-red-400 p-1 rounded" title="Delete (Moderator)"><i class="ph ph-trash"></i></button>` : ''}
+                    </div>
+                ` : '';
+
+                wrapper.innerHTML = `
+                    <div class="group max-w-xl w-fit rounded-2xl px-4 py-3 border shadow-md ${
+                        isMine
+                            ? 'bg-teal-950/60 border-teal-700/60 text-white'
+                            : 'bg-slate-900/90 border-slate-800 text-slate-100'
+                    }">
+                        <div class="flex items-center justify-between gap-3 mb-1">
+                            <div class="flex items-center gap-2">
+                                <span class="font-extrabold text-xs ${isMine ? 'text-teal-300' : 'text-blue-400'}">${escapeHtml(msg.senderName)}</span>
+                                <span class="px-1.5 py-0.2 rounded border text-[9px] font-extrabold uppercase ${roleBadge}">${escapeHtml(msg.senderRole || 'Staff')}</span>
+                            </div>
+                            <div class="flex items-center">
+                                <span class="text-[10px] text-slate-500">${timeStr}${msg.edited ? ' (edited)' : ''}</span>
+                                ${controlsHtml}
+                            </div>
+                        </div>
+                        ${msg.text ? `<div class="text-xs md:text-sm whitespace-pre-wrap break-words leading-relaxed">${escapeHtml(msg.text)}</div>` : ''}
+                        ${imgHtml}
+                    </div>
+                `;
+                container.appendChild(wrapper);
+            });
+
+            container.scrollTop = container.scrollHeight;
+        }
+
+        // --- ZERO-STORAGE IMAGE HANDLING (TINY COMPRESSED BASE64 OR URL) ---
+        document.getElementById('micro-image-input').addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = (event) => {
+                const img = new Image();
+                img.onload = () => {
+                    // Downscale to max 420px width/height and compress to WebP 0.5 quality (~15-35KB)
+                    const MAX_DIM = 420;
+                    let w = img.width;
+                    let h = img.height;
+                    if (w > h && w > MAX_DIM) {
+                        h = Math.round((h * MAX_DIM) / w);
+                        w = MAX_DIM;
+                    } else if (h > MAX_DIM) {
+                        w = Math.round((w * MAX_DIM) / h);
+                        h = MAX_DIM;
+                    }
+
+                    const canvas = document.createElement('canvas');
+                    canvas.width = w;
+                    canvas.height = h;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, w, h);
+
+                    const compressedDataUrl = canvas.toDataURL('image/webp', 0.5);
+                    const approxKB = Math.round((compressedDataUrl.length * 3) / 4 / 1024);
+
+                    if (approxKB > 90) {
+                        showToast("Image too complex even after compression. Use an external URL link instead.", "error");
+                        return;
+                    }
+
+                    pendingImagePayload = compressedDataUrl;
+                    document.getElementById('attachment-thumb').src = compressedDataUrl;
+                    document.getElementById('attachment-label').textContent = file.name;
+                    document.getElementById('attachment-size').textContent = `Compressed to ~${approxKB} KB • Zero Storage Bucket Used`;
+                    document.getElementById('attachment-preview-bar').classList.remove('hidden');
+                };
+                img.src = event.target.result;
+            };
+            reader.readAsDataURL(file);
+            e.target.value = '';
+        });
+
+        window.promptImageUrl = () => {
+            const url = prompt("Paste external image URL (https://...):");
+            if (!url) return;
+            const trimmed = url.trim();
+            if (!trimmed.startsWith('http://') && !trimmed.startsWith('https://')) {
+                return showToast("Please enter a valid http/https image URL.", "error");
+            }
+            pendingImagePayload = trimmed;
+            document.getElementById('attachment-thumb').src = trimmed;
+            document.getElementById('attachment-label').textContent = "External Image Link";
+            document.getElementById('attachment-size').textContent = "0 KB database footprint";
+            document.getElementById('attachment-preview-bar').classList.remove('hidden');
+        };
+
+        window.clearAttachment = () => {
+            pendingImagePayload = null;
+            document.getElementById('attachment-preview-bar').classList.add('hidden');
+            document.getElementById('attachment-thumb').src = '';
+        };
+
+        // --- MESSAGE CRUD ---
+        document.getElementById('message-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!currentUser || !activeChannel) return;
+
+            const input = document.getElementById('message-input');
+            const text = input.value.trim();
+            if (!text && !pendingImagePayload) return;
+
+            const payload = {
+                channelId: activeChannel.id,
+                senderId: currentUser.id,
+                senderName: currentUser.preferredName || currentUser.name || 'Staff',
+                senderRole: currentUser.department || 'Staff',
+                text,
+                imageData: pendingImagePayload || null,
+                edited: false,
+                createdAt: serverTimestamp()
+            };
+
+            input.value = '';
+            clearAttachment();
+
+            try {
+                await addDoc(messagesRef, payload);
+            } catch (err) {
+                console.error(err);
+                showToast("Failed to send message.", "error");
+            }
+        });
+
+        // Submit on Enter (Shift+Enter for newline)
+        document.getElementById('message-input').addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                document.getElementById('message-form').requestSubmit();
+            }
+        });
+
+        window.openEditMsgModal = (id, currentText) => {
+            document.getElementById('edit-msg-id').value = id;
+            document.getElementById('edit-msg-text').value = currentText;
+            document.getElementById('edit-msg-modal').classList.remove('hidden');
+            document.getElementById('edit-msg-text').focus();
+        };
+
+        window.closeEditMsgModal = () => {
+            document.getElementById('edit-msg-modal').classList.add('hidden');
+        };
+
+        window.submitEditMessage = async () => {
+            const id = document.getElementById('edit-msg-id').value;
+            const newText = document.getElementById('edit-msg-text').value.trim();
+            if (!newText) return showToast("Message cannot be empty.", "error");
+
+            try {
+                await updateDoc(doc(messagesRef, id), {
+                    text: newText,
+                    edited: true,
+                    editedAt: serverTimestamp(),
+                    editedBy: currentUser.preferredName || currentUser.name
+                });
+                closeEditMsgModal();
+                showToast("Message updated", "success");
+            } catch (err) {
+                showToast("Error updating message.", "error");
+            }
+        };
+
+        window.deleteMessage = async (id) => {
+            if (!isLeadership()) return showToast("Only Managers & Admins can delete messages.", "error");
+            if (!confirm("Delete this message permanently?")) return;
+
+            try {
+                await deleteDoc(doc(messagesRef, id));
+                showToast("Message deleted", "success");
+            } catch (err) {
+                showToast("Failed to delete message.", "error");
+            }
+        };
+
+        // --- CHANNEL CRUD (MANAGERS & ADMINS ONLY) ---
+        window.openChannelModal = (editId = null) => {
+            if (!isLeadership()) return;
+
+            const existing = editId ? allChannels.find(c => c.id === editId) : null;
+            document.getElementById('channel-modal-title').textContent = existing ? `Edit Channel: ${existing.name}` : 'Create New Channel';
+            document.getElementById('chan-form-id').value = existing ? existing.id : '';
+            document.getElementById('chan-form-name').value = existing ? existing.name : '';
+            document.getElementById('chan-form-name').disabled = existing?.isSystem || false;
+            document.getElementById('chan-form-desc').value = existing ? (existing.description || '') : '';
+
+            const subList = document.getElementById('chan-subscribers-list');
+            const nonManagers = allEmployees.filter(e => !isLeadership(e));
+            const currentSubs = new Set(existing?.subscribers || []);
+
+            if (existing?.type === 'all' || existing?.type === 'managers' || existing?.type === 'private_dm') {
+                subList.innerHTML = `<div class="text-slate-400 italic">Membership for system channels is managed automatically by employee role.</div>`;
+            } else if (nonManagers.length === 0) {
+                subList.innerHTML = `<div class="text-slate-500 italic">No Cashiers or Stockers found in employee directory.</div>`;
+            } else {
+                subList.innerHTML = nonManagers.map(emp => {
+                    const name = emp.preferredName || emp.name || 'Staff';
+                    const checked = currentSubs.has(emp.id) ? 'checked' : '';
+                    return `
+                        <label class="flex items-center justify-between p-2 rounded-lg hover:bg-slate-900 cursor-pointer">
+                            <span class="font-bold text-white">${escapeHtml(name)} <span class="text-[10px] text-slate-400 uppercase">(${escapeHtml(emp.department)})</span></span>
+                            <input type="checkbox" class="chan-sub-cb w-4 h-4 accent-teal-500" value="${emp.id}" ${checked}>
+                        </label>
+                    `;
+                }).join('');
+            }
+
+            document.getElementById('channel-modal').classList.remove('hidden');
+        };
+
+        window.closeChannelModal = () => {
+            document.getElementById('channel-modal').classList.add('hidden');
+            document.getElementById('chan-form-name').disabled = false;
+        };
+
+        window.saveChannel = async () => {
+            if (!isLeadership()) return;
+            const id = document.getElementById('chan-form-id').value || `custom-${Date.now()}`;
+            const existing = allChannels.find(c => c.id === id);
+            const name = document.getElementById('chan-form-name').value.trim();
+            const description = document.getElementById('chan-form-desc').value.trim();
+
+            if (!name) return showToast("Channel name is required.", "error");
+
+            const subscribers = Array.from(document.querySelectorAll('.chan-sub-cb:checked')).map(cb => cb.value);
+
+            const channelData = {
+                name,
+                description,
+                type: existing ? existing.type : 'custom',
+                isSystem: existing ? !!existing.isSystem : false,
+                subscribers: existing?.isSystem ? (existing.subscribers || []) : subscribers,
+                updatedAt: serverTimestamp()
+            };
+
+            try {
+                await setDoc(doc(channelsRef, id), channelData, { merge: true });
+                closeChannelModal();
+                showToast(`Channel "${name}" saved`, "success");
+            } catch (err) {
+                showToast("Error saving channel.", "error");
+            }
+        };
+
+        window.deleteChannel = async (id) => {
+            if (!isLeadership()) return;
+            const ch = allChannels.find(c => c.id === id);
+            if (!ch || ch.isSystem) return showToast("Core system channels cannot be deleted.", "error");
+            if (!confirm(`Delete channel "${ch.name}" and hide its history?`)) return;
+
+            try {
+                await deleteDoc(doc(channelsRef, id));
+                activeChannel = null;
+                showToast("Channel deleted", "success");
+            } catch (err) {
+                showToast("Failed to delete channel.", "error");
+            }
+        };
+
+        window.addEventListener('DOMContentLoaded', initApp);
+    </script>
+</body>
+</html>

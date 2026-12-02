@@ -1,0 +1,26 @@
+{
+  "name": "Chaotic Commissary | Van Operations OS",
+  "short_name": "Commissary OS",
+  "description": "Chaotic Commissary POS, Fulfillment, Planogram, Claims, GNFR & Staff Suite",
+  "start_url": "./dash.html",
+  "version": "1.6.1",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#05001F",
+  "theme_color": "#05001F",
+  "icons": [
+    {
+      "src": "./logo.png",
+      "sizes": "1000x1000",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./logo.png",
+      "sizes": "1000x1000",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
