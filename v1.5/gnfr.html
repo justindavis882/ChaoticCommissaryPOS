@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GNFR Supplies | Chaotic Commissary</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <link rel="icon" type="image/png" href="logo.png">
+    <link rel="apple-touch-icon" href="logo.png">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700;800&display=swap');
+
+        body {
+            font-family: 'JetBrains Mono', monospace;
+            background-color: #05001F;
+            color: #e2e8f0;
+            overflow-x: hidden;
+        }
+
+        .bg-logo {
+            position: fixed;
+            bottom: -5%;
+            right: -5%;
+            width: 900px;
+            height: 900px;
+            background-image: url('logo.png');
+            background-size: contain;
+            background-repeat: no-repeat;
+            background-position: bottom right;
+            opacity: 0.12;
+            z-index: -1;
+            pointer-events: none;
+        }
+
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.5); }
+        ::-webkit-scrollbar-thumb { background: #3b82f6; border-radius: 4px; }
+
+        @media print {
+            body > *:not(#print-area) { display: none !important; }
+            body, html { background: white !important; margin: 0 !important; padding: 0 !important; }
+            #print-area { display: block !important; color: black; font-family: 'JetBrains Mono', monospace; padding: 24px; }
+        }
+        #print-area { display: none; }
+    </style>
+</head>
+<body class="relative min-h-screen w-full flex flex-col">
+    <div class="bg-logo"></div>
+
+    <!-- PIN LOCK SCREEN -->
+    <div id="gnfr-lock-screen" class="fixed inset-0 bg-[#05001F]/95 backdrop-blur-md z-50 flex flex-col justify-center items-center p-4 transition-opacity duration-300">
+        <div class="text-center bg-slate-900/95 p-8 md:p-10 rounded-2xl shadow-2xl border border-blue-900/60 w-full max-w-sm">
+            <div class="w-16 h-16 rounded-2xl bg-indigo-600/20 border border-indigo-500/50 flex items-center justify-center mx-auto mb-4">
+                <i class="ph-fill ph-lock-key text-4xl text-blue-400"></i>
+            </div>
+            <h1 class="text-2xl font-extrabold text-white tracking-tight uppercase mb-1">GNFR Supplies</h1>
+            <p class="text-slate-400 mb-6 text-xs uppercase tracking-wider">Enter Staff PIN to Manage Supplies</p>
+
+            <input type="password" id="gnfr-pin-input" maxlength="8"
+                class="w-full text-center text-3xl p-4 rounded-xl tracking-[0.5em] mb-4 bg-slate-950 text-blue-400 border-2 border-slate-700 focus:border-blue-500 outline-none font-mono"
+                placeholder="••••">
+
+            <div class="text-xs text-slate-500 space-y-3 mt-2">
+                <div>Press <kbd class="bg-slate-800 text-slate-300 px-1.5 py-0.5 rounded border border-slate-700">ENTER</kbd> to Unlock</div>
+                <button type="button" onclick="window.location.href='dash.html'"
+                    class="w-full py-2.5 px-4 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white rounded-xl font-bold border border-slate-700 transition-colors">
+                    Return to Gateway
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Header -->
+    <header class="w-full px-6 py-4 flex flex-wrap justify-between items-center gap-4 bg-slate-900/85 backdrop-blur-md sticky top-0 z-20 border-b border-blue-900/50 shadow-lg">
+        <div class="flex items-center gap-4">
+            <button onclick="window.location.href='dash.html'" class="bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white px-3.5 py-2.5 rounded-xl border border-slate-700 transition-all flex items-center gap-2 text-sm font-bold">
+                <i class="ph ph-arrow-left text-lg"></i> Gateway
+            </button>
+            <div>
+                <h1 class="text-2xl md:text-3xl font-extrabold text-blue-400 tracking-tight uppercase">
+                    GNFR Supply Tracker
+                </h1>
+                <p class="text-slate-400 text-xs tracking-widest uppercase">
+                    Goods Not For Resale • Van Stock & Storage Locations
+                </p>
+            </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+            <span id="active-staff-badge" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs font-bold text-slate-300">
+                <i class="ph-fill ph-user-circle text-blue-400 text-base"></i> <span id="active-staff-name">Staff</span>
+            </span>
+            <button onclick="printRestockList()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 px-4 py-2.5 rounded-xl border border-slate-700 text-xs font-bold uppercase tracking-wider flex items-center gap-2 transition-colors">
+                <i class="ph ph-printer text-base text-amber-400"></i> Print Reorder List
+            </button>
+            <button onclick="openGnfrModal()" class="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2.5 rounded-xl text-xs font-extrabold uppercase tracking-wider shadow-lg shadow-blue-900/40 flex items-center gap-2 transition-all">
+                <i class="ph ph-plus-circle text-lg"></i> Add Supply
+            </button>
+            <button onclick="lockGnfr()" class="bg-slate-800 hover:bg-red-950 text-slate-300 hover:text-red-300 px-3 py-2.5 rounded-xl border border-slate-700 text-xs font-bold uppercase flex items-center gap-1.5 transition-colors" title="Lock Station">
+                <i class="ph ph-lock text-base"></i> Lock
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Content (Hidden until PIN verified) -->
+    <main id="gnfr-workspace" class="hidden flex-1 max-w-7xl w-full mx-auto p-6 space-y-6">
+
+        <!-- KPI Summary Strip -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 shadow-lg">
+                <div class="text-xs text-slate-400 uppercase tracking-wider mb-1">Total Supply SKUs</div>
+                <div id="stat-total-skus" class="text-2xl font-extrabold text-white">0</div>
+            </div>
+            <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 shadow-lg">
+                <div class="text-xs text-slate-400 uppercase tracking-wider mb-1">Total Units On Hand</div>
+                <div id="stat-total-units" class="text-2xl font-extrabold text-blue-400">0</div>
+            </div>
+            <div onclick="toggleLowStockOnly()" class="cursor-pointer bg-slate-900/80 border border-slate-800 hover:border-red-500/60 rounded-2xl p-4 shadow-lg transition-colors">
+                <div class="text-xs text-slate-400 uppercase tracking-wider mb-1 flex items-center justify-between">
+                    <span>Low / Out of Stock</span>
+                    <i class="ph ph-funnel text-slate-500"></i>
+                </div>
+                <div id="stat-low-stock" class="text-2xl font-extrabold text-red-400">0</div>
+            </div>
+            <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 shadow-lg">
+                <div class="text-xs text-slate-400 uppercase tracking-wider mb-1">Active Locations</div>
+                <div id="stat-locations" class="text-2xl font-extrabold text-emerald-400">0</div>
+            </div>
+        </div>
+
+        <!-- Search & Filter Bar -->
+        <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3">
+            <div class="flex flex-col md:flex-row gap-3">
+                <div class="relative flex-1">
+                    <i class="ph ph-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-lg"></i>
+                    <input type="text" id="gnfr-search" oninput="renderGnfrTable()" placeholder="Search supply name, ID, location (e.g. VAN-TOTE1), or notes..."
+                        class="w-full pl-10 pr-4 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500">
+                </div>
+
+                <select id="filter-location" onchange="renderGnfrTable()" class="px-3.5 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-sm text-slate-200 focus:outline-none focus:border-blue-500">
+                    <option value="ALL">All Locations</option>
+                </select>
+
+                <button type="button" id="btn-low-only" onclick="toggleLowStockOnly()" class="px-4 py-2.5 rounded-xl border border-slate-700 bg-slate-950 text-xs font-bold uppercase tracking-wider text-slate-300 hover:border-red-500/60 transition-colors flex items-center gap-2 shrink-0">
+                    <i class="ph ph-warning-circle text-base text-red-400"></i> Low Stock Only
+                </button>
+            </div>
+
+            <!-- Category Pills -->
+            <div id="gnfr-category-tabs" class="flex flex-wrap gap-2 pt-1"></div>
+        </div>
+
+        <!-- GNFR Inventory Table -->
+        <div class="bg-slate-900/80 border border-slate-800 rounded-2xl shadow-xl overflow-hidden">
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead class="bg-slate-950/90 border-b border-slate-800 text-xs uppercase tracking-wider text-slate-400">
+                        <tr>
+                            <th class="py-3.5 px-4">Supply Item</th>
+                            <th class="py-3.5 px-4">Category</th>
+                            <th class="py-3.5 px-4">Location</th>
+                            <th class="py-3.5 px-4 text-center">In Stock</th>
+                            <th class="py-3.5 px-4 text-center">Min Par</th>
+                            <th class="py-3.5 px-4 text-right">Quick Adjust / Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="gnfr-tbody" class="divide-y divide-slate-800/80 text-sm">
+                        <tr>
+                            <td colspan="6" class="py-10 text-center text-slate-500 animate-pulse">Loading GNFR supplies...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+
+    <!-- Add / Edit GNFR Modal -->
+    <div id="gnfr-modal" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden">
+            <div class="p-5 border-b border-slate-800 flex justify-between items-center bg-slate-950/60">
+                <h2 id="modal-title" class="text-lg font-extrabold text-white uppercase">Add GNFR Supply</h2>
+                <button onclick="closeGnfrModal()" class="text-slate-400 hover:text-white"><i class="ph ph-x text-2xl"></i></button>
+            </div>
+
+            <form id="gnfr-form" onsubmit="saveGnfrItem(event)" class="p-5 space-y-4">
+                <input type="hidden" id="form-id">
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">Supply Name *</label>
+                        <input type="text" id="form-name" required placeholder="e.g. 2x1 Direct Thermal Labels"
+                            class="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-sm text-white focus:outline-none focus:border-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">GNFR Code</label>
+                        <input type="text" id="form-code" placeholder="Auto"
+                            class="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-sm text-blue-400 uppercase focus:outline-none focus:border-blue-500">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">Category *</label>
+                        <input type="text" id="form-category" list="gnfr-cat-list" required placeholder="e.g. Labels & Paper"
+                            class="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-sm text-white focus:outline-none focus:border-blue-500">
+                        <datalist id="gnfr-cat-list">
+                            <option value="Labels & Paper">
+                            <option value="Bags & Packaging">
+                            <option value="Van & Totes">
+                            <option value="Tech & Cables">
+                            <option value="Cleaning & Safety">
+                            <option value="Display & Signage">
+                        </datalist>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">Van / Storage Location *</label>
+                        <input type="text" id="form-location" list="gnfr-loc-list" required placeholder="e.g. VAN - TOTE 1"
+                            class="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-sm text-emerald-400 uppercase focus:outline-none focus:border-blue-500">
+                        <datalist id="gnfr-loc-list">
+                            <option value="VAN - CAB">
+                            <option value="VAN - TOTE 1">
+                            <option value="VAN - TOTE 2">
+                            <option value="VAN - SHELF A">
+                            <option value="HOME STORAGE">
+                        </datalist>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-3 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">Current Stock *</label>
+                        <input type="number" id="form-stock" required min="0" value="1"
+                            class="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-sm text-white font-bold text-center focus:outline-none focus:border-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">Min Par Level</label>
+                        <input type="number" id="form-min" min="0" value="2"
+                            class="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-sm text-amber-400 font-bold text-center focus:outline-none focus:border-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">Unit Type</label>
+                        <input type="text" id="form-unit" placeholder="rolls, boxes, pcs" value="units"
+                            class="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-sm text-slate-300 text-center focus:outline-none focus:border-blue-500">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">Reorder Source / Notes (Optional)</label>
+                    <input type="text" id="form-notes" placeholder="e.g. Amazon 1000/roll core 1in, or Uline #S-123"
+                        class="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-sm text-slate-300 focus:outline-none focus:border-blue-500">
+                </div>
+
+                <div class="pt-3 border-t border-slate-800 flex justify-end gap-2.5">
+                    <button type="button" onclick="closeGnfrModal()" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold uppercase">Cancel</button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-extrabold uppercase tracking-wider shadow-lg">Save Supply</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Print Area for Low-Stock Reorder Sheet -->
+    <div id="print-area"></div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 translate-y-24 opacity-0 bg-slate-800 text-white px-5 py-3 rounded-xl shadow-2xl text-sm font-bold z-[60] flex items-center gap-2.5 border border-slate-700 transition-all duration-300">
+        <i id="toast-icon" class="ph ph-info text-lg"></i>
+        <span id="toast-msg">Ready</span>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, doc, getDocs, setDoc, updateDoc, deleteDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-pos-app';
+        const firebaseConfig = {
+            apiKey: "AIzaSyDuFg74Dvh8FydVdnvKlhShWTHq7SZASC0",
+            authDomain: "chaotic-commissary.firebaseapp.com",
+            projectId: "chaotic-commissary",
+            storageBucket: "chaotic-commissary.firebasestorage.app",
+            messagingSenderId: "282428310882",
+            appId: "1:282428310882:web:226ebc367cc69c296cd83b",
+            measurementId: "G-9S32HHN1Y2"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        const accountsRef = collection(db, 'artifacts', appId, 'public', 'data', 'accounts');
+        const gnfrRef = collection(db, 'artifacts', appId, 'public', 'data', 'gnfr');
+
+        let currentUser = null;
+        let supplies = [];
+        let selectedCategory = 'All';
+        let lowStockOnly = false;
+
+        window.showToast = (msg, type = 'info') => {
+            const toast = document.getElementById('toast');
+            const icon = document.getElementById('toast-icon');
+            document.getElementById('toast-msg').textContent = msg;
+
+            const colors = type === 'error'
+                ? 'bg-red-600 border-red-500'
+                : type === 'success'
+                ? 'bg-emerald-600 border-emerald-500'
+                : 'bg-slate-800 border-slate-700';
+
+            icon.className = type === 'error' ? 'ph ph-warning-circle text-lg' : 'ph ph-check-circle text-lg';
+            toast.className = `fixed bottom-6 left-1/2 -translate-x-1/2 translate-y-0 opacity-100 text-white px-5 py-3 rounded-xl shadow-2xl text-sm font-bold z-[60] flex items-center gap-2.5 border transition-all duration-300 ${colors}`;
+
+            setTimeout(() => {
+                toast.classList.replace('translate-y-0', 'translate-y-24');
+                toast.classList.replace('opacity-100', 'opacity-0');
+            }, 2600);
+        };
+
+        // PIN Verification Logic
+        document.getElementById('gnfr-pin-input').addEventListener('keydown', async (e) => {
+            if (e.key !== 'Enter') return;
+            const pinInput = e.target;
+            const pin = pinInput.value.trim();
+            if (!pin) return;
+
+            pinInput.disabled = true;
+            showToast('Verifying PIN...', 'info');
+
+            try {
+                const snapshot = await getDocs(accountsRef);
+                let foundAccount = null;
+
+                snapshot.forEach(d => {
+                    const data = d.data();
+                    if (data.pin === pin) {
+                        foundAccount = { id: d.id, ...data };
+                    }
+                });
+
+                if (snapshot.empty && pin === '1234') {
+                    foundAccount = { id: 'admin-user', name: 'System Admin', department: 'Admin' };
+                }
+
+                if (foundAccount) {
+                    const dept = (foundAccount.department || '').toLowerCase();
+                    const allowedRoles = ['admin', 'manager', 'stocker'];
+                    if (!allowedRoles.includes(dept)) {
+                        showToast('Access Denied: Admin, Manager, or Stocker PIN required.', 'error');
+                        pinInput.value = '';
+                        return;
+                    }
+
+                    currentUser = foundAccount;
+                    document.getElementById('active-staff-name').textContent = `${foundAccount.name} (${foundAccount.department || 'Staff'})`;
+
+                    const lockScreen = document.getElementById('gnfr-lock-screen');
+                    lockScreen.classList.add('opacity-0', 'pointer-events-none');
+                    setTimeout(() => lockScreen.classList.add('hidden'), 300);
+
+                    document.getElementById('gnfr-workspace').classList.remove('hidden');
+                    showToast(`Unlocked by ${foundAccount.name}`, 'success');
+                    await fetchGnfr();
+                } else {
+                    showToast('Invalid PIN.', 'error');
+                    pinInput.value = '';
+                }
+            } catch (err) {
+                console.error('PIN Verify Error:', err);
+                showToast('Database error verifying PIN.', 'error');
+            } finally {
+                pinInput.disabled = false;
+                if (!currentUser) setTimeout(() => pinInput.focus(), 10);
+            }
+        });
+
+        window.lockGnfr = () => {
+            currentUser = null;
+            document.getElementById('gnfr-workspace').classList.add('hidden');
+            const lockScreen = document.getElementById('gnfr-lock-screen');
+            lockScreen.classList.remove('hidden', 'opacity-0', 'pointer-events-none');
+            const pinInput = document.getElementById('gnfr-pin-input');
+            pinInput.value = '';
+            pinInput.focus();
+            showToast('GNFR Station Locked', 'info');
+        };
+
+        async function fetchGnfr() {
+            try {
+                const snap = await getDocs(gnfrRef);
+                supplies = [];
+                snap.forEach(d => supplies.push({ id: d.id, ...d.data() }));
+
+                if (supplies.length === 0) {
+                    const starters = [
+                        { id: 'GNFR-101', code: 'GNFR-101', name: '2" x 1" Direct Thermal Label Roll', category: 'Labels & Paper', location: 'VAN - CAB', stock: 4, minPar: 2, unit: 'rolls', notes: 'For Core Innovations 4in / LabelWriter' },
+                        { id: 'GNFR-102', code: 'GNFR-102', name: '80mm Thermal Receipt Paper Roll', category: 'Labels & Paper', location: 'VAN - CAB', stock: 6, minPar: 3, unit: 'rolls', notes: 'For Star Micronics TSP100LAN' },
+                        { id: 'GNFR-103', code: 'GNFR-103', name: 'Thank You Merchandise Bags (T-Shirt)', category: 'Bags & Packaging', location: 'VAN - TOTE 1', stock: 85, minPar: 25, unit: 'bags', notes: 'Standard customer carryout' },
+                        { id: 'GNFR-104', code: 'GNFR-104', name: 'Heavy-Duty Zip Ties (Assorted)', category: 'Van & Totes', location: 'VAN - TOTE 2', stock: 1, minPar: 2, unit: 'packs', notes: 'Gridwall & signage mounting' }
+                    ];
+                    for (const item of starters) {
+                        await setDoc(doc(gnfrRef, item.id), { ...item, updatedAt: serverTimestamp() });
+                        supplies.push(item);
+                    }
+                }
+
+                updateFiltersAndStats();
+                renderGnfrTable();
+            } catch (err) {
+                console.error(err);
+                showToast('Failed to load GNFR inventory', 'error');
+            }
+        }
+
+        function updateFiltersAndStats() {
+            const totalSkus = supplies.length;
+            const totalUnits = supplies.reduce((s, i) => s + (parseInt(i.stock) || 0), 0);
+            const lowCount = supplies.filter(i => (parseInt(i.stock) || 0) <= (parseInt(i.minPar) || 0)).length;
+            const locations = [...new Set(supplies.map(i => (i.location || 'UNASSIGNED').toUpperCase()))].sort();
+
+            document.getElementById('stat-total-skus').textContent = totalSkus;
+            document.getElementById('stat-total-units').textContent = totalUnits;
+            document.getElementById('stat-low-stock').textContent = lowCount;
+            document.getElementById('stat-locations').textContent = locations.length;
+
+            const locSelect = document.getElementById('filter-location');
+            const prevLoc = locSelect.value;
+            locSelect.innerHTML = `<option value="ALL">All Locations (${locations.length})</option>` +
+                locations.map(loc => `<option value="${loc}">${loc}</option>`).join('');
+            if (locations.includes(prevLoc)) locSelect.value = prevLoc;
+
+            const categories = ['All', ...new Set(supplies.map(i => i.category || 'General'))];
+            const tabContainer = document.getElementById('gnfr-category-tabs');
+            tabContainer.innerHTML = categories.map(cat => {
+                const active = selectedCategory === cat;
+                return `
+                    <button type="button" onclick="selectGnfrCategory('${cat.replace(/'/g, "\\'")}')"
+                        class="px-3.5 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider border transition-all ${
+                            active
+                            ? 'bg-blue-600 text-white border-blue-500 shadow'
+                            : 'bg-slate-950/70 text-slate-400 border-slate-800 hover:text-white hover:border-slate-600'
+                        }">
+                        ${cat}
+                    </button>
+                `;
+            }).join('');
+        }
+
+        window.selectGnfrCategory = (cat) => {
+            selectedCategory = cat;
+            updateFiltersAndStats();
+            renderGnfrTable();
+        };
+
+        window.toggleLowStockOnly = () => {
+            lowStockOnly = !lowStockOnly;
+            const btn = document.getElementById('btn-low-only');
+            if (lowStockOnly) {
+                btn.className = 'px-4 py-2.5 rounded-xl border border-red-500 bg-red-950/50 text-xs font-bold uppercase tracking-wider text-red-200 transition-colors flex items-center gap-2 shrink-0';
+            } else {
+                btn.className = 'px-4 py-2.5 rounded-xl border border-slate-700 bg-slate-950 text-xs font-bold uppercase tracking-wider text-slate-300 hover:border-red-500/60 transition-colors flex items-center gap-2 shrink-0';
+            }
+            renderGnfrTable();
+        };
+
+        window.renderGnfrTable = () => {
+            const tbody = document.getElementById('gnfr-tbody');
+            const q = document.getElementById('gnfr-search').value.trim().toLowerCase();
+            const locFilter = document.getElementById('filter-location').value;
+
+            const filtered = supplies.filter(item => {
+                const stock = parseInt(item.stock) || 0;
+                const minPar = parseInt(item.minPar) || 0;
+                const matchesCat = selectedCategory === 'All' || (item.category || 'General') === selectedCategory;
+                const matchesLoc = locFilter === 'ALL' || (item.location || 'UNASSIGNED').toUpperCase() === locFilter;
+                const matchesLow = !lowStockOnly || stock <= minPar;
+                const matchesSearch = !q ||
+                    (item.name && item.name.toLowerCase().includes(q)) ||
+                    (item.code && item.code.toLowerCase().includes(q)) ||
+                    (item.location && item.location.toLowerCase().includes(q)) ||
+                    (item.notes && item.notes.toLowerCase().includes(q));
+
+                return matchesCat && matchesLoc && matchesLow && matchesSearch;
+            });
+
+            filtered.sort((a, b) => (a.location || '').localeCompare(b.location || '') || (a.name || '').localeCompare(b.name || ''));
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" class="py-10 text-center text-slate-500">No GNFR supplies match your current filters.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = filtered.map(item => {
+                const stock = parseInt(item.stock) || 0;
+                const minPar = parseInt(item.minPar) || 0;
+                const isOut = stock === 0;
+                const isLow = stock <= minPar;
+
+                const badgeClass = isOut
+                    ? 'bg-red-950 text-red-400 border-red-700'
+                    : isLow
+                    ? 'bg-amber-950 text-amber-300 border-amber-700'
+                    : 'bg-emerald-950/70 text-emerald-400 border-emerald-800';
+
+                return `
+                    <tr class="hover:bg-slate-800/40 transition-colors">
+                        <td class="py-3.5 px-4">
+                            <div class="flex items-center gap-2">
+                                <span class="text-[11px] font-mono bg-slate-950 text-blue-400 border border-slate-800 px-2 py-0.5 rounded">${item.code || item.id}</span>
+                                <span class="font-bold text-white">${item.name}</span>
+                            </div>
+                            ${item.notes ? `<div class="text-xs text-slate-400 mt-1">${item.notes}</div>` : ''}
+                        </td>
+                        <td class="py-3.5 px-4 text-xs text-slate-300">${item.category || 'General'}</td>
+                        <td class="py-3.5 px-4">
+                            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-700 text-xs font-bold text-emerald-300 uppercase">
+                                <i class="ph-fill ph-map-pin text-emerald-400"></i> ${item.location || 'UNASSIGNED'}
+                            </span>
+                        </td>
+                        <td class="py-3.5 px-4 text-center">
+                            <span class="inline-block px-3 py-1 rounded-lg border text-sm font-extrabold ${badgeClass}">
+                                ${stock} <span class="text-[10px] font-normal opacity-80">${item.unit || 'units'}</span>
+                            </span>
+                        </td>
+                        <td class="py-3.5 px-4 text-center text-xs text-slate-400 font-bold">
+                            ${minPar}
+                        </td>
+                        <td class="py-3.5 px-4 text-right">
+                            <div class="inline-flex items-center gap-1.5">
+                                <button onclick="adjustGnfrStock('${item.id}', -1)" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-red-900/70 text-slate-200 hover:text-white font-bold border border-slate-700 transition-colors" title="Use 1">-1</button>
+                                <button onclick="adjustGnfrStock('${item.id}', 1)" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-emerald-800 text-slate-200 hover:text-white font-bold border border-slate-700 transition-colors" title="Add 1">+1</button>
+                                <button onclick="adjustGnfrStock('${item.id}', 5)" class="px-2 h-8 rounded-lg bg-slate-800 hover:bg-blue-700 text-xs text-blue-300 hover:text-white font-bold border border-slate-700 transition-colors" title="Restock +5">+5</button>
+                                <button onclick="editGnfrItem('${item.id}')" class="w-8 h-8 rounded-lg bg-slate-900 hover:bg-slate-700 text-blue-400 border border-slate-800 flex items-center justify-center ml-1" title="Edit Supply & Location">
+                                    <i class="ph ph-pencil-simple text-base"></i>
+                                </button>
+                                <button onclick="deleteGnfrItem('${item.id}')" class="w-8 h-8 rounded-lg bg-slate-900 hover:bg-red-950 text-slate-500 hover:text-red-400 border border-slate-800 flex items-center justify-center" title="Delete">
+                                    <i class="ph ph-trash text-base"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        };
+
+        window.adjustGnfrStock = async (id, delta) => {
+            if (!currentUser) return showToast('Session locked. Enter PIN first.', 'error');
+            const item = supplies.find(i => i.id === id);
+            if (!item) return;
+            const current = parseInt(item.stock) || 0;
+            const next = Math.max(0, current + delta);
+            if (next === current) return;
+
+            try {
+                await updateDoc(doc(gnfrRef, id), {
+                    stock: next,
+                    updatedBy: currentUser.name,
+                    updatedAt: serverTimestamp()
+                });
+                item.stock = next;
+                updateFiltersAndStats();
+                renderGnfrTable();
+                showToast(`${item.name}: ${next} ${item.unit || 'units'}`, 'info');
+            } catch (err) {
+                console.error(err);
+                showToast('Failed to update stock', 'error');
+            }
+        };
+
+        window.openGnfrModal = () => {
+            if (!currentUser) return showToast('Session locked. Enter PIN first.', 'error');
+            document.getElementById('modal-title').textContent = 'Add GNFR Supply';
+            document.getElementById('gnfr-form').reset();
+            document.getElementById('form-id').value = '';
+            document.getElementById('form-stock').value = 1;
+            document.getElementById('form-min').value = 2;
+            document.getElementById('form-unit').value = 'units';
+
+            const modal = document.getElementById('gnfr-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            document.getElementById('form-name').focus();
+        };
+
+        window.editGnfrItem = (id) => {
+            if (!currentUser) return showToast('Session locked. Enter PIN first.', 'error');
+            const item = supplies.find(i => i.id === id);
+            if (!item) return;
+
+            document.getElementById('modal-title').textContent = 'Edit GNFR Supply';
+            document.getElementById('form-id').value = item.id;
+            document.getElementById('form-name').value = item.name || '';
+            document.getElementById('form-code').value = item.code || item.id;
+            document.getElementById('form-category').value = item.category || '';
+            document.getElementById('form-location').value = item.location || '';
+            document.getElementById('form-stock').value = item.stock ?? 0;
+            document.getElementById('form-min').value = item.minPar ?? 1;
+            document.getElementById('form-unit').value = item.unit || 'units';
+            document.getElementById('form-notes').value = item.notes || '';
+
+            const modal = document.getElementById('gnfr-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        };
+
+        window.closeGnfrModal = () => {
+            const modal = document.getElementById('gnfr-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        };
+
+        window.saveGnfrItem = async (e) => {
+            e.preventDefault();
+            if (!currentUser) return showToast('Session locked. Enter PIN first.', 'error');
+            const existingId = document.getElementById('form-id').value;
+            const rawCode = document.getElementById('form-code').value.trim().toUpperCase();
+            const code = rawCode || `GNFR-${Math.floor(100 + Math.random() * 900)}`;
+            const docId = existingId || code;
+
+            const payload = {
+                code,
+                name: document.getElementById('form-name').value.trim(),
+                category: document.getElementById('form-category').value.trim() || 'General',
+                location: document.getElementById('form-location').value.trim().toUpperCase() || 'UNASSIGNED',
+                stock: Math.max(0, parseInt(document.getElementById('form-stock').value) || 0),
+                minPar: Math.max(0, parseInt(document.getElementById('form-min').value) || 0),
+                unit: document.getElementById('form-unit').value.trim() || 'units',
+                notes: document.getElementById('form-notes').value.trim(),
+                updatedBy: currentUser.name,
+                updatedAt: serverTimestamp()
+            };
+
+            try {
+                await setDoc(doc(gnfrRef, docId), payload, { merge: true });
+                const idx = supplies.findIndex(i => i.id === docId);
+                if (idx > -1) supplies[idx] = { id: docId, ...payload };
+                else supplies.push({ id: docId, ...payload });
+
+                closeGnfrModal();
+                updateFiltersAndStats();
+                renderGnfrTable();
+                showToast(`Saved ${payload.name}`, 'success');
+            } catch (err) {
+                console.error(err);
+                showToast('Error saving GNFR supply', 'error');
+            }
+        };
+
+        window.deleteGnfrItem = async (id) => {
+            if (!currentUser) return showToast('Session locked. Enter PIN first.', 'error');
+            const item = supplies.find(i => i.id === id);
+            if (!item || !confirm(`Remove "${item.name}" from GNFR inventory?`)) return;
+
+            try {
+                await deleteDoc(doc(gnfrRef, id));
+                supplies = supplies.filter(i => i.id !== id);
+                updateFiltersAndStats();
+                renderGnfrTable();
+                showToast('Supply removed', 'info');
+            } catch (err) {
+                console.error(err);
+                showToast('Failed to delete supply', 'error');
+            }
+        };
+
+        window.printRestockList = () => {
+            const lowItems = supplies.filter(i => (parseInt(i.stock) || 0) <= (parseInt(i.minPar) || 0));
+            const printArea = document.getElementById('print-area');
+
+            const rows = lowItems.length
+                ? lowItems.map(i => `
+                    <tr style="border-bottom: 1px solid #ccc;">
+                        <td style="padding: 8px 4px;">[   ]</td>
+                        <td style="padding: 8px 4px; font-weight: bold;">${i.code || i.id}</td>
+                        <td style="padding: 8px 4px;">${i.name}</td>
+                        <td style="padding: 8px 4px;">${i.location}</td>
+                        <td style="padding: 8px 4px; text-align: center;">${i.stock} / ${i.minPar} ${i.unit || ''}</td>
+                        <td style="padding: 8px 4px; font-size: 11px;">${i.notes || ''}</td>
+                    </tr>
+                `).join('')
+                : `<tr><td colspan="6" style="padding: 20px; text-align: center;">All GNFR supplies are above minimum par levels.</td></tr>`;
+
+            printArea.innerHTML = `
+                <div style="border-bottom: 2px solid #000; padding-bottom: 12px; margin-bottom: 16px;">
+                    <h1 style="margin: 0; font-size: 20px; text-transform: uppercase;">Chaotic Commissary — GNFR Reorder Sheet</h1>
+                    <p style="margin: 4px 0 0 0; font-size: 12px;">Printed: ${new Date().toLocaleString()}</p>
+                </div>
+                <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 12px;">
+                    <thead>
+                        <tr style="border-bottom: 2px solid #000;">
+                            <th style="padding: 6px 4px;">Done</th>
+                            <th style="padding: 6px 4px;">Code</th>
+                            <th style="padding: 6px 4px;">Supply Item</th>
+                            <th style="padding: 6px 4px;">Van Location</th>
+                            <th style="padding: 6px 4px; text-align: center;">Stock / Par</th>
+                            <th style="padding: 6px 4px;">Notes</th>
+                        </tr>
+                    </thead>
+                    <tbody>${rows}</tbody>
+                </table>
+            `;
+            window.print();
+        };
+
+        window.addEventListener('DOMContentLoaded', async () => {
+            await signInAnonymously(auth).catch(err => console.error('Auth error:', err));
+            document.getElementById('gnfr-pin-input').focus();
+        });
+    </script>
+</body>
+</html>

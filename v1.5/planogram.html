@@ -1,0 +1,854 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Planogram & Modular Builder | Chaotic Commissary</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <link rel="icon" type="image/png" href="logo.png">
+    <link rel="apple-touch-icon" href="logo.png">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700;800&display=swap');
+
+        body {
+            font-family: 'JetBrains Mono', monospace;
+            background-color: #05001F;
+            color: #e2e8f0;
+            overflow-x: hidden;
+        }
+
+        .bg-logo {
+            position: fixed;
+            bottom: -5%;
+            right: -5%;
+            width: 900px;
+            height: 900px;
+            background-image: url('logo.png');
+            background-size: contain;
+            background-repeat: no-repeat;
+            background-position: bottom right;
+            opacity: 0.12;
+            z-index: -1;
+            pointer-events: none;
+        }
+
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.5); }
+        ::-webkit-scrollbar-thumb { background: #3b82f6; border-radius: 4px; }
+
+        /* Pegboard perforated dot pattern */
+        .pegboard-grid {
+            background-color: #070d1f;
+            background-image: radial-gradient(#334155 1.35px, transparent 1.35px);
+            background-size: 16px 16px;
+        }
+
+        /* Print Layout for Modular Strip Sheets */
+        @media print {
+            body > *:not(#print-area) { display: none !important; }
+            body, html { background: white !important; margin: 0 !important; padding: 0 !important; }
+            #print-area { display: block !important; color: black; font-family: 'JetBrains Mono', monospace; padding: 20px; }
+        }
+        #print-area { display: none; }
+    </style>
+</head>
+<body class="relative min-h-screen w-full flex flex-col">
+    <div class="bg-logo"></div>
+
+    <!-- PIN LOCK SCREEN -->
+    <div id="planogram-lock-screen" class="fixed inset-0 bg-[#05001F]/95 backdrop-blur-md z-50 flex flex-col justify-center items-center p-4 transition-opacity duration-300">
+        <div class="text-center bg-slate-900/95 p-8 md:p-10 rounded-2xl shadow-2xl border border-blue-900/60 w-full max-w-sm">
+            <div class="w-16 h-16 rounded-2xl bg-blue-600/20 border border-blue-500/50 flex items-center justify-center mx-auto mb-4">
+                <i class="ph-fill ph-lock-key text-4xl text-blue-400"></i>
+            </div>
+            <h1 class="text-2xl font-extrabold text-white tracking-tight uppercase mb-1">Modular Builder</h1>
+            <p class="text-slate-400 mb-6 text-xs uppercase tracking-wider">Enter Staff PIN to Modify Locations</p>
+
+            <input type="password" id="planogram-pin-input" maxlength="8"
+                class="w-full text-center text-3xl p-4 rounded-xl tracking-[0.5em] mb-4 bg-slate-950 text-blue-400 border-2 border-slate-700 focus:border-blue-500 outline-none font-mono"
+                placeholder="••••">
+
+            <div class="text-xs text-slate-500 space-y-3 mt-2">
+                <div>Press <kbd class="bg-slate-800 text-slate-300 px-1.5 py-0.5 rounded border border-slate-700">ENTER</kbd> to Unlock</div>
+                <button type="button" onclick="window.location.href='dash.html'"
+                    class="w-full py-2.5 px-4 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white rounded-xl font-bold border border-slate-700 transition-colors">
+                    Return to Gateway
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Header -->
+    <header class="w-full px-6 py-4 flex flex-wrap justify-between items-center gap-4 bg-slate-900/85 backdrop-blur-md sticky top-0 z-20 border-b border-blue-900/50 shadow-lg">
+        <div class="flex items-center gap-4">
+            <button onclick="window.location.href='dash.html'" class="bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white px-3.5 py-2.5 rounded-xl border border-slate-700 transition-all flex items-center gap-2 text-sm font-bold">
+                <i class="ph ph-arrow-left text-lg"></i> Gateway
+            </button>
+            <div>
+                <h1 class="text-2xl md:text-3xl font-extrabold text-blue-400 tracking-tight uppercase">
+                    Modular Planogram Builder
+                </h1>
+                <p class="text-slate-400 text-xs tracking-widest uppercase">
+                    Retail & GNFR Auto-Location Engine
+                </p>
+            </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+            <span id="active-staff-badge" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs font-bold text-slate-300">
+                <i class="ph-fill ph-user-circle text-blue-400 text-base"></i> <span id="active-staff-name">Staff</span>
+            </span>
+            <button onclick="printModularSheet()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 px-3.5 py-2.5 rounded-xl border border-slate-700 text-xs font-bold uppercase tracking-wider flex items-center gap-2 transition-colors">
+                <i class="ph ph-printer text-base text-amber-400"></i> Print Mod Sheet
+            </button>
+            <button onclick="syncAllLocationsToDb()" id="btn-sync-locs" class="bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2.5 rounded-xl text-xs font-extrabold uppercase tracking-wider shadow-lg shadow-emerald-950/50 flex items-center gap-2 transition-all">
+                <i class="ph ph-arrows-merge text-lg"></i> Auto-Set All Locations
+            </button>
+            <button onclick="lockPlanogram()" class="bg-slate-800 hover:bg-red-950 text-slate-300 hover:text-red-300 px-3 py-2.5 rounded-xl border border-slate-700 text-xs font-bold uppercase flex items-center gap-1.5 transition-colors" title="Lock Station">
+                <i class="ph ph-lock text-base"></i> Lock
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Workspace (Hidden until PIN verified) -->
+    <main id="planogram-workspace" class="hidden flex-1 max-w-7xl w-full mx-auto p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+        <!-- Left Sidebar: Fixture Selector & Item Catalog Palette (4 cols) -->
+        <div class="lg:col-span-4 space-y-5 flex flex-col">
+
+            <!-- Active Modular Unit Manager -->
+            <div class="bg-slate-900/85 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3">
+                <div class="flex justify-between items-center">
+                    <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Van Modular Fixtures</span>
+                    <button onclick="openNewFixtureModal()" class="text-xs font-bold text-blue-400 hover:text-blue-300 flex items-center gap-1">
+                        <i class="ph ph-plus-circle text-base"></i> Add Unit
+                    </button>
+                </div>
+
+                <div id="fixture-tabs" class="grid grid-cols-1 gap-2"></div>
+            </div>
+
+            <!-- Unified Item & GNFR Palette -->
+            <div class="bg-slate-900/85 border border-slate-800 rounded-2xl p-4 shadow-xl flex-1 flex flex-col">
+                <div class="flex justify-between items-center mb-3">
+                    <span class="text-xs font-bold uppercase tracking-wider text-slate-300">Assign Item to Selected Slot</span>
+                    <span id="selected-slot-pill" class="text-[11px] font-bold bg-blue-950 text-blue-300 border border-blue-700 px-2 py-0.5 rounded">
+                        Click a slot →
+                    </span>
+                </div>
+
+                <!-- Source Filter (All / Retail / GNFR) -->
+                <div class="grid grid-cols-3 gap-1.5 bg-slate-950 p-1 rounded-xl border border-slate-800 mb-3">
+                    <button type="button" onclick="setPaletteFilter('ALL')" id="pal-ALL" class="pal-btn py-1.5 rounded-lg text-xs font-bold bg-blue-600 text-white">All</button>
+                    <button type="button" onclick="setPaletteFilter('RETAIL')" id="pal-RETAIL" class="pal-btn py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white">Retail</button>
+                    <button type="button" onclick="setPaletteFilter('GNFR')" id="pal-GNFR" class="pal-btn py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white">GNFR</button>
+                </div>
+
+                <div class="relative mb-3">
+                    <i class="ph ph-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                    <input type="text" id="palette-search" oninput="renderPalette()" placeholder="Filter SKU, supply, or current loc..."
+                        class="w-full pl-9 pr-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500">
+                </div>
+
+                <div id="palette-list" class="flex-1 overflow-y-auto space-y-1.5 max-h-[430px] pr-1">
+                    <div class="text-xs text-slate-500 text-center py-8 animate-pulse">Loading catalog & GNFR...</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Canvas: Interactive Visual Fixture Blueprint (8 cols) -->
+        <div class="lg:col-span-8 space-y-4">
+            <div id="fixture-canvas" class="bg-slate-900/85 border border-slate-800 rounded-2xl p-6 shadow-2xl">
+                <!-- Rendered dynamically based on active fixture -->
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Add Modular Fixture Modal -->
+    <div id="fixture-modal" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl w-full max-w-md overflow-hidden">
+            <div class="p-5 border-b border-slate-800 flex justify-between items-center bg-slate-950/60">
+                <h2 class="text-base font-extrabold text-white uppercase">Add Modular Unit</h2>
+                <button onclick="closeFixtureModal()" class="text-slate-400 hover:text-white"><i class="ph ph-x text-2xl"></i></button>
+            </div>
+            <form onsubmit="createFixture(event)" class="p-5 space-y-4">
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">Hardware Template *</label>
+                    <select id="new-fix-template" class="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-sm text-white focus:outline-none focus:border-blue-500">
+                        <option value="maeklon_77x36">Maeklon 77"×36" Pegboard Stand (Pegs + 4 Shelves)</option>
+                        <option value="frigidaire_24cu">Frigidaire 2.4 Cu.Ft. Beverage Center (4 Zones)</option>
+                    </select>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">Location Prefix *</label>
+                        <input type="text" id="new-fix-code" required placeholder="e.g. PEG-B or FRIDGE-1"
+                            class="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-sm text-blue-400 font-bold uppercase focus:outline-none focus:border-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">Van Zone / Label *</label>
+                        <input type="text" id="new-fix-label" required placeholder="e.g. Driver Side Wall"
+                            class="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-sm text-white focus:outline-none focus:border-blue-500">
+                    </div>
+                </div>
+                <div class="pt-3 border-t border-slate-800 flex justify-end gap-2">
+                    <button type="button" onclick="closeFixtureModal()" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold uppercase">Cancel</button>
+                    <button type="submit" class="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-extrabold uppercase">Create Unit</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Print Area -->
+    <div id="print-area"></div>
+
+    <!-- Toast -->
+    <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 translate-y-24 opacity-0 bg-slate-800 text-white px-5 py-3 rounded-xl shadow-2xl text-sm font-bold z-[60] flex items-center gap-2.5 border border-slate-700 transition-all duration-300">
+        <i id="toast-icon" class="ph ph-info text-lg"></i>
+        <span id="toast-msg">Ready</span>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, doc, getDocs, setDoc, updateDoc, deleteDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-pos-app';
+        const firebaseConfig = {
+            apiKey: "AIzaSyDuFg74Dvh8FydVdnvKlhShWTHq7SZASC0",
+            authDomain: "chaotic-commissary.firebaseapp.com",
+            projectId: "chaotic-commissary",
+            storageBucket: "chaotic-commissary.firebasestorage.app",
+            messagingSenderId: "282428310882",
+            appId: "1:282428310882:web:226ebc367cc69c296cd83b",
+            measurementId: "G-9S32HHN1Y2"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        const accountsRef = collection(db, 'artifacts', appId, 'public', 'data', 'accounts');
+        const inventoryRef = collection(db, 'artifacts', appId, 'public', 'data', 'inventory');
+        const gnfrRef = collection(db, 'artifacts', appId, 'public', 'data', 'gnfr');
+        const planogramsRef = collection(db, 'artifacts', appId, 'public', 'data', 'planograms');
+
+        let currentUser = null;
+        let retailItems = [];
+        let gnfrItems = [];
+        let fixtures = [];
+        let activeFixtureId = null;
+        let selectedSlotKey = null;
+        let paletteFilter = 'ALL';
+
+        window.showToast = (msg, type = 'info') => {
+            const toast = document.getElementById('toast');
+            const icon = document.getElementById('toast-icon');
+            document.getElementById('toast-msg').textContent = msg;
+            const colors = type === 'error'
+                ? 'bg-red-600 border-red-500'
+                : type === 'success'
+                ? 'bg-emerald-600 border-emerald-500'
+                : 'bg-slate-800 border-slate-700';
+            icon.className = type === 'error' ? 'ph ph-warning-circle text-lg' : 'ph ph-check-circle text-lg';
+            toast.className = `fixed bottom-6 left-1/2 -translate-x-1/2 translate-y-0 opacity-100 text-white px-5 py-3 rounded-xl shadow-2xl text-sm font-bold z-[60] flex items-center gap-2.5 border transition-all duration-300 ${colors}`;
+            setTimeout(() => {
+                toast.classList.replace('translate-y-0', 'translate-y-24');
+                toast.classList.replace('opacity-100', 'opacity-0');
+            }, 2800);
+        };
+
+        // PIN Verification Logic
+        document.getElementById('planogram-pin-input').addEventListener('keydown', async (e) => {
+            if (e.key !== 'Enter') return;
+            const pinInput = e.target;
+            const pin = pinInput.value.trim();
+            if (!pin) return;
+
+            pinInput.disabled = true;
+            showToast('Verifying PIN...', 'info');
+
+            try {
+                const snapshot = await getDocs(accountsRef);
+                let foundAccount = null;
+
+                snapshot.forEach(d => {
+                    const data = d.data();
+                    if (data.pin === pin) {
+                        foundAccount = { id: d.id, ...data };
+                    }
+                });
+
+                // Fallback bootstrap if accounts collection is empty
+                if (snapshot.empty && pin === '1234') {
+                    foundAccount = { id: 'admin-user', name: 'System Admin', department: 'Admin' };
+                }
+
+                if (foundAccount) {
+                    const dept = (foundAccount.department || '').toLowerCase();
+                    const allowedRoles = ['admin', 'manager', 'stocker'];
+                    if (!allowedRoles.includes(dept)) {
+                        showToast('Access Denied: Admin, Manager, or Stocker PIN required.', 'error');
+                        pinInput.value = '';
+                        return;
+                    }
+
+                    currentUser = foundAccount;
+                    document.getElementById('active-staff-name').textContent = `${foundAccount.name} (${foundAccount.department || 'Staff'})`;
+
+                    const lockScreen = document.getElementById('planogram-lock-screen');
+                    lockScreen.classList.add('opacity-0', 'pointer-events-none');
+                    setTimeout(() => lockScreen.classList.add('hidden'), 300);
+
+                    document.getElementById('planogram-workspace').classList.remove('hidden');
+                    showToast(`Unlocked by ${foundAccount.name}`, 'success');
+                    await loadAllData();
+                } else {
+                    showToast('Invalid PIN.', 'error');
+                    pinInput.value = '';
+                }
+            } catch (err) {
+                console.error('PIN Verify Error:', err);
+                showToast('Database error verifying PIN.', 'error');
+            } finally {
+                pinInput.disabled = false;
+                if (!currentUser) setTimeout(() => pinInput.focus(), 10);
+            }
+        });
+
+        window.lockPlanogram = () => {
+            currentUser = null;
+            selectedSlotKey = null;
+            document.getElementById('planogram-workspace').classList.add('hidden');
+            const lockScreen = document.getElementById('planogram-lock-screen');
+            lockScreen.classList.remove('hidden', 'opacity-0', 'pointer-events-none');
+            const pinInput = document.getElementById('planogram-pin-input');
+            pinInput.value = '';
+            pinInput.focus();
+            showToast('Modular Builder Locked', 'info');
+        };
+
+        // Hardware Specs based on exact Maeklon 77x36 & Frigidaire 2.4 Cu.Ft. units
+        const TEMPLATES = {
+            maeklon_77x36: {
+                title: 'Maeklon 77"×36" Pegboard Stand',
+                specs: '36"W × 77"H • Upper Pegboard (Up to 30 Hooks) + 4 Steel Shelves',
+                pegRows: 3,
+                pegsPerRow: 6,
+                shelves: [
+                    { id: 'S1', label: 'Shelf 1 (Upper Display)', facings: 4 },
+                    { id: 'S2', label: 'Shelf 2 (Mid-Upper)', facings: 4 },
+                    { id: 'S3', label: 'Shelf 3 (Mid-Lower)', facings: 4 },
+                    { id: 'S4', label: 'Shelf 4 (Base Deck)', facings: 4 }
+                ]
+            },
+            frigidaire_24cu: {
+                title: 'Frigidaire 89-Can / 24-Bottle Beverage Center',
+                specs: '2.4 Cu.Ft. • 17.5"W Glass Door • 41°F–64°F • 3 Shelves + Bottom Base',
+                pegRows: 0,
+                pegsPerRow: 0,
+                shelves: [
+                    { id: 'S1', label: 'Top Wire Rack (Cans / Small Bottles)', facings: 3 },
+                    { id: 'S2', label: 'Upper-Mid Shelf (Standard Cans)', facings: 3 },
+                    { id: 'S3', label: 'Lower-Mid Shelf (20oz / Tall Cans)', facings: 3 },
+                    { id: 'S4', label: 'Bottom Vertical / Base Zone', facings: 2 }
+                ]
+            }
+        };
+
+        async function loadAllData() {
+            try {
+                const [invSnap, gnfrSnap, modSnap] = await Promise.all([
+                    getDocs(inventoryRef),
+                    getDocs(gnfrRef),
+                    getDocs(planogramsRef)
+                ]);
+
+                retailItems = [];
+                invSnap.forEach(d => retailItems.push({ id: d.id, source: 'RETAIL', code: d.data().sku || d.id, ...d.data() }));
+
+                gnfrItems = [];
+                gnfrSnap.forEach(d => gnfrItems.push({ id: d.id, source: 'GNFR', code: d.data().code || d.id, ...d.data() }));
+
+                fixtures = [];
+                modSnap.forEach(d => fixtures.push({ id: d.id, ...d.data() }));
+
+                if (fixtures.length === 0) {
+                    const defaults = [
+                        {
+                            id: 'MOD-PEGA',
+                            code: 'PEG-A',
+                            label: 'Maeklon 77×36 Main Rack',
+                            template: 'maeklon_77x36',
+                            slots: {}
+                        },
+                        {
+                            id: 'MOD-FRIDGE1',
+                            code: 'FRIDGE-1',
+                            label: 'Frigidaire 89-Can Cooler',
+                            template: 'frigidaire_24cu',
+                            slots: {}
+                        }
+                    ];
+                    for (const f of defaults) {
+                        await setDoc(doc(planogramsRef, f.id), { ...f, updatedAt: serverTimestamp() });
+                        fixtures.push(f);
+                    }
+                }
+
+                activeFixtureId = fixtures[0].id;
+                renderFixtureTabs();
+                renderActiveFixture();
+                renderPalette();
+            } catch (err) {
+                console.error(err);
+                showToast('Error loading planogram data', 'error');
+            }
+        }
+
+        function getActiveFixture() {
+            return fixtures.find(f => f.id === activeFixtureId) || fixtures[0];
+        }
+
+        function renderFixtureTabs() {
+            const container = document.getElementById('fixture-tabs');
+            container.innerHTML = fixtures.map(f => {
+                const isActive = f.id === activeFixtureId;
+                const tpl = TEMPLATES[f.template] || TEMPLATES.maeklon_77x36;
+                const assignedCount = Object.keys(f.slots || {}).length;
+                const icon = f.template === 'frigidaire_24cu' ? 'ph-snowflake' : 'ph-grid-four';
+
+                return `
+                    <div onclick="selectFixture('${f.id}')"
+                        class="cursor-pointer p-3 rounded-xl border transition-all flex items-center justify-between gap-2 ${
+                            isActive
+                            ? 'bg-blue-600/20 border-blue-500 text-white shadow'
+                            : 'bg-slate-950/70 border-slate-800 text-slate-400 hover:border-slate-600 hover:text-slate-200'
+                        }">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <i class="ph-fill ${icon} text-xl ${isActive ? 'text-blue-400' : 'text-slate-500'}"></i>
+                            <div class="min-w-0">
+                                <div class="text-xs font-extrabold uppercase truncate">${f.code} — ${f.label}</div>
+                                <div class="text-[10px] opacity-75 truncate">${tpl.title}</div>
+                            </div>
+                        </div>
+                        <span class="text-[11px] font-bold px-2 py-0.5 rounded bg-slate-950 border border-slate-700 text-emerald-400 shrink-0">
+                            ${assignedCount} facings
+                        </span>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        window.selectFixture = (id) => {
+            activeFixtureId = id;
+            selectedSlotKey = null;
+            document.getElementById('selected-slot-pill').textContent = 'Click a slot →';
+            renderFixtureTabs();
+            renderActiveFixture();
+        };
+
+        window.selectSlot = (slotKey) => {
+            selectedSlotKey = slotKey;
+            const fix = getActiveFixture();
+            document.getElementById('selected-slot-pill').textContent = `${fix.code} • ${slotKey}`;
+            renderActiveFixture();
+        };
+
+        function renderActiveFixture() {
+            const canvas = document.getElementById('fixture-canvas');
+            const fix = getActiveFixture();
+            if (!fix) return;
+
+            const tpl = TEMPLATES[fix.template] || TEMPLATES.maeklon_77x36;
+            const slots = fix.slots || {};
+
+            let pegboardHtml = '';
+            if (tpl.pegRows > 0) {
+                let rowsHtml = '';
+                for (let r = 1; r <= tpl.pegRows; r++) {
+                    let hooksHtml = '';
+                    for (let h = 1; h <= tpl.pegsPerRow; h++) {
+                        const slotKey = `P${r}-H${String(h).padStart(2, '0')}`;
+                        const assigned = slots[slotKey];
+                        const isSelected = selectedSlotKey === slotKey;
+
+                        hooksHtml += renderSlotCard(slotKey, assigned, isSelected, true);
+                    }
+                    rowsHtml += `
+                        <div>
+                            <div class="text-[10px] uppercase tracking-wider text-slate-400 mb-1.5 font-bold">Peg Row ${r}</div>
+                            <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2">${hooksHtml}</div>
+                        </div>
+                    `;
+                }
+
+                pegboardHtml = `
+                    <div class="pegboard-grid border-2 border-slate-700 rounded-2xl p-4 space-y-4">
+                        <div class="flex justify-between items-center border-b border-slate-800 pb-2">
+                            <span class="text-xs font-extrabold uppercase tracking-wider text-blue-400 flex items-center gap-1.5">
+                                <i class="ph-fill ph-push-pin"></i> Upper Pegboard Panel (30-Hook Capacity)
+                            </span>
+                            <span class="text-[11px] text-slate-400">Hanging Pegs & Tools</span>
+                        </div>
+                        ${rowsHtml}
+                    </div>
+                `;
+            }
+
+            const shelvesHtml = tpl.shelves.map(shelf => {
+                let facingsHtml = '';
+                for (let f = 1; f <= shelf.facings; f++) {
+                    const slotKey = `${shelf.id}-F${String(f).padStart(2, '0')}`;
+                    const assigned = slots[slotKey];
+                    const isSelected = selectedSlotKey === slotKey;
+                    facingsHtml += renderSlotCard(slotKey, assigned, isSelected, false);
+                }
+
+                const colsClass = shelf.facings === 2 ? 'grid-cols-2'
+                    : shelf.facings === 3 ? 'grid-cols-1 sm:grid-cols-3'
+                    : 'grid-cols-2 sm:grid-cols-4';
+
+                return `
+                    <div class="bg-slate-950/90 border-2 border-slate-700/90 rounded-xl p-3.5">
+                        <div class="flex justify-between items-center mb-2">
+                            <span class="text-xs font-extrabold uppercase text-slate-300">${shelf.label}</span>
+                            <span class="text-[10px] font-mono text-slate-500">${shelf.id}</span>
+                        </div>
+                        <div class="grid ${colsClass} gap-2.5">
+                            ${facingsHtml}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            const isFridge = fix.template === 'frigidaire_24cu';
+
+            canvas.innerHTML = `
+                <div class="flex flex-wrap justify-between items-start gap-4 pb-4 mb-5 border-b border-slate-800">
+                    <div>
+                        <div class="flex items-center gap-2.5">
+                            <span class="px-2.5 py-1 rounded-lg bg-blue-600 text-white text-xs font-extrabold uppercase">${fix.code}</span>
+                            <h2 class="text-xl font-extrabold text-white">${fix.label}</h2>
+                        </div>
+                        <p class="text-xs text-slate-400 mt-1">${tpl.specs}</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        ${fixtures.length > 1 ? `
+                            <button onclick="deleteFixture('${fix.id}')" class="px-3 py-1.5 rounded-lg bg-slate-950 hover:bg-red-950 text-slate-400 hover:text-red-400 border border-slate-800 text-xs font-bold flex items-center gap-1">
+                                <i class="ph ph-trash"></i> Remove Unit
+                            </button>
+                        ` : ''}
+                    </div>
+                </div>
+
+                <div class="space-y-4 ${isFridge ? 'max-w-2xl mx-auto border-4 border-cyan-900/60 rounded-2xl p-4 bg-cyan-950/10' : ''}">
+                    ${isFridge ? `
+                        <div class="flex justify-between items-center text-xs text-cyan-300 font-bold uppercase px-1">
+                            <span><i class="ph-fill ph-thermometer-cold"></i> Chilled Glass-Door Zone (41°F–64°F)</span>
+                            <span>89-Can Cap.</span>
+                        </div>
+                    ` : ''}
+                    ${pegboardHtml}
+                    <div class="space-y-3">
+                        ${shelvesHtml}
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderSlotCard(slotKey, assigned, isSelected, isPeg) {
+            const borderClass = isSelected
+                ? 'border-blue-400 ring-2 ring-blue-500/50 bg-blue-950/40'
+                : assigned
+                ? (assigned.source === 'GNFR'
+                    ? 'border-indigo-500/70 bg-indigo-950/30 hover:border-indigo-400'
+                    : 'border-emerald-500/70 bg-emerald-950/25 hover:border-emerald-400')
+                : 'border-dashed border-slate-700 bg-slate-900/60 hover:border-slate-500';
+
+            if (!assigned) {
+                return `
+                    <div onclick="selectSlot('${slotKey}')"
+                        class="cursor-pointer rounded-xl border p-2.5 min-h-[76px] flex flex-col justify-between transition-all">
+                        <div class="flex justify-between items-center">
+                            <span class="text-[10px] font-bold text-slate-400">${slotKey}</span>
+                            <i class="ph ${isPeg ? 'ph-push-pin' : 'ph-plus'} text-xs text-slate-600"></i>
+                        </div>
+                        <div class="text-[11px] text-slate-500 italic">Empty slot</div>
+                    </div>
+                `;
+            }
+
+            const badgeColor = assigned.source === 'GNFR'
+                ? 'bg-indigo-900 text-indigo-200'
+                : 'bg-emerald-900 text-emerald-200';
+
+            return `
+                <div onclick="selectSlot('${slotKey}')"
+                    class="cursor-pointer rounded-xl border p-2.5 min-h-[76px] flex flex-col justify-between transition-all relative group ${borderClass}">
+                    <div class="flex justify-between items-center gap-1">
+                        <span class="text-[10px] font-extrabold text-white">${slotKey}</span>
+                        <span class="text-[9px] font-bold px-1.5 py-0.2 rounded ${badgeColor}">${assigned.source}</span>
+                    </div>
+                    <div class="text-xs font-bold text-white leading-tight line-clamp-2 my-1" title="${assigned.name}">
+                        ${assigned.name}
+                    </div>
+                    <div class="flex justify-between items-center text-[10px] text-slate-400 font-mono">
+                        <span>${assigned.code}</span>
+                        <button type="button" onclick="event.stopPropagation(); clearSlot('${slotKey}')"
+                            class="text-slate-400 hover:text-red-400 opacity-80 hover:opacity-100" title="Clear Slot">
+                            <i class="ph ph-x-circle text-sm"></i>
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
+
+        window.setPaletteFilter = (filter) => {
+            paletteFilter = filter;
+            document.querySelectorAll('.pal-btn').forEach(btn => {
+                btn.className = 'pal-btn py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white';
+            });
+            document.getElementById(`pal-${filter}`).className = 'pal-btn py-1.5 rounded-lg text-xs font-bold bg-blue-600 text-white';
+            renderPalette();
+        };
+
+        window.renderPalette = () => {
+            const list = document.getElementById('palette-list');
+            const q = document.getElementById('palette-search').value.trim().toLowerCase();
+
+            let combined = [];
+            if (paletteFilter === 'ALL' || paletteFilter === 'RETAIL') combined.push(...retailItems);
+            if (paletteFilter === 'ALL' || paletteFilter === 'GNFR') combined.push(...gnfrItems);
+
+            const filtered = combined.filter(item =>
+                !q ||
+                (item.name && item.name.toLowerCase().includes(q)) ||
+                (item.code && item.code.toLowerCase().includes(q)) ||
+                (item.location && item.location.toLowerCase().includes(q))
+            );
+
+            if (filtered.length === 0) {
+                list.innerHTML = `<div class="text-xs text-slate-500 text-center py-6">No matching items.</div>`;
+                return;
+            }
+
+            list.innerHTML = filtered.map(item => {
+                const tagClass = item.source === 'GNFR'
+                    ? 'bg-indigo-950 text-indigo-300 border-indigo-800'
+                    : 'bg-emerald-950 text-emerald-300 border-emerald-800';
+
+                return `
+                    <button type="button" onclick="assignItemToSelectedSlot('${item.source}', '${item.id}')"
+                        class="w-full text-left p-2.5 rounded-xl bg-slate-950/80 hover:bg-blue-600/20 border border-slate-800 hover:border-blue-500 transition-all flex items-center justify-between gap-2">
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-1.5 mb-0.5">
+                                <span class="text-[9px] font-bold px-1.5 rounded border ${tagClass}">${item.source}</span>
+                                <span class="text-[11px] font-mono text-slate-400">${item.code}</span>
+                            </div>
+                            <div class="text-xs font-bold text-white truncate">${item.name}</div>
+                        </div>
+                        <span class="text-[10px] font-mono text-amber-300 bg-slate-900 px-2 py-1 rounded border border-slate-800 shrink-0">
+                            ${item.location || 'UNASSIGNED'}
+                        </span>
+                    </button>
+                `;
+            }).join('');
+        };
+
+        window.assignItemToSelectedSlot = async (source, itemId) => {
+            if (!currentUser) return showToast('Session locked. Enter PIN first.', 'error');
+            if (!selectedSlotKey) {
+                return showToast('Click an empty peg or shelf slot on the fixture first!', 'error');
+            }
+
+            const fix = getActiveFixture();
+            const itemPool = source === 'GNFR' ? gnfrItems : retailItems;
+            const item = itemPool.find(i => i.id === itemId);
+            if (!fix || !item) return;
+
+            const autoLocation = `${fix.code} • ${selectedSlotKey}`;
+
+            if (!fix.slots) fix.slots = {};
+            fix.slots[selectedSlotKey] = {
+                source,
+                itemId: item.id,
+                code: item.code,
+                name: item.name
+            };
+
+            try {
+                await setDoc(doc(planogramsRef, fix.id), {
+                    slots: fix.slots,
+                    updatedBy: currentUser.name,
+                    updatedAt: serverTimestamp()
+                }, { merge: true });
+
+                const targetCol = source === 'GNFR' ? gnfrRef : inventoryRef;
+                await updateDoc(doc(targetCol, item.id), { location: autoLocation });
+                item.location = autoLocation;
+
+                renderFixtureTabs();
+                renderActiveFixture();
+                renderPalette();
+                showToast(`Assigned ${item.name} → ${autoLocation}`, 'success');
+            } catch (err) {
+                console.error(err);
+                showToast('Failed to save slot assignment', 'error');
+            }
+        };
+
+        window.clearSlot = async (slotKey) => {
+            if (!currentUser) return showToast('Session locked. Enter PIN first.', 'error');
+            const fix = getActiveFixture();
+            if (!fix || !fix.slots || !fix.slots[slotKey]) return;
+
+            delete fix.slots[slotKey];
+            try {
+                await setDoc(doc(planogramsRef, fix.id), {
+                    slots: fix.slots,
+                    updatedBy: currentUser.name,
+                    updatedAt: serverTimestamp()
+                }, { merge: true });
+
+                renderFixtureTabs();
+                renderActiveFixture();
+                showToast(`Cleared ${fix.code} • ${slotKey}`, 'info');
+            } catch (err) {
+                console.error(err);
+                showToast('Failed to clear slot', 'error');
+            }
+        };
+
+        window.syncAllLocationsToDb = async () => {
+            if (!currentUser) return showToast('Session locked. Enter PIN first.', 'error');
+            const btn = document.getElementById('btn-sync-locs');
+            btn.disabled = true;
+            let updatedCount = 0;
+
+            try {
+                for (const fix of fixtures) {
+                    const slots = fix.slots || {};
+                    for (const [slotKey, entry] of Object.entries(slots)) {
+                        const autoLocation = `${fix.code} • ${slotKey}`;
+                        const targetCol = entry.source === 'GNFR' ? gnfrRef : inventoryRef;
+                        await updateDoc(doc(targetCol, entry.itemId), { location: autoLocation });
+
+                        const localList = entry.source === 'GNFR' ? gnfrItems : retailItems;
+                        const localItem = localList.find(i => i.id === entry.itemId);
+                        if (localItem) localItem.location = autoLocation;
+                        updatedCount++;
+                    }
+                }
+                renderPalette();
+                showToast(`Auto-set ${updatedCount} item locations across Retail & GNFR!`, 'success');
+            } catch (err) {
+                console.error(err);
+                showToast('Error syncing locations to database', 'error');
+            } finally {
+                btn.disabled = false;
+            }
+        };
+
+        window.openNewFixtureModal = () => {
+            const modal = document.getElementById('fixture-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            document.getElementById('new-fix-code').focus();
+        };
+
+        window.closeFixtureModal = () => {
+            const modal = document.getElementById('fixture-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        };
+
+        window.createFixture = async (e) => {
+            e.preventDefault();
+            if (!currentUser) return showToast('Session locked. Enter PIN first.', 'error');
+            const template = document.getElementById('new-fix-template').value;
+            const code = document.getElementById('new-fix-code').value.trim().toUpperCase().replace(/\s+/g, '-');
+            const label = document.getElementById('new-fix-label').value.trim();
+            const id = `MOD-${Date.now()}`;
+
+            const newFix = { id, code, label, template, slots: {}, updatedBy: currentUser.name, updatedAt: serverTimestamp() };
+            try {
+                await setDoc(doc(planogramsRef, id), newFix);
+                fixtures.push(newFix);
+                activeFixtureId = id;
+                selectedSlotKey = null;
+                closeFixtureModal();
+                renderFixtureTabs();
+                renderActiveFixture();
+                showToast(`Added ${code} (${label})`, 'success');
+            } catch (err) {
+                console.error(err);
+                showToast('Failed to create fixture', 'error');
+            }
+        };
+
+        window.deleteFixture = async (id) => {
+            if (!currentUser) return showToast('Session locked. Enter PIN first.', 'error');
+            const fix = fixtures.find(f => f.id === id);
+            if (!fix || !confirm(`Delete modular fixture "${fix.code} — ${fix.label}"?`)) return;
+
+            try {
+                await deleteDoc(doc(planogramsRef, id));
+                fixtures = fixtures.filter(f => f.id !== id);
+                activeFixtureId = fixtures[0]?.id || null;
+                selectedSlotKey = null;
+                renderFixtureTabs();
+                renderActiveFixture();
+                showToast('Fixture removed', 'info');
+            } catch (err) {
+                console.error(err);
+                showToast('Failed to remove fixture', 'error');
+            }
+        };
+
+        window.printModularSheet = () => {
+            const fix = getActiveFixture();
+            if (!fix) return;
+            const tpl = TEMPLATES[fix.template] || TEMPLATES.maeklon_77x36;
+            const entries = Object.entries(fix.slots || {}).sort((a, b) => a[0].localeCompare(b[0]));
+
+            const rows = entries.length
+                ? entries.map(([slotKey, item]) => `
+                    <tr style="border-bottom: 1px solid #ccc;">
+                        <td style="padding: 8px 4px; font-weight: bold;">${fix.code} • ${slotKey}</td>
+                        <td style="padding: 8px 4px;">${item.source}</td>
+                        <td style="padding: 8px 4px; font-family: monospace;">${item.code}</td>
+                        <td style="padding: 8px 4px;">${item.name}</td>
+                    </tr>
+                `).join('')
+                : `<tr><td colspan="4" style="padding: 20px; text-align: center;">No facings assigned to this modular yet.</td></tr>`;
+
+            document.getElementById('print-area').innerHTML = `
+                <div style="border-bottom: 2px solid #000; padding-bottom: 10px; margin-bottom: 16px;">
+                    <h1 style="margin: 0; font-size: 20px; text-transform: uppercase;">Modular Planogram Sheet — ${fix.code} (${fix.label})</h1>
+                    <p style="margin: 4px 0 0 0; font-size: 12px;">Hardware: ${tpl.title} • Printed: ${new Date().toLocaleString()}</p>
+                </div>
+                <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 12px;">
+                    <thead>
+                        <tr style="border-bottom: 2px solid #000;">
+                            <th style="padding: 6px 4px;">Modular Location</th>
+                            <th style="padding: 6px 4px;">Type</th>
+                            <th style="padding: 6px 4px;">SKU / Code</th>
+                            <th style="padding: 6px 4px;">Item Name</th>
+                        </tr>
+                    </thead>
+                    <tbody>${rows}</tbody>
+                </table>
+            `;
+            window.print();
+        };
+
+        window.addEventListener('DOMContentLoaded', async () => {
+            await signInAnonymously(auth).catch(err => console.error('Auth error:', err));
+            document.getElementById('planogram-pin-input').focus();
+        });
+    </script>
+</body>
+</html>

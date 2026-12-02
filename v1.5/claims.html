@@ -1,0 +1,1002 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Claims & Shrink Portal | Chaotic Commissary</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <link rel="icon" type="image/png" href="logo.png">
+    <link rel="apple-touch-icon" href="logo.png">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700;800&display=swap');
+
+        body {
+            font-family: 'JetBrains Mono', monospace;
+            background-color: #05001F;
+            color: #e2e8f0;
+            overflow-x: hidden;
+        }
+
+        .bg-logo {
+            position: fixed;
+            bottom: -5%;
+            right: -5%;
+            width: 900px;
+            height: 900px;
+            background-image: url('logo.png');
+            background-size: contain;
+            background-repeat: no-repeat;
+            background-position: bottom right;
+            opacity: 0.12;
+            z-index: -1;
+            pointer-events: none;
+        }
+
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.5); }
+        ::-webkit-scrollbar-thumb { background: #3b82f6; border-radius: 4px; }
+
+        @media print {
+            body > *:not(#print-area) { display: none !important; }
+            body, html { background: white !important; margin: 0 !important; padding: 0 !important; }
+            #print-area { display: block !important; color: black; font-family: 'JetBrains Mono', monospace; padding: 28px; }
+        }
+        #print-area { display: none; }
+    </style>
+</head>
+<body class="relative min-h-screen w-full flex flex-col">
+    <div class="bg-logo"></div>
+
+    <!-- PIN LOCK SCREEN -->
+    <div id="claims-lock-screen" class="fixed inset-0 bg-[#05001F]/95 backdrop-blur-md z-50 flex flex-col justify-center items-center p-4 transition-opacity duration-300">
+        <div class="text-center bg-slate-900/95 p-8 md:p-10 rounded-2xl shadow-2xl border border-blue-900/60 w-full max-w-sm">
+            <div class="w-16 h-16 rounded-2xl bg-rose-600/20 border border-rose-500/50 flex items-center justify-center mx-auto mb-4">
+                <i class="ph-fill ph-warning-octagon text-4xl text-rose-400"></i>
+            </div>
+            <h1 class="text-2xl font-extrabold text-white tracking-tight uppercase mb-1">Claims Portal</h1>
+            <p class="text-slate-400 mb-6 text-xs uppercase tracking-wider">Enter Staff PIN to Authorize Claims</p>
+
+            <input type="password" id="claims-pin-input" maxlength="8"
+                class="w-full text-center text-3xl p-4 rounded-xl tracking-[0.5em] mb-4 bg-slate-950 text-blue-400 border-2 border-slate-700 focus:border-blue-500 outline-none font-mono"
+                placeholder="••••">
+
+            <div class="text-xs text-slate-500 space-y-3 mt-2">
+                <div>Press <kbd class="bg-slate-800 text-slate-300 px-1.5 py-0.5 rounded border border-slate-700">ENTER</kbd> to Unlock</div>
+                <button type="button" onclick="window.location.href='dash.html'"
+                    class="w-full py-2.5 px-4 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white rounded-xl font-bold border border-slate-700 transition-colors">
+                    Return to Gateway
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Header -->
+    <header class="w-full px-6 py-4 flex flex-wrap justify-between items-center gap-4 bg-slate-900/85 backdrop-blur-md sticky top-0 z-20 border-b border-blue-900/50 shadow-lg">
+        <div class="flex items-center gap-4">
+            <button onclick="window.location.href='dash.html'" class="bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white px-3.5 py-2.5 rounded-xl border border-slate-700 transition-all flex items-center gap-2 text-sm font-bold">
+                <i class="ph ph-arrow-left text-lg"></i> Gateway
+            </button>
+            <div>
+                <h1 class="text-2xl md:text-3xl font-extrabold text-blue-400 tracking-tight uppercase">
+                    Claims & Shrink Portal
+                </h1>
+                <p class="text-slate-400 text-xs tracking-widest uppercase">
+                    Resale Markdown • 30-Day Donation • Destruction Totes
+                </p>
+            </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+            <span class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs font-bold text-slate-300">
+                <i class="ph-fill ph-shield-check text-emerald-400 text-base"></i> <span id="active-staff-name">Staff</span>
+            </span>
+            <button onclick="lockClaims()" class="bg-slate-800 hover:bg-red-950 text-slate-300 hover:text-red-300 px-3 py-2.5 rounded-xl border border-slate-700 text-xs font-bold uppercase flex items-center gap-1.5 transition-colors">
+                <i class="ph ph-lock text-base"></i> Lock
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Workspace (Hidden until PIN verified) -->
+    <main id="claims-workspace" class="hidden flex-1 max-w-7xl w-full mx-auto p-6 space-y-6">
+
+        <!-- KPI Strip -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="bg-slate-900/85 border border-slate-800 rounded-2xl p-4 shadow-lg">
+                <div class="text-xs text-slate-400 uppercase tracking-wider mb-1">Resale / Markdowns</div>
+                <div id="kpi-resale" class="text-2xl font-extrabold text-amber-400">$0.00</div>
+            </div>
+            <div class="bg-slate-900/85 border border-slate-800 rounded-2xl p-4 shadow-lg">
+                <div class="text-xs text-slate-400 uppercase tracking-wider mb-1">Open Donation Tote</div>
+                <div id="kpi-donation" class="text-2xl font-extrabold text-emerald-400">$0.00</div>
+            </div>
+            <div class="bg-slate-900/85 border border-slate-800 rounded-2xl p-4 shadow-lg">
+                <div class="text-xs text-slate-400 uppercase tracking-wider mb-1">Open Destruction Tote</div>
+                <div id="kpi-destruction" class="text-2xl font-extrabold text-rose-400">$0.00</div>
+            </div>
+            <div class="bg-slate-900/85 border border-slate-800 rounded-2xl p-4 shadow-lg">
+                <div class="text-xs text-slate-400 uppercase tracking-wider mb-1">Total Claims Logged</div>
+                <div id="kpi-count" class="text-2xl font-extrabold text-white">0</div>
+            </div>
+        </div>
+
+        <!-- Top Grid: New Claim Form (7 cols) + Active Containers (5 cols) -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+            <!-- Left: Process Claim Card -->
+            <div class="lg:col-span-7 bg-slate-900/85 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-5">
+                <div class="flex justify-between items-center border-b border-slate-800 pb-3">
+                    <h2 class="text-lg font-extrabold text-white uppercase flex items-center gap-2">
+                        <i class="ph-fill ph-barcode text-blue-400 text-xl"></i> Log Product Claim
+                    </h2>
+                    <span class="text-xs text-slate-400">Auto-Deducts Inventory</span>
+                </div>
+
+                <!-- Step 1: Scan or Search SKU -->
+                <div class="relative">
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">1. Scan or Search Product SKU *</label>
+                    <div class="relative">
+                        <i class="ph ph-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-lg"></i>
+                        <input type="text" id="claim-sku-search" autocomplete="off" placeholder="Scan barcode or type SKU / Name..."
+                            class="w-full pl-10 pr-20 py-3 bg-slate-950 border-2 border-slate-700 rounded-xl text-sm text-emerald-400 font-bold placeholder-slate-500 focus:outline-none focus:border-blue-500">
+                        <button type="button" onclick="clearSelectedProduct()" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 px-2.5 py-1 rounded-lg">
+                            Clear
+                        </button>
+                    </div>
+                    <div id="claim-search-dropdown" class="hidden mt-1.5 max-h-48 overflow-y-auto divide-y divide-slate-800 bg-slate-950 border border-slate-700 rounded-xl shadow-2xl"></div>
+                </div>
+
+                <!-- Selected Product Info Banner -->
+                <div id="selected-product-card" class="hidden bg-slate-950/90 border border-blue-800/60 rounded-xl p-4 flex flex-wrap justify-between items-center gap-4">
+                    <div>
+                        <div class="flex items-center gap-2 mb-1">
+                            <span id="sel-prod-sku" class="text-xs font-bold bg-blue-950 text-blue-300 border border-blue-800 px-2 py-0.5 rounded">SKU</span>
+                            <span id="sel-prod-stock" class="text-xs text-slate-400">Stock: 0</span>
+                        </div>
+                        <div id="sel-prod-name" class="font-bold text-white text-base">Product Name</div>
+                    </div>
+                    <div class="text-right">
+                        <div class="text-[10px] uppercase text-slate-400">Retail Unit Value</div>
+                        <div id="sel-prod-price" class="text-xl font-extrabold text-emerald-400">$0.00</div>
+                    </div>
+                </div>
+
+                <!-- Step 2: Condition, Expiration & Quantity -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">2. Claim Reason *</label>
+                        <select id="claim-reason" onchange="evaluateEligibility()" class="w-full px-3 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-xs font-bold text-white focus:outline-none focus:border-blue-500">
+                            <option value="packaging_damage">Damaged Packaging (Item OK)</option>
+                            <option value="near_expiration">Approaching Expiration Date</option>
+                            <option value="expired">Past Expiration Date</option>
+                            <option value="inventory_dump">Dumped Out of Inventory</option>
+                            <option value="broken_contaminated">Broken / Leaking / Unusable</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">Expiration Date (If Applicable)</label>
+                        <input type="date" id="claim-exp-date" onchange="evaluateEligibility()"
+                            class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-blue-500">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">Claim Qty *</label>
+                        <input type="number" id="claim-qty" min="1" value="1" oninput="updateClaimPreview()"
+                            class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-sm font-extrabold text-white text-center focus:outline-none focus:border-blue-500">
+                    </div>
+                </div>
+
+                <!-- Eligibility Banner -->
+                <div id="eligibility-banner" class="bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-slate-300 flex items-center gap-2.5">
+                    <i class="ph-fill ph-info text-blue-400 text-lg shrink-0"></i>
+                    <span id="eligibility-text">Select a product and reason to determine Resale, Donation (≤30 days), or Destruction routing.</span>
+                </div>
+
+                <!-- Step 3: Disposition Routing Buttons -->
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">3. Disposition & Container Routing *</label>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        <button type="button" id="disp-resale" onclick="setDisposition('RESALE')"
+                            class="disp-btn p-3 rounded-xl border-2 border-amber-500 bg-amber-600/20 text-left transition-all">
+                            <div class="font-extrabold text-amber-300 text-xs uppercase flex items-center gap-1.5">
+                                <i class="ph-fill ph-tag"></i> Resale / CVP
+                            </div>
+                            <div class="text-[11px] text-slate-300 mt-1">Straight to Shelf + Print Clearance Label</div>
+                        </button>
+
+                        <button type="button" id="disp-donate" onclick="setDisposition('DONATE')"
+                            class="disp-btn p-3 rounded-xl border border-slate-700 bg-slate-950/70 hover:border-emerald-500/60 text-left transition-all">
+                            <div class="font-extrabold text-emerald-400 text-xs uppercase flex items-center gap-1.5">
+                                <i class="ph-fill ph-hand-heart"></i> Donate
+                            </div>
+                            <div class="text-[11px] text-slate-400 mt-1">Donation Container (≤30d Exp / Dump)</div>
+                        </button>
+
+                        <button type="button" id="disp-destroy" onclick="setDisposition('DESTROY')"
+                            class="disp-btn p-3 rounded-xl border border-slate-700 bg-slate-950/70 hover:border-rose-500/60 text-left transition-all">
+                            <div class="font-extrabold text-rose-400 text-xs uppercase flex items-center gap-1.5">
+                                <i class="ph-fill ph-trash"></i> Destroy
+                            </div>
+                            <div class="text-[11px] text-slate-400 mt-1">Destruction Container (Unsalvageable)</div>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Conditional Resale Markdown Options -->
+                <div id="resale-options-box" class="bg-amber-950/25 border border-amber-700/50 rounded-xl p-4 space-y-3">
+                    <div class="flex flex-wrap justify-between items-center gap-2">
+                        <span class="text-xs font-extrabold uppercase text-amber-300">Clearance Markdown Price</span>
+                        <div class="flex gap-1.5">
+                            <button type="button" onclick="applyMarkdownPercent(25)" class="px-2.5 py-1 rounded bg-slate-900 hover:bg-amber-800/60 border border-amber-700/60 text-xs font-bold text-amber-200">-25%</button>
+                            <button type="button" onclick="applyMarkdownPercent(50)" class="px-2.5 py-1 rounded bg-slate-900 hover:bg-amber-800/60 border border-amber-700/60 text-xs font-bold text-amber-200">-50%</button>
+                            <button type="button" onclick="applyMarkdownPercent(75)" class="px-2.5 py-1 rounded bg-slate-900 hover:bg-amber-800/60 border border-amber-700/60 text-xs font-bold text-amber-200">-75%</button>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
+                        <div>
+                            <label class="block text-[11px] text-slate-400 mb-1">New Shelf Clearance Price ($)</label>
+                            <input type="number" id="clearance-unit-price" step="0.01" min="0" placeholder="0.00" oninput="updateClaimPreview()"
+                                class="w-full px-3 py-2 bg-slate-950 border border-amber-600/70 rounded-lg text-sm font-extrabold text-amber-300 focus:outline-none">
+                        </div>
+                        <label class="flex items-center gap-2.5 text-xs text-slate-200 cursor-pointer pt-4">
+                            <input type="checkbox" id="open-printer-checkbox" checked class="w-4 h-4 accent-amber-500 rounded">
+                            <span>Launch Label Printer after saving</span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Notes & Submit -->
+                <div class="flex flex-col sm:flex-row gap-3 pt-2">
+                    <input type="text" id="claim-notes" placeholder="Optional note (e.g. dented corner, seal torn)..."
+                        class="flex-1 px-3.5 py-3 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-blue-500">
+                    <button type="button" onclick="submitClaim()" id="btn-submit-claim"
+                        class="px-6 py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-extrabold text-xs uppercase tracking-wider shadow-lg shadow-blue-900/40 flex items-center justify-center gap-2 shrink-0 transition-all">
+                        <i class="ph ph-check-circle text-lg"></i> Authorize Claim (<span id="preview-claim-val">$0.00</span>)
+                    </button>
+                </div>
+            </div>
+
+            <!-- Right: Active Containers (Donation & Destruction Totes) -->
+            <div class="lg:col-span-5 space-y-5">
+
+                <!-- Donation Container Card -->
+                <div class="bg-slate-900/85 border border-emerald-800/60 rounded-2xl p-5 shadow-xl space-y-3">
+                    <div class="flex justify-between items-start gap-2">
+                        <div>
+                            <span class="text-[10px] font-extrabold uppercase tracking-widest px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-700">Active Donation Tote</span>
+                            <h3 id="don-tote-id" class="text-xl font-extrabold text-white mt-1">DON-01</h3>
+                        </div>
+                        <div class="text-right">
+                            <div class="text-[10px] uppercase text-slate-400">Tote Retail Value</div>
+                            <div id="don-tote-val" class="text-xl font-extrabold text-emerald-400">$0.00</div>
+                        </div>
+                    </div>
+
+                    <div id="don-tote-items" class="max-h-40 overflow-y-auto divide-y divide-slate-800/80 bg-slate-950/80 border border-slate-800 rounded-xl px-3 py-1 text-xs">
+                        <div class="py-4 text-center text-slate-500 italic">Donation container is currently empty.</div>
+                    </div>
+
+                    <button type="button" onclick="sealContainer('DONATION')"
+                        class="w-full py-2.5 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-extrabold text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-colors shadow">
+                        <i class="ph ph-printer text-base"></i> Tote Full — Seal & Print Manifest
+                    </button>
+                </div>
+
+                <!-- Destruction Container Card -->
+                <div class="bg-slate-900/85 border border-rose-800/60 rounded-2xl p-5 shadow-xl space-y-3">
+                    <div class="flex justify-between items-start gap-2">
+                        <div>
+                            <span class="text-[10px] font-extrabold uppercase tracking-widest px-2 py-0.5 rounded bg-rose-950 text-rose-300 border border-rose-700">Active Destruction Tote</span>
+                            <h3 id="dst-tote-id" class="text-xl font-extrabold text-white mt-1">DST-01</h3>
+                        </div>
+                        <div class="text-right">
+                            <div class="text-[10px] uppercase text-slate-400">Tote Shrink Value</div>
+                            <div id="dst-tote-val" class="text-xl font-extrabold text-rose-400">$0.00</div>
+                        </div>
+                    </div>
+
+                    <div id="dst-tote-items" class="max-h-40 overflow-y-auto divide-y divide-slate-800/80 bg-slate-950/80 border border-slate-800 rounded-xl px-3 py-1 text-xs">
+                        <div class="py-4 text-center text-slate-500 italic">Destruction container is currently empty.</div>
+                    </div>
+
+                    <button type="button" onclick="sealContainer('DESTRUCTION')"
+                        class="w-full py-2.5 px-4 rounded-xl bg-rose-700 hover:bg-rose-600 text-white font-extrabold text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-colors shadow">
+                        <i class="ph ph-printer text-base"></i> Tote Full — Seal & Print Manifest
+                    </button>
+                </div>
+
+            </div>
+        </div>
+
+        <!-- Bottom Section: Sealed Container Reports & Claims Audit Ledger -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+            <!-- Sealed Container Manifests (5 cols) -->
+            <div class="lg:col-span-5 bg-slate-900/85 border border-slate-800 rounded-2xl p-5 shadow-xl space-y-3">
+                <h3 class="text-sm font-extrabold text-white uppercase tracking-wider flex items-center gap-2 border-b border-slate-800 pb-2.5">
+                    <i class="ph-fill ph-archive-box text-blue-400 text-lg"></i> Sealed Container Reports
+                </h3>
+                <div id="sealed-totes-list" class="space-y-2 max-h-72 overflow-y-auto pr-1 text-xs">
+                    <div class="py-6 text-center text-slate-500 italic">No sealed totes yet.</div>
+                </div>
+            </div>
+
+            <!-- Recent Claims Ledger (7 cols) -->
+            <div class="lg:col-span-7 bg-slate-900/85 border border-slate-800 rounded-2xl p-5 shadow-xl space-y-3">
+                <h3 class="text-sm font-extrabold text-white uppercase tracking-wider flex items-center gap-2 border-b border-slate-800 pb-2.5">
+                    <i class="ph-fill ph-list-checks text-blue-400 text-lg"></i> Recent Claims Authorization Log
+                </h3>
+                <div class="overflow-x-auto max-h-72">
+                    <table class="w-full text-left border-collapse text-xs">
+                        <thead class="bg-slate-950 text-slate-400 uppercase border-b border-slate-800 sticky top-0">
+                            <tr>
+                                <th class="py-2.5 px-3">Item</th>
+                                <th class="py-2.5 px-3">Route / Tote</th>
+                                <th class="py-2.5 px-3 text-right">Value</th>
+                                <th class="py-2.5 px-3">Authorized By</th>
+                            </tr>
+                        </thead>
+                        <tbody id="claims-ledger-tbody" class="divide-y divide-slate-800/80">
+                            <tr><td colspan="4" class="py-6 text-center text-slate-500">No claims logged yet.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Print Area for Full-Tote Manifests -->
+    <div id="print-area"></div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 translate-y-24 opacity-0 bg-slate-800 text-white px-5 py-3 rounded-xl shadow-2xl text-sm font-bold z-[60] flex items-center gap-2.5 border border-slate-700 transition-all duration-300">
+        <i id="toast-icon" class="ph ph-info text-lg"></i>
+        <span id="toast-msg">Ready</span>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, doc, getDocs, setDoc, updateDoc, increment, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-pos-app';
+        const firebaseConfig = {
+            apiKey: "AIzaSyDuFg74Dvh8FydVdnvKlhShWTHq7SZASC0",
+            authDomain: "chaotic-commissary.firebaseapp.com",
+            projectId: "chaotic-commissary",
+            storageBucket: "chaotic-commissary.firebasestorage.app",
+            messagingSenderId: "282428310882",
+            appId: "1:282428310882:web:226ebc367cc69c296cd83b",
+            measurementId: "G-9S32HHN1Y2"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        const accountsRef = collection(db, 'artifacts', appId, 'public', 'data', 'accounts');
+        const inventoryRef = collection(db, 'artifacts', appId, 'public', 'data', 'inventory');
+        const claimsRef = collection(db, 'artifacts', appId, 'public', 'data', 'claims');
+
+        let currentUser = null;
+        let inventory = [];
+        let allClaimDocs = [];
+        let selectedProduct = null;
+        let selectedDisposition = 'RESALE'; // 'RESALE' | 'DONATE' | 'DESTROY'
+        let donationAllowed = true;
+
+        const formatMoney = (amt) => `$${(parseFloat(amt) || 0).toFixed(2)}`;
+
+        window.showToast = (msg, type = 'info') => {
+            const toast = document.getElementById('toast');
+            const icon = document.getElementById('toast-icon');
+            document.getElementById('toast-msg').textContent = msg;
+            const colors = type === 'error'
+                ? 'bg-red-600 border-red-500'
+                : type === 'success'
+                ? 'bg-emerald-600 border-emerald-500'
+                : 'bg-slate-800 border-slate-700';
+            icon.className = type === 'error' ? 'ph ph-warning-circle text-lg' : 'ph ph-check-circle text-lg';
+            toast.className = `fixed bottom-6 left-1/2 -translate-x-1/2 translate-y-0 opacity-100 text-white px-5 py-3 rounded-xl shadow-2xl text-sm font-bold z-[60] flex items-center gap-2.5 border transition-all duration-300 ${colors}`;
+            setTimeout(() => {
+                toast.classList.replace('translate-y-0', 'translate-y-24');
+                toast.classList.replace('opacity-100', 'opacity-0');
+            }, 2800);
+        };
+
+        // PIN Gate Verification
+        document.getElementById('claims-pin-input').addEventListener('keydown', async (e) => {
+            if (e.key !== 'Enter') return;
+            const pinInput = e.target;
+            const pin = pinInput.value.trim();
+            if (!pin) return;
+
+            pinInput.disabled = true;
+            showToast('Verifying PIN...', 'info');
+
+            try {
+                const snap = await getDocs(accountsRef);
+                let found = null;
+                snap.forEach(d => {
+                    if (d.data().pin === pin) found = { id: d.id, ...d.data() };
+                });
+
+                if (snap.empty && pin === '1234') {
+                    found = { id: 'admin-user', name: 'System Admin', department: 'Admin' };
+                }
+
+                if (found) {
+                    currentUser = found;
+                    document.getElementById('active-staff-name').textContent = `${found.name} (${found.department || 'Staff'})`;
+
+                    const lock = document.getElementById('claims-lock-screen');
+                    lock.classList.add('opacity-0', 'pointer-events-none');
+                    setTimeout(() => lock.classList.add('hidden'), 300);
+
+                    document.getElementById('claims-workspace').classList.remove('hidden');
+                    showToast(`Authorized: ${found.name}`, 'success');
+                    await loadClaimsWorkspace();
+                } else {
+                    showToast('Invalid PIN.', 'error');
+                    pinInput.value = '';
+                }
+            } catch (err) {
+                console.error(err);
+                showToast('Error verifying PIN', 'error');
+            } finally {
+                pinInput.disabled = false;
+                if (!currentUser) setTimeout(() => pinInput.focus(), 10);
+            }
+        });
+
+        window.lockClaims = () => {
+            currentUser = null;
+            document.getElementById('claims-workspace').classList.add('hidden');
+            const lock = document.getElementById('claims-lock-screen');
+            lock.classList.remove('hidden', 'opacity-0', 'pointer-events-none');
+            const pinInput = document.getElementById('claims-pin-input');
+            pinInput.value = '';
+            pinInput.focus();
+            showToast('Claims Portal Locked', 'info');
+        };
+
+        async function loadClaimsWorkspace() {
+            const [invSnap, claimsSnap] = await Promise.all([
+                getDocs(inventoryRef),
+                getDocs(claimsRef)
+            ]);
+
+            inventory = [];
+            invSnap.forEach(d => inventory.push({ id: d.id, ...d.data() }));
+
+            allClaimDocs = [];
+            claimsSnap.forEach(d => allClaimDocs.push({ id: d.id, ...d.data() }));
+
+            await ensureOpenContainers();
+            renderContainersAndLedger();
+            evaluateEligibility();
+        }
+
+        // Ensure there is always 1 OPEN Donation Tote and 1 OPEN Destruction Tote
+        async function ensureOpenContainers() {
+            const containers = allClaimDocs.filter(d => d.recordType === 'CONTAINER');
+            const openDon = containers.find(c => c.containerType === 'DONATION' && c.status === 'OPEN');
+            const openDst = containers.find(c => c.containerType === 'DESTRUCTION' && c.status === 'OPEN');
+
+            if (!openDon) {
+                const count = containers.filter(c => c.containerType === 'DONATION').length + 1;
+                const toteCode = `DON-${String(count).padStart(2, '0')}`;
+                const docId = `container_${toteCode}`;
+                const payload = {
+                    recordType: 'CONTAINER',
+                    containerType: 'DONATION',
+                    toteCode,
+                    status: 'OPEN',
+                    openedBy: currentUser.name,
+                    openedAt: new Date().toISOString()
+                };
+                await setDoc(doc(claimsRef, docId), payload);
+                allClaimDocs.push({ id: docId, ...payload });
+            }
+
+            if (!openDst) {
+                const count = containers.filter(c => c.containerType === 'DESTRUCTION').length + 1;
+                const toteCode = `DST-${String(count).padStart(2, '0')}`;
+                const docId = `container_${toteCode}`;
+                const payload = {
+                    recordType: 'CONTAINER',
+                    containerType: 'DESTRUCTION',
+                    toteCode,
+                    status: 'OPEN',
+                    openedBy: currentUser.name,
+                    openedAt: new Date().toISOString()
+                };
+                await setDoc(doc(claimsRef, docId), payload);
+                allClaimDocs.push({ id: docId, ...payload });
+            }
+        }
+
+        function getOpenContainer(type) {
+            return allClaimDocs.find(d => d.recordType === 'CONTAINER' && d.containerType === type && d.status === 'OPEN');
+        }
+
+        // SKU Search & Selection
+        const skuSearch = document.getElementById('claim-sku-search');
+        const dropdown = document.getElementById('claim-search-dropdown');
+
+        skuSearch.addEventListener('input', () => {
+            const q = skuSearch.value.trim().toLowerCase();
+            if (!q) {
+                dropdown.classList.add('hidden');
+                return;
+            }
+
+            const exact = inventory.find(i => (i.sku || i.id).toLowerCase() === q);
+            if (exact) selectProduct(exact);
+
+            const matches = inventory.filter(i =>
+                (i.sku || i.id).toLowerCase().includes(q) ||
+                (i.name && i.name.toLowerCase().includes(q))
+            ).slice(0, 8);
+
+            if (matches.length === 0) {
+                dropdown.innerHTML = `<div class="p-3 text-xs text-slate-500">No matching SKU found in inventory.</div>`;
+                dropdown.classList.remove('hidden');
+                return;
+            }
+
+            dropdown.innerHTML = matches.map(item => {
+                const stock = (item.floorStock || 0) + (item.backroomStock || 0) || item.stock || 0;
+                return `
+                    <button type="button" onclick="pickProduct('${item.sku || item.id}')"
+                        class="w-full text-left px-3.5 py-2.5 hover:bg-blue-600/20 flex justify-between items-center gap-2 transition-colors">
+                        <div class="min-w-0">
+                            <div class="text-xs font-bold text-white truncate">${item.name}</div>
+                            <div class="text-[11px] font-mono text-slate-400">SKU: ${item.sku || item.id} • Stock: ${stock}</div>
+                        </div>
+                        <span class="text-xs font-bold text-emerald-400 shrink-0">${formatMoney(item.price)}</span>
+                    </button>
+                `;
+            }).join('');
+            dropdown.classList.remove('hidden');
+        });
+
+        window.pickProduct = (sku) => {
+            const item = inventory.find(i => (i.sku || i.id) === sku);
+            if (item) {
+                selectProduct(item);
+                dropdown.classList.add('hidden');
+                skuSearch.value = item.sku || item.id;
+            }
+        };
+
+        function selectProduct(item) {
+            selectedProduct = item;
+            const totalStock = (item.floorStock || 0) + (item.backroomStock || 0) || item.stock || 0;
+            document.getElementById('selected-product-card').classList.remove('hidden');
+            document.getElementById('sel-prod-sku').textContent = `SKU: ${item.sku || item.id}`;
+            document.getElementById('sel-prod-stock').textContent = `On Hand: ${totalStock} (Floor: ${item.floorStock || 0} / Back: ${item.backroomStock || 0})`;
+            document.getElementById('sel-prod-name').textContent = item.name;
+            document.getElementById('sel-prod-price').textContent = formatMoney(item.price);
+
+            // Default 50% clearance price suggestion
+            document.getElementById('clearance-unit-price').value = (parseFloat(item.price || 0) * 0.5).toFixed(2);
+            updateClaimPreview();
+        }
+
+        window.clearSelectedProduct = () => {
+            selectedProduct = null;
+            skuSearch.value = '';
+            dropdown.classList.add('hidden');
+            document.getElementById('selected-product-card').classList.add('hidden');
+            updateClaimPreview();
+            skuSearch.focus();
+        };
+
+        // Evaluate 30-Day Donation vs Destruction Rules
+        window.evaluateEligibility = () => {
+            const reason = document.getElementById('claim-reason').value;
+            const expVal = document.getElementById('claim-exp-date').value;
+            const banner = document.getElementById('eligibility-banner');
+            const text = document.getElementById('eligibility-text');
+            const donateBtn = document.getElementById('disp-donate');
+
+            donationAllowed = true;
+            let message = '';
+
+            if (reason === 'broken_contaminated') {
+                donationAllowed = false;
+                message = 'Broken, leaking, or contaminated goods cannot be resold or donated — must route to Destruction Container.';
+            } else if (reason === 'inventory_dump') {
+                donationAllowed = true;
+                message = 'Dumped out of inventory: Eligible for Donation Container or Clearance Resale.';
+            } else if (expVal) {
+                const today = new Date();
+                today.setHours(0, 0, 0, 0);
+                const expDate = new Date(expVal + 'T00:00:00');
+                const diffDays = Math.round((expDate - today) / (1000 * 60 * 60 * 24));
+
+                if (diffDays < -30) {
+                    donationAllowed = false;
+                    message = `Expired ${Math.abs(diffDays)} days ago (>30-day limit). Must route to Destruction Container.`;
+                } else if (diffDays <= 30) {
+                    donationAllowed = true;
+                    const rel = diffDays >= 0 ? `expires in ${diffDays} day(s)` : `expired ${Math.abs(diffDays)} day(s) ago`;
+                    message = `Within 30-day window (${rel}): Eligible for Donation Container.`;
+                } else {
+                    donationAllowed = true;
+                    message = `Expires in ${diffDays} days: Eligible for Straight-to-Shelf Resale or Donation.`;
+                }
+            } else if (reason === 'expired') {
+                message = 'Enter the expiration date above to verify if the item is within the 30-day donation window.';
+            } else {
+                message = 'Damaged packaging with intact product: Eligible for Straight-to-Shelf Resale or Donation.';
+            }
+
+            text.textContent = message;
+
+            if (!donationAllowed) {
+                donateBtn.disabled = true;
+                donateBtn.classList.add('opacity-40', 'cursor-not-allowed');
+                banner.className = 'bg-rose-950/40 border border-rose-700/60 rounded-xl p-3 text-xs text-rose-200 flex items-center gap-2.5';
+                if (selectedDisposition === 'DONATE' || (reason === 'broken_contaminated' && selectedDisposition === 'RESALE')) {
+                    setDisposition('DESTROY');
+                }
+            } else {
+                donateBtn.disabled = false;
+                donateBtn.classList.remove('opacity-40', 'cursor-not-allowed');
+                banner.className = 'bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-slate-300 flex items-center gap-2.5';
+            }
+        };
+
+        window.setDisposition = (mode) => {
+            if (mode === 'DONATE' && !donationAllowed) {
+                return showToast('Item is outside the 30-day donation rule — must be destroyed.', 'error');
+            }
+            selectedDisposition = mode;
+
+            document.getElementById('disp-resale').className = mode === 'RESALE'
+                ? 'disp-btn p-3 rounded-xl border-2 border-amber-500 bg-amber-600/20 text-left transition-all'
+                : 'disp-btn p-3 rounded-xl border border-slate-700 bg-slate-950/70 hover:border-amber-500/60 text-left transition-all';
+
+            document.getElementById('disp-donate').className = mode === 'DONATE'
+                ? 'disp-btn p-3 rounded-xl border-2 border-emerald-500 bg-emerald-600/20 text-left transition-all'
+                : `disp-btn p-3 rounded-xl border border-slate-700 bg-slate-950/70 text-left transition-all ${!donationAllowed ? 'opacity-40 cursor-not-allowed' : 'hover:border-emerald-500/60'}`;
+
+            document.getElementById('disp-destroy').className = mode === 'DESTROY'
+                ? 'disp-btn p-3 rounded-xl border-2 border-rose-500 bg-rose-600/20 text-left transition-all'
+                : 'disp-btn p-3 rounded-xl border border-slate-700 bg-slate-950/70 hover:border-rose-500/60 text-left transition-all';
+
+            const resaleBox = document.getElementById('resale-options-box');
+            if (mode === 'RESALE') resaleBox.classList.remove('hidden');
+            else resaleBox.classList.add('hidden');
+
+            updateClaimPreview();
+        };
+
+        window.applyMarkdownPercent = (pct) => {
+            if (!selectedProduct) return showToast('Select a product first', 'error');
+            const base = parseFloat(selectedProduct.price || 0);
+            const discounted = Math.max(0, base * (1 - pct / 100));
+            document.getElementById('clearance-unit-price').value = discounted.toFixed(2);
+            updateClaimPreview();
+        };
+
+        window.updateClaimPreview = () => {
+            const qty = Math.max(1, parseInt(document.getElementById('claim-qty').value) || 1);
+            const retailUnit = selectedProduct ? parseFloat(selectedProduct.price || 0) : 0;
+            const totalRetail = retailUnit * qty;
+            document.getElementById('preview-claim-val').textContent = formatMoney(totalRetail);
+        };
+
+        // Submit & Authorize Claim
+        window.submitClaim = async () => {
+            if (!currentUser) return showToast('Session locked. Enter PIN first.', 'error');
+            if (!selectedProduct) return showToast('Scan or select a product first.', 'error');
+
+            const sku = selectedProduct.sku || selectedProduct.id;
+            const qty = Math.max(1, parseInt(document.getElementById('claim-qty').value) || 1);
+            const reason = document.getElementById('claim-reason').value;
+            const expDate = document.getElementById('claim-exp-date').value || null;
+            const notes = document.getElementById('claim-notes').value.trim();
+            const retailUnit = parseFloat(selectedProduct.price || 0);
+            const extendedRetailValue = +(retailUnit * qty).toFixed(2);
+
+            let containerCode = 'SHELF-CLEARANCE';
+            let clearancePrice = null;
+
+            if (selectedDisposition === 'RESALE') {
+                clearancePrice = parseFloat(document.getElementById('clearance-unit-price').value);
+                if (isNaN(clearancePrice) || clearancePrice < 0) {
+                    return showToast('Enter a valid clearance resale price.', 'error');
+                }
+            } else if (selectedDisposition === 'DONATE') {
+                const openDon = getOpenContainer('DONATION');
+                containerCode = openDon.toteCode;
+            } else if (selectedDisposition === 'DESTROY') {
+                const openDst = getOpenContainer('DESTRUCTION');
+                containerCode = openDst.toteCode;
+            }
+
+            const claimId = `claim_${Date.now()}`;
+            const claimRecord = {
+                recordType: 'CLAIM',
+                sku,
+                name: selectedProduct.name,
+                qty,
+                unitRetail: retailUnit,
+                totalValue: extendedRetailValue,
+                clearancePrice,
+                disposition: selectedDisposition,
+                containerCode,
+                reason,
+                expirationDate: expDate,
+                notes,
+                authorizedBy: currentUser.name,
+                authorizedPinId: currentUser.id,
+                createdAt: new Date().toISOString(),
+                timestamp: serverTimestamp()
+            };
+
+            try {
+                // 1. Save Claim Record
+                await setDoc(doc(claimsRef, claimId), claimRecord);
+                allClaimDocs.unshift({ id: claimId, ...claimRecord });
+
+                // 2. Update Inventory Stock or Apply Clearance Modifier
+                const invDocRef = doc(inventoryRef, sku);
+                if (selectedDisposition === 'RESALE') {
+                    // Apply clearance modifier so POS & Printer pick up the markdown price, keep item on shelf
+                    const modifier = { active: true, type: 'flat', value: +(clearancePrice - retailUnit).toFixed(2) };
+                    await updateDoc(invDocRef, { modifier });
+                    selectedProduct.modifier = modifier;
+                } else {
+                    // Deduct donated or destroyed units from floorStock (and stock if used)
+                    const currentFloor = selectedProduct.floorStock || 0;
+                    const newFloor = Math.max(0, currentFloor - qty);
+                    await updateDoc(invDocRef, {
+                        floorStock: newFloor,
+                        stock: increment(-qty)
+                    });
+                    selectedProduct.floorStock = newFloor;
+                }
+
+                renderContainersAndLedger();
+                showToast(`Claim authorized by ${currentUser.name} → ${containerCode}`, 'success');
+
+                // 3. If Resale + Print Label checked, launch printer.html pre-loaded with clearance info
+                if (selectedDisposition === 'RESALE' && document.getElementById('open-printer-checkbox').checked) {
+                    const params = new URLSearchParams({
+                        sku,
+                        price: clearancePrice.toFixed(2),
+                        qty: String(qty),
+                        clearance: '1'
+                    });
+                    window.open(`printer.html?${params.toString()}`, '_blank');
+                }
+
+                clearSelectedProduct();
+                document.getElementById('claim-qty').value = 1;
+                document.getElementById('claim-notes').value = '';
+            } catch (err) {
+                console.error(err);
+                showToast('Error authorizing claim', 'error');
+            }
+        };
+
+        // Seal Full Container & Generate End-of-Tote Report
+        window.sealContainer = async (type) => {
+            if (!currentUser) return showToast('Session locked. Enter PIN first.', 'error');
+            const container = getOpenContainer(type);
+            if (!container) return;
+
+            const itemsInTote = allClaimDocs.filter(d => d.recordType === 'CLAIM' && d.containerCode === container.toteCode);
+            if (itemsInTote.length === 0) {
+                return showToast(`Tote ${container.toteCode} is empty — add items before sealing.`, 'error');
+            }
+
+            if (!confirm(`Mark ${container.toteCode} FULL, seal it, and print the authorized claims manifest?`)) return;
+
+            const totalValue = itemsInTote.reduce((sum, i) => sum + (parseFloat(i.totalValue) || 0), 0);
+            const totalUnits = itemsInTote.reduce((sum, i) => sum + (parseInt(i.qty) || 0), 0);
+            const sealedAt = new Date().toISOString();
+
+            try {
+                await updateDoc(doc(claimsRef, container.id), {
+                    status: 'SEALED',
+                    sealedBy: currentUser.name,
+                    sealedAt,
+                    totalValue: +totalValue.toFixed(2),
+                    totalUnits,
+                    itemCount: itemsInTote.length
+                });
+
+                container.status = 'SEALED';
+                container.sealedBy = currentUser.name;
+                container.sealedAt = sealedAt;
+                container.totalValue = +totalValue.toFixed(2);
+                container.totalUnits = totalUnits;
+
+                await ensureOpenContainers();
+                renderContainersAndLedger();
+                printContainerManifest(container.toteCode);
+                showToast(`Sealed ${container.toteCode} & opened next container!`, 'success');
+            } catch (err) {
+                console.error(err);
+                showToast('Failed to seal container', 'error');
+            }
+        };
+
+        window.printContainerManifest = (toteCode) => {
+            const container = allClaimDocs.find(d => d.recordType === 'CONTAINER' && d.toteCode === toteCode);
+            const items = allClaimDocs.filter(d => d.recordType === 'CLAIM' && d.containerCode === toteCode);
+            if (!container) return;
+
+            const totalVal = items.reduce((s, i) => s + (parseFloat(i.totalValue) || 0), 0);
+            const totalUnits = items.reduce((s, i) => s + (parseInt(i.qty) || 0), 0);
+
+            const rows = items.map(i => `
+                <tr style="border-bottom: 1px solid #cbd5e1;">
+                    <td style="padding: 8px 6px; font-family: monospace;">${i.sku}</td>
+                    <td style="padding: 8px 6px; font-weight: bold;">${i.name}${i.notes ? `<br><span style="font-weight:normal;font-size:10px;color:#475569;">Note: ${i.notes}</span>` : ''}</td>
+                    <td style="padding: 8px 6px; text-align: center;">${i.qty}</td>
+                    <td style="padding: 8px 6px; text-align: right;">${formatMoney(i.unitRetail)}</td>
+                    <td style="padding: 8px 6px; text-align: right; font-weight: bold;">${formatMoney(i.totalValue)}</td>
+                    <td style="padding: 8px 6px;">${i.reason.replace(/_/g, ' ').toUpperCase()}${i.expirationDate ? ` (Exp: ${i.expirationDate})` : ''}</td>
+                    <td style="padding: 8px 6px; font-weight: bold;">${i.authorizedBy}</td>
+                </tr>
+            `).join('');
+
+            document.getElementById('print-area').innerHTML = `
+                <div style="border-bottom: 3px solid #000; padding-bottom: 14px; margin-bottom: 18px; display: flex; justify-content: space-between; align-items: flex-end;">
+                    <div>
+                        <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 1px;">Chaotic Commissary • Claims Manifest</div>
+                        <h1 style="margin: 4px 0 0 0; font-size: 24px;">${container.containerType} CONTAINER: ${container.toteCode}</h1>
+                    </div>
+                    <div style="text-align: right; font-size: 12px;">
+                        <div><strong>Status:</strong> ${container.status}</div>
+                        <div><strong>Sealed By:</strong> ${container.sealedBy || currentUser?.name || 'Staff'}</div>
+                        <div><strong>Date:</strong> ${new Date(container.sealedAt || Date.now()).toLocaleString()}</div>
+                    </div>
+                </div>
+
+                <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 11px; margin-bottom: 24px;">
+                    <thead>
+                        <tr style="background: #f1f5f9; border-bottom: 2px solid #000;">
+                            <th style="padding: 8px 6px;">SKU</th>
+                            <th style="padding: 8px 6px;">Product Description</th>
+                            <th style="padding: 8px 6px; text-align: center;">Qty</th>
+                            <th style="padding: 8px 6px; text-align: right;">Unit Val</th>
+                            <th style="padding: 8px 6px; text-align: right;">Total Val</th>
+                            <th style="padding: 8px 6px;">Reason / Exp</th>
+                            <th style="padding: 8px 6px;">Authorized By</th>
+                        </tr>
+                    </thead>
+                    <tbody>${rows}</tbody>
+                </table>
+
+                <div style="border-top: 2px solid #000; padding-top: 12px; display: flex; justify-content: space-between; font-size: 14px; font-weight: bold;">
+                    <span>Total Units in Tote: ${totalUnits} (${items.length} line items)</span>
+                    <span>Total Container Retail Value: ${formatMoney(totalVal)}</span>
+                </div>
+
+                <div style="margin-top: 42px; display: flex; justify-content: space-between; font-size: 12px;">
+                    <div>Manager / Lead Signature: ___________________________</div>
+                    <div>Recipient / Disposal Witness: ___________________________</div>
+                </div>
+            `;
+            window.print();
+        };
+
+        function renderContainersAndLedger() {
+            const claims = allClaimDocs.filter(d => d.recordType === 'CLAIM');
+            const openDon = getOpenContainer('DONATION');
+            const openDst = getOpenContainer('DESTRUCTION');
+
+            const donItems = claims.filter(c => c.containerCode === openDon?.toteCode);
+            const dstItems = claims.filter(c => c.containerCode === openDst?.toteCode);
+            const resaleItems = claims.filter(c => c.disposition === 'RESALE');
+
+            const donVal = donItems.reduce((s, i) => s + (parseFloat(i.totalValue) || 0), 0);
+            const dstVal = dstItems.reduce((s, i) => s + (parseFloat(i.totalValue) || 0), 0);
+            const resVal = resaleItems.reduce((s, i) => s + (parseFloat(i.totalValue) || 0), 0);
+
+            document.getElementById('kpi-resale').textContent = formatMoney(resVal);
+            document.getElementById('kpi-donation').textContent = formatMoney(donVal);
+            document.getElementById('kpi-destruction').textContent = formatMoney(dstVal);
+            document.getElementById('kpi-count').textContent = claims.length;
+
+            // Render Active Donation Tote
+            document.getElementById('don-tote-id').textContent = openDon ? openDon.toteCode : 'DON-01';
+            document.getElementById('don-tote-val').textContent = formatMoney(donVal);
+            document.getElementById('don-tote-items').innerHTML = donItems.length
+                ? donItems.map(i => `
+                    <div class="py-2 flex justify-between items-center gap-2">
+                        <div class="min-w-0">
+                            <div class="font-bold text-white truncate">${i.qty}× ${i.name}</div>
+                            <div class="text-[10px] text-slate-400">Auth: ${i.authorizedBy} ${i.expirationDate ? '• Exp ' + i.expirationDate : ''}</div>
+                        </div>
+                        <span class="font-bold text-emerald-400 shrink-0">${formatMoney(i.totalValue)}</span>
+                    </div>
+                `).join('')
+                : `<div class="py-4 text-center text-slate-500 italic">Donation container is currently empty.</div>`;
+
+            // Render Active Destruction Tote
+            document.getElementById('dst-tote-id').textContent = openDst ? openDst.toteCode : 'DST-01';
+            document.getElementById('dst-tote-val').textContent = formatMoney(dstVal);
+            document.getElementById('dst-tote-items').innerHTML = dstItems.length
+                ? dstItems.map(i => `
+                    <div class="py-2 flex justify-between items-center gap-2">
+                        <div class="min-w-0">
+                            <div class="font-bold text-white truncate">${i.qty}× ${i.name}</div>
+                            <div class="text-[10px] text-slate-400">Auth: ${i.authorizedBy} • ${i.reason.replace(/_/g, ' ')}</div>
+                        </div>
+                        <span class="font-bold text-rose-400 shrink-0">${formatMoney(i.totalValue)}</span>
+                    </div>
+                `).join('')
+                : `<div class="py-4 text-center text-slate-500 italic">Destruction container is currently empty.</div>`;
+
+            // Render Sealed Totes List
+            const sealed = allClaimDocs
+                .filter(d => d.recordType === 'CONTAINER' && d.status === 'SEALED')
+                .sort((a, b) => new Date(b.sealedAt || 0) - new Date(a.sealedAt || 0));
+
+            document.getElementById('sealed-totes-list').innerHTML = sealed.length
+                ? sealed.map(c => {
+                    const badge = c.containerType === 'DONATION'
+                        ? 'bg-emerald-950 text-emerald-300 border-emerald-700'
+                        : 'bg-rose-950 text-rose-300 border-rose-700';
+                    return `
+                        <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-3 flex justify-between items-center gap-2">
+                            <div>
+                                <div class="flex items-center gap-2">
+                                    <span class="font-extrabold text-white">${c.toteCode}</span>
+                                    <span class="text-[10px] font-bold px-1.5 py-0.5 rounded border ${badge}">${c.containerType}</span>
+                                </div>
+                                <div class="text-[11px] text-slate-400 mt-1">
+                                    ${c.totalUnits || 0} units • Value: <strong class="text-white">${formatMoney(c.totalValue)}</strong> • Sealed by ${c.sealedBy}
+                                </div>
+                            </div>
+                            <button type="button" onclick="printContainerManifest('${c.toteCode}')"
+                                class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-blue-600 text-slate-200 hover:text-white font-bold flex items-center gap-1 shrink-0 transition-colors">
+                                <i class="ph ph-printer"></i> Reprint
+                            </button>
+                        </div>
+                    `;
+                }).join('')
+                : `<div class="py-6 text-center text-slate-500 italic">No sealed totes yet.</div>`;
+
+            // Render Recent Claims Ledger
+            const sortedClaims = [...claims].sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)).slice(0, 30);
+            document.getElementById('claims-ledger-tbody').innerHTML = sortedClaims.length
+                ? sortedClaims.map(c => {
+                    const routeBadge = c.disposition === 'RESALE'
+                        ? 'bg-amber-950 text-amber-300 border-amber-700'
+                        : c.disposition === 'DONATE'
+                        ? 'bg-emerald-950 text-emerald-300 border-emerald-700'
+                        : 'bg-rose-950 text-rose-300 border-rose-700';
+                    return `
+                        <tr class="hover:bg-slate-800/40">
+                            <td class="py-2.5 px-3">
+                                <div class="font-bold text-white">${c.qty}× ${c.name}</div>
+                                <div class="text-[10px] font-mono text-slate-400">${c.sku}</div>
+                            </td>
+                            <td class="py-2.5 px-3">
+                                <span class="text-[10px] font-bold px-2 py-0.5 rounded border ${routeBadge}">${c.containerCode}</span>
+                            </td>
+                            <td class="py-2.5 px-3 text-right font-bold text-slate-200">${formatMoney(c.totalValue)}</td>
+                            <td class="py-2.5 px-3 text-slate-300">${c.authorizedBy}</td>
+                        </tr>
+                    `;
+                }).join('')
+                : `<tr><td colspan="4" class="py-6 text-center text-slate-500">No claims logged yet.</td></tr>`;
+        }
+
+        window.addEventListener('DOMContentLoaded', async () => {
+            await signInAnonymously(auth).catch(err => console.error('Auth error:', err));
+            document.getElementById('claims-pin-input').focus();
+        });
+    </script>
+</body>
+</html>
