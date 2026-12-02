@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Staff Portal | Chaotic Commissary</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <link rel="icon" type="image/png" href="logo.png">
+    <link rel="apple-touch-icon" href="logo.png">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700;800&display=swap');
+
+        body {
+            font-family: 'JetBrains Mono', monospace;
+            background-color: #05001F;
+            color: #e2e8f0;
+            overflow-x: hidden;
+        }
+
+        .bg-logo {
+            position: fixed;
+            bottom: -5%;
+            right: -5%;
+            width: 900px;
+            height: 900px;
+            background-image: url('logo.png');
+            background-size: contain;
+            background-repeat: no-repeat;
+            background-position: bottom right;
+            opacity: 0.12;
+            z-index: -1;
+            pointer-events: none;
+        }
+
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.5); }
+        ::-webkit-scrollbar-thumb { background: #3b82f6; border-radius: 4px; }
+
+        .screen { display: none; }
+        .screen.active { display: flex; }
+
+        #toast {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            transform: translateY(100px) translateX(-50%);
+            opacity: 0;
+        }
+        #toast.show {
+            transform: translateY(0) translateX(-50%);
+            opacity: 1;
+        }
+    </style>
+</head>
+<body class="relative min-h-screen w-screen overflow-x-hidden">
+    <div class="bg-logo"></div>
+
+    <!-- 1. LOCK SCREEN -->
+    <div id="screen-lock" class="screen active fixed inset-0 bg-[#05001F]/95 backdrop-blur-md flex-col justify-center items-center p-4 z-50">
+        <div class="text-center bg-slate-900/95 p-8 md:p-10 rounded-2xl shadow-2xl border border-blue-900/60 w-full max-w-sm">
+            <div class="w-16 h-16 rounded-2xl bg-emerald-600/20 border border-emerald-500/50 flex items-center justify-center mx-auto mb-4">
+                <i class="ph-fill ph-identification-badge text-4xl text-emerald-400"></i>
+            </div>
+            <h1 class="text-2xl font-extrabold text-white tracking-tight uppercase mb-1">Staff Portal</h1>
+            <p class="text-slate-400 mb-6 text-xs uppercase tracking-wider">Enter Your PIN to Access Profile</p>
+            
+            <input type="password" id="pin-input" maxlength="8"
+                class="w-full text-center text-3xl p-4 rounded-xl tracking-[0.5em] mb-4 bg-slate-950 text-emerald-400 border-2 border-slate-700 focus:border-emerald-500 outline-none font-mono"
+                placeholder="••••">
+            
+            <div class="text-xs text-slate-500 space-y-3 mt-2">
+                <div>Press <kbd class="bg-slate-800 text-slate-300 px-1.5 py-0.5 rounded border border-slate-700">ENTER</kbd> to Login</div>
+                <button type="button" onclick="window.location.href='dash.html'"
+                    class="w-full py-2.5 px-4 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white rounded-xl font-bold border border-slate-700 transition-colors">
+                    Return to Gateway
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. DASHBOARD SCREEN -->
+    <div id="screen-dashboard" class="screen min-h-screen w-full flex-col">
+        <header class="w-full px-6 py-4 bg-slate-900/85 backdrop-blur-md sticky top-0 z-20 border-b border-blue-900/50 shadow-lg flex flex-wrap justify-between items-center gap-4">
+            <div class="flex items-center gap-4">
+                <button onclick="window.location.href='dash.html'" class="bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white px-3.5 py-2.5 rounded-xl border border-slate-700 transition-all flex items-center gap-2 text-sm font-bold">
+                    <i class="ph ph-arrow-left text-lg"></i> Gateway
+                </button>
+                <div>
+                    <h1 class="text-2xl md:text-3xl font-extrabold text-blue-400 tracking-tight uppercase" id="profile-name">Employee Portal</h1>
+                    <div class="flex items-center gap-2 mt-0.5">
+                        <span id="profile-dept" class="text-xs font-extrabold uppercase tracking-wider px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-700">Department</span>
+                        <span class="text-[11px] text-slate-500 uppercase tracking-widest">System v1.5</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-3">
+                <div class="text-right bg-slate-950/90 border border-slate-800 px-3.5 py-2 rounded-xl">
+                    <div id="clock-display" class="font-mono text-base md:text-lg font-extrabold text-white">00:00:00</div>
+                    <div id="date-display" class="text-[11px] text-slate-400">Date</div>
+                </div>
+                <button onclick="logout()" class="bg-slate-800 hover:bg-red-950 text-slate-300 hover:text-red-300 px-3.5 py-3 rounded-xl border border-slate-700 transition-colors flex items-center gap-1.5 text-xs font-bold uppercase" title="Lock & Sign Out">
+                    <i class="ph ph-sign-out text-lg"></i> Lock
+                </button>
+            </div>
+        </header>
+
+        <main class="flex-1 p-6 max-w-6xl mx-auto w-full grid grid-cols-1 md:grid-cols-2 gap-6">
+            
+            <!-- TIMECLOCK -->
+            <div class="bg-slate-900/85 border border-slate-800 p-6 rounded-2xl shadow-xl flex flex-col items-center justify-between">
+                <div class="w-full flex justify-between items-center border-b border-slate-800 pb-3 mb-4">
+                    <h2 class="text-sm font-extrabold uppercase tracking-wider text-blue-400 flex items-center gap-2">
+                        <i class="ph-fill ph-clock text-lg"></i> Timeclock
+                    </h2>
+                    <span class="text-[11px] text-slate-500 uppercase">Live Punch</span>
+                </div>
+
+                <div class="py-4 flex flex-col items-center justify-center w-full">
+                    <div id="clock-status" class="text-slate-400 text-xs uppercase tracking-wider mb-5 text-center">
+                        Currently: <span class="font-extrabold text-slate-200">Clocked Out</span>
+                    </div>
+                    <button id="btn-clock" onclick="toggleClock()" class="w-full max-w-xs h-20 rounded-2xl font-extrabold text-2xl uppercase tracking-wider text-white bg-emerald-600 hover:bg-emerald-500 shadow-lg shadow-emerald-950/50 border border-emerald-400/50 transition-all">
+                        CLOCK IN
+                    </button>
+                </div>
+                <div class="w-full pt-2"></div>
+            </div>
+
+            <!-- TRAINING & COMPLIANCE SUMMARY BOX -->
+            <div class="bg-slate-900/85 border border-slate-800 p-6 rounded-2xl shadow-xl flex flex-col justify-between">
+                <div class="flex justify-between items-center border-b border-slate-800 pb-3 mb-4">
+                    <h2 class="text-sm font-extrabold uppercase tracking-wider text-blue-400 flex items-center gap-2">
+                        <i class="ph-fill ph-graduation-cap text-lg"></i> Training & Compliance
+                    </h2>
+                    <a href="training.html" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-extrabold uppercase tracking-wider flex items-center gap-1 transition-colors">
+                        Open Portal <i class="ph ph-arrow-right"></i>
+                    </a>
+                </div>
+
+                <div class="grid grid-cols-2 gap-4 my-2">
+                    <div onclick="window.location.href='training.html'" class="cursor-pointer bg-amber-950/30 border border-amber-700/60 hover:border-amber-400 rounded-2xl p-5 text-center transition-all">
+                        <div class="text-[11px] font-bold uppercase tracking-wider text-amber-300 mb-1">Current Modules</div>
+                        <div id="my-training-current" class="text-4xl font-extrabold text-amber-400">0</div>
+                    </div>
+                    <div onclick="window.location.href='training.html'" class="cursor-pointer bg-rose-950/30 border border-rose-700/60 hover:border-rose-400 rounded-2xl p-5 text-center transition-all">
+                        <div class="text-[11px] font-bold uppercase tracking-wider text-rose-300 mb-1">Overdue Modules</div>
+                        <div id="my-training-overdue" class="text-4xl font-extrabold text-rose-400">0</div>
+                    </div>
+                </div>
+
+                <p class="text-[11px] text-slate-400 text-center pt-2">
+                    Click either counter to complete assigned SOPs and safety checks.
+                </p>
+            </div>
+
+            <!-- THIS WEEK'S TIME -->
+            <div class="bg-slate-900/85 border border-slate-800 p-6 rounded-2xl shadow-xl flex flex-col justify-between">
+                <div>
+                    <div class="flex justify-between items-center border-b border-slate-800 pb-3 mb-4">
+                        <h2 class="text-sm font-extrabold uppercase tracking-wider text-blue-400 flex items-center gap-2">
+                            <i class="ph-fill ph-timer text-lg"></i> This Week's Time
+                        </h2>
+                        <span class="text-[11px] text-slate-400 font-mono" id="my-ts-week"></span>
+                    </div>
+                    <div class="space-y-2 mb-4 max-h-[175px] overflow-y-auto pr-1" id="my-ts-list">
+                        <div class="text-slate-500 text-xs italic">Loading timesheets...</div>
+                    </div>
+                </div>
+                <div class="flex justify-between items-center font-extrabold text-base border-t border-slate-800 pt-3">
+                    <span class="text-slate-300 uppercase text-xs tracking-wider">Total Weekly Hours:</span>
+                    <span id="my-ts-total" class="text-emerald-400 text-lg">0.00 hrs</span>
+                </div>
+            </div>
+
+            <!-- UPCOMING SHIFTS -->
+            <div class="bg-slate-900/85 border border-slate-800 p-6 rounded-2xl shadow-xl">
+                <div class="flex justify-between items-center border-b border-slate-800 pb-3 mb-4">
+                    <h2 class="text-sm font-extrabold uppercase tracking-wider text-blue-400 flex items-center gap-2">
+                        <i class="ph-fill ph-calendar text-lg"></i> My Upcoming Shifts
+                    </h2>
+                    <span class="text-[11px] text-slate-500 uppercase">Schedule</span>
+                </div>
+                <div id="schedule-list" class="space-y-2.5 max-h-[210px] overflow-y-auto pr-1">
+                    <div class="text-slate-500 text-xs italic">Loading shifts...</div>
+                </div>
+            </div>
+
+            <!-- PERSONAL & CONTACT INFO -->
+            <div class="bg-slate-900/85 border border-slate-800 p-6 rounded-2xl shadow-xl">
+                <h2 class="text-sm font-extrabold uppercase tracking-wider text-blue-400 mb-4 border-b border-slate-800 pb-3 flex items-center gap-2">
+                    <i class="ph-fill ph-address-book text-lg"></i> Personal & Contact Details
+                </h2>
+
+                <!-- Read-Only Verified HR Fields -->
+                <div class="grid grid-cols-3 gap-2 bg-slate-950/90 border border-slate-800 rounded-xl p-3 mb-3.5 text-[11px]">
+                    <div>
+                        <span class="text-slate-500 block">Legal Name</span>
+                        <strong id="info-legal-name" class="text-white truncate block">--</strong>
+                    </div>
+                    <div>
+                        <span class="text-slate-500 block">DOB</span>
+                        <strong id="info-dob" class="text-slate-200 font-mono">--</strong>
+                    </div>
+                    <div>
+                        <span class="text-slate-500 block">DLN / State ID</span>
+                        <strong id="info-dln" class="text-emerald-400 font-mono truncate block">--</strong>
+                    </div>
+                </div>
+
+                <div class="space-y-3">
+                    <div>
+                        <label class="block text-xs font-bold uppercase text-slate-400 mb-1">Preferred Name</label>
+                        <input type="text" id="info-preferred-name" class="w-full px-3.5 py-2 bg-slate-950 border border-slate-700 rounded-xl text-sm text-white focus:border-blue-500 outline-none">
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold uppercase text-slate-400 mb-1">Phone Number</label>
+                            <input type="tel" id="info-phone" class="w-full px-3.5 py-2 bg-slate-950 border border-slate-700 rounded-xl text-sm text-white focus:border-blue-500 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold uppercase text-slate-400 mb-1">Email Address</label>
+                            <input type="email" id="info-email" class="w-full px-3.5 py-2 bg-slate-950 border border-slate-700 rounded-xl text-sm text-white focus:border-blue-500 outline-none">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase text-slate-400 mb-1">Residential Address</label>
+                        <input type="text" id="info-address" class="w-full px-3.5 py-2 bg-slate-950 border border-slate-700 rounded-xl text-sm text-white focus:border-blue-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase text-slate-400 mb-1">Emergency Contact</label>
+                        <input type="text" id="info-emergency" placeholder="Name & Phone Number" class="w-full px-3.5 py-2 bg-slate-950 border border-slate-700 rounded-xl text-sm text-white focus:border-blue-500 outline-none">
+                    </div>
+                    <button onclick="updateContactInfo()" class="w-full sm:w-auto bg-blue-600 hover:bg-blue-500 text-white px-5 py-2.5 rounded-xl font-extrabold uppercase tracking-wider transition-colors text-xs shadow-lg">
+                        Save Information
+                    </button>
+                </div>
+            </div>
+
+            <!-- TIME OFF REQUEST -->
+            <div class="bg-slate-900/85 border border-slate-800 p-6 rounded-2xl shadow-xl">
+                <h2 class="text-sm font-extrabold uppercase tracking-wider text-blue-400 mb-4 border-b border-slate-800 pb-3 flex items-center gap-2">
+                    <i class="ph-fill ph-airplane-tilt text-lg"></i> Request Time Off
+                </h2>
+                <div class="space-y-3.5">
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold uppercase text-slate-400 mb-1">Start Date</label>
+                            <input type="date" id="pto-start" class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white focus:border-blue-500 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold uppercase text-slate-400 mb-1">End Date</label>
+                            <input type="date" id="pto-end" class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white focus:border-blue-500 outline-none">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase text-slate-400 mb-1">Reason</label>
+                        <input type="text" id="pto-reason" placeholder="e.g. Family Trip / Personal Day" class="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white focus:border-blue-500 outline-none">
+                    </div>
+                    <button onclick="submitTimeOff()" class="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-500 text-white px-5 py-2.5 rounded-xl font-extrabold uppercase tracking-wider transition-colors text-xs shadow-lg">
+                        Submit Request
+                    </button>
+                </div>
+                
+                <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-400 mt-5 mb-2 border-t border-slate-800 pt-3">Submitted Requests</h3>
+                <div id="pto-list" class="space-y-2 text-xs max-h-36 overflow-y-auto pr-1">
+                    <!-- Populated via JS -->
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Global Toast -->
+    <div id="toast" class="fixed bottom-6 left-1/2 bg-slate-800 text-white px-6 py-3 rounded-xl shadow-2xl text-sm font-bold z-50 flex items-center gap-3 border border-slate-700">
+        <span id="toast-msg">Message</span>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, doc, getDocs, setDoc, query, where, updateDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-pos-app';
+        const firebaseConfig = {
+            apiKey: "AIzaSyDuFg74Dvh8FydVdnvKlhShWTHq7SZASC0",
+            authDomain: "chaotic-commissary.firebaseapp.com",
+            projectId: "chaotic-commissary",
+            storageBucket: "chaotic-commissary.firebasestorage.app",
+            messagingSenderId: "282428310882",
+            appId: "1:282428310882:web:226ebc367cc69c296cd83b"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        const accountsRef = collection(db, 'artifacts', appId, 'public', 'data', 'accounts');
+        const timesheetsRef = collection(db, 'artifacts', appId, 'public', 'data', 'timesheets');
+        const schedulesRef = collection(db, 'artifacts', appId, 'public', 'data', 'schedules');
+        const timeoffRef = collection(db, 'artifacts', appId, 'public', 'data', 'timeoff');
+        const trainingModulesRef = collection(db, 'artifacts', appId, 'public', 'data', 'training_modules');
+        const trainingProgressRef = collection(db, 'artifacts', appId, 'public', 'data', 'training_progress');
+
+        let currentUser = null;
+        let activeTimesheet = null;
+
+        window.showToast = (msg, isError = false) => {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-msg').textContent = msg;
+            toast.className = `fixed bottom-6 left-1/2 text-white px-6 py-3 rounded-xl shadow-2xl text-sm font-bold z-50 flex items-center gap-3 border ${isError ? 'bg-red-600 border-red-500' : 'bg-emerald-600 border-emerald-500'}`;
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 3000);
+        };
+
+        async function initApp() {
+            await signInAnonymously(auth);
+            document.getElementById('pin-input').focus();
+            setInterval(updateTime, 1000);
+        }
+
+        function updateTime() {
+            const now = new Date();
+            document.getElementById('clock-display').textContent = now.toLocaleTimeString();
+            document.getElementById('date-display').textContent = now.toLocaleDateString();
+        }
+
+        document.getElementById('pin-input').addEventListener('keydown', async (e) => {
+            if (e.key === 'Enter') {
+                const pin = e.target.value.trim();
+                e.target.value = '';
+                if (!pin) return;
+
+                const snapshot = await getDocs(accountsRef);
+                snapshot.forEach(d => {
+                    const data = d.data();
+                    if (data.pin === pin) currentUser = { id: d.id, ...data };
+                });
+
+                if (snapshot.empty && pin === '1234') {
+                    currentUser = { id: 'admin-user', name: 'System Admin', department: 'Admin' };
+                }
+
+                if (currentUser) {
+                    document.getElementById('screen-lock').classList.remove('active');
+                    document.getElementById('screen-dashboard').classList.add('active');
+                    document.getElementById('profile-name').textContent = currentUser.name;
+                    document.getElementById('profile-dept').textContent = currentUser.department || 'Staff';
+                    
+                    document.getElementById('info-phone').value = currentUser.phone || '';
+                    document.getElementById('info-email').value = currentUser.email || '';
+                    document.getElementById('info-emergency').value = currentUser.emergency || '';
+
+                    loadProfileData();
+                } else {
+                    showToast('Invalid PIN', true);
+                }
+            }
+        });
+
+        async function loadProfileData() {
+            // 1. Check active clock status
+            const tsSnap = await getDocs(query(timesheetsRef, where('userId', '==', currentUser.id), where('clockOut', '==', null)));
+            if (!tsSnap.empty) {
+                activeTimesheet = { id: tsSnap.docs[0].id, ...tsSnap.docs[0].data() };
+                setClockUI(true);
+            } else {
+                activeTimesheet = null;
+                setClockUI(false);
+            }
+
+            // 2. Load Current & Overdue Training Counts
+            const [trModSnap, trProgSnap] = await Promise.all([
+                getDocs(trainingModulesRef),
+                getDocs(query(trainingProgressRef, where('userId', '==', currentUser.id)))
+            ]);
+
+            const completedIds = new Set();
+            trProgSnap.forEach(d => {
+                if (d.data().status === 'COMPLETED') completedIds.add(d.data().moduleId);
+            });
+
+            const todayStr = new Date().toISOString().split('T')[0];
+            const myDept = (currentUser.department || 'Staff').toLowerCase();
+            let currentModCount = 0;
+            let overdueModCount = 0;
+
+            trModSnap.forEach(d => {
+                const m = d.data();
+                if (m.active === false || completedIds.has(d.id)) return;
+                const roles = (m.assignedRoles || ['ALL']).map(r => r.toLowerCase());
+                if (!roles.includes('all') && !roles.includes(myDept)) return;
+                if (m.startDate && m.startDate > todayStr) return; // Upcoming modules excluded
+
+                if (m.dueDate && m.dueDate < todayStr) overdueModCount++;
+                else currentModCount++;
+            });
+
+            document.getElementById('my-training-current').textContent = currentModCount;
+            document.getElementById('my-training-overdue').textContent = overdueModCount;
+
+            // 3. Load Shifts
+            const schedSnap = await getDocs(query(schedulesRef, where('userId', '==', currentUser.id)));
+            const schedList = document.getElementById('schedule-list');
+            schedList.innerHTML = '';
+            
+            const shifts = [];
+            schedSnap.forEach(d => shifts.push(d.data()));
+            shifts.sort((a, b) => new Date(a.date) - new Date(b.date));
+            
+            if (shifts.length === 0) {
+                schedList.innerHTML = '<div class="text-slate-500 text-xs italic">No upcoming shifts scheduled.</div>';
+            }
+            shifts.forEach(s => {
+                schedList.innerHTML += `
+                    <div class="flex justify-between items-center bg-slate-950/90 p-3 border border-slate-800 rounded-xl text-xs">
+                        <div>
+                            <span class="font-bold text-white">${s.date}</span>
+                            ${s.shiftNote ? `<span class="ml-2 text-[10px] px-2 py-0.5 rounded bg-blue-950 text-blue-300 border border-blue-800">${s.shiftNote}</span>` : ''}
+                        </div>
+                        <span class="text-emerald-400 font-bold">${s.shiftStart} - ${s.shiftEnd}</span>
+                    </div>
+                `;
+            });
+
+            // 4. Load Time Off
+            const ptoSnap = await getDocs(query(timeoffRef, where('userId', '==', currentUser.id)));
+            const ptoList = document.getElementById('pto-list');
+            ptoList.innerHTML = '';
+
+            if (ptoSnap.empty) {
+                ptoList.innerHTML = '<div class="text-slate-500 text-xs italic">No time off requests submitted.</div>';
+            }
+            
+            ptoSnap.forEach(d => {
+                const data = d.data();
+                const statusColor = data.status === 'Approved'
+                    ? 'text-emerald-400 bg-emerald-950 border-emerald-700'
+                    : data.status === 'Denied'
+                    ? 'text-rose-400 bg-rose-950 border-rose-700'
+                    : 'text-amber-300 bg-amber-950 border-amber-700';
+                
+                ptoList.innerHTML += `
+                    <div class="bg-slate-950/90 p-3 border border-slate-800 rounded-xl text-xs flex flex-col gap-1">
+                        <div class="flex justify-between items-center">
+                            <span class="font-bold text-white">${data.startDate} to ${data.endDate}</span>
+                            <span class="font-extrabold uppercase text-[10px] px-2 py-0.5 rounded border ${statusColor}">${data.status}</span>
+                        </div>
+                        <div class="text-[11px] text-slate-400">Reason: ${data.reason || 'Personal'}</div>
+                        ${data.managerComment ? `<div class="mt-1 text-[11px] text-slate-300 bg-slate-900 p-2 border border-slate-800 rounded-lg italic"><strong>Manager Note:</strong> ${data.managerComment}</div>` : ''}
+                    </div>
+                `;
+            });
+
+            // 5. Load This Week's Timesheets
+            const startOfWeek = new Date();
+            const day = startOfWeek.getDay();
+            const diff = startOfWeek.getDate() - day + (day === 0 ? -6 : 1);
+            startOfWeek.setDate(diff);
+            startOfWeek.setHours(0, 0, 0, 0);
+            
+            const endOfWeek = new Date(startOfWeek);
+            endOfWeek.setDate(endOfWeek.getDate() + 6);
+            endOfWeek.setHours(23, 59, 59, 999);
+
+            document.getElementById('my-ts-week').textContent = `${startOfWeek.toLocaleDateString()} - ${endOfWeek.toLocaleDateString()}`;
+
+            const myTsSnap = await getDocs(query(timesheetsRef, where('userId', '==', currentUser.id)));
+            const myTsList = document.getElementById('my-ts-list');
+            myTsList.innerHTML = '';
+            
+            let weeklyTotal = 0;
+            const shiftsToRender = [];
+
+            myTsSnap.forEach(d => {
+                const t = d.data();
+                if (!t.clockIn) return;
+                const inDate = new Date(t.clockIn);
+                if (inDate >= startOfWeek && inDate <= endOfWeek) {
+                    let duration = 0;
+                    if (t.clockOut) {
+                        duration = (new Date(t.clockOut) - inDate) / (1000 * 60 * 60);
+                    } else {
+                        duration = (new Date() - inDate) / (1000 * 60 * 60);
+                    }
+                    weeklyTotal += duration;
+                    shiftsToRender.push({ ...t, duration, inDate });
+                }
+            });
+
+            shiftsToRender.sort((a, b) => a.inDate - b.inDate);
+
+            if (shiftsToRender.length === 0) {
+                myTsList.innerHTML = '<div class="text-slate-500 text-xs italic">No punches recorded this week.</div>';
+            } else {
+                shiftsToRender.forEach(s => {
+                    const outStr = s.clockOut
+                        ? new Date(s.clockOut).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                        : '<span class="text-emerald-400 font-extrabold">Active</span>';
+                    myTsList.innerHTML += `
+                        <div class="flex justify-between bg-slate-950/90 p-2.5 border border-slate-800 rounded-xl text-xs items-center">
+                            <span class="font-bold text-white">${s.inDate.toLocaleDateString()}</span>
+                            <span class="text-slate-400">${s.inDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} - ${outStr}</span>
+                            <span class="font-extrabold text-blue-400">${s.duration.toFixed(2)}h</span>
+                        </div>
+                    `;
+                });
+            }
+            document.getElementById('my-ts-total').textContent = weeklyTotal.toFixed(2) + ' hrs';
+            
+            // 6. Load Personal Info
+            document.getElementById('info-legal-name').textContent = currentUser.legalName || currentUser.name || '--';
+                document.getElementById('info-dob').textContent = currentUser.dob || 'On File';
+                document.getElementById('info-dln').textContent = currentUser.dln || 'Not Set';
+                document.getElementById('info-preferred-name').value = currentUser.preferredName || currentUser.name || '';
+                document.getElementById('info-phone').value = currentUser.phone || '';
+                document.getElementById('info-email').value = currentUser.email || '';
+                document.getElementById('info-address').value = currentUser.address || '';
+                document.getElementById('info-emergency').value = currentUser.emergency || '';
+        }
+
+        function setClockUI(isClockedIn) {
+            const btn = document.getElementById('btn-clock');
+            const status = document.getElementById('clock-status');
+            if (isClockedIn) {
+                btn.textContent = 'CLOCK OUT';
+                btn.className = 'w-full max-w-xs h-20 rounded-2xl font-extrabold text-2xl uppercase tracking-wider text-white bg-red-600 hover:bg-red-500 shadow-lg shadow-red-950/50 border border-red-400/50 transition-all';
+                status.innerHTML = `Currently: <span class="font-extrabold text-emerald-400">Clocked In</span>`;
+            } else {
+                btn.textContent = 'CLOCK IN';
+                btn.className = 'w-full max-w-xs h-20 rounded-2xl font-extrabold text-2xl uppercase tracking-wider text-white bg-emerald-600 hover:bg-emerald-500 shadow-lg shadow-emerald-950/50 border border-emerald-400/50 transition-all';
+                status.innerHTML = `Currently: <span class="font-extrabold text-slate-200">Clocked Out</span>`;
+            }
+        }
+
+        window.toggleClock = async () => {
+            if (activeTimesheet) {
+                await updateDoc(doc(timesheetsRef, activeTimesheet.id), { clockOut: new Date().toISOString() });
+                activeTimesheet = null;
+                setClockUI(false);
+                showToast('Clocked out successfully');
+                loadProfileData();
+            } else {
+                const newRef = doc(timesheetsRef);
+                const data = { userId: currentUser.id, name: currentUser.name, clockIn: new Date().toISOString(), clockOut: null };
+                await setDoc(newRef, data);
+                activeTimesheet = { id: newRef.id, ...data };
+                setClockUI(true);
+                showToast('Clocked in successfully');
+                loadProfileData();
+            }
+        };
+
+        window.updateContactInfo = async () => {
+                    const preferredName = document.getElementById('info-preferred-name').value.trim();
+                    const phone = document.getElementById('info-phone').value.trim();
+                    const email = document.getElementById('info-email').value.trim();
+                    const address = document.getElementById('info-address').value.trim();
+                    const emergency = document.getElementById('info-emergency').value.trim();
+                    const displayName = preferredName || currentUser.legalName || currentUser.name;
+                    
+                    await updateDoc(doc(accountsRef, currentUser.id), {
+                        name: displayName,
+                        preferredName,
+                        phone,
+                        email,
+                        address,
+                        emergency
+                    });
+                    document.getElementById('profile-name').textContent = displayName;
+                    showToast('Personal & contact info updated');
+                };
+
+        window.submitTimeOff = async () => {
+            const startDate = document.getElementById('pto-start').value;
+            const endDate = document.getElementById('pto-end').value;
+            const reason = document.getElementById('pto-reason').value;
+
+            if (!startDate || !endDate) return showToast('Select start and end dates', true);
+
+            await setDoc(doc(timeoffRef), {
+                userId: currentUser.id,
+                name: currentUser.name,
+                startDate,
+                endDate,
+                reason,
+                status: 'Pending',
+                submittedAt: new Date().toISOString()
+            });
+            
+            document.getElementById('pto-start').value = '';
+            document.getElementById('pto-end').value = '';
+            document.getElementById('pto-reason').value = '';
+            showToast('Time off request submitted');
+            loadProfileData();
+        };
+
+        window.logout = () => {
+            currentUser = null;
+            document.getElementById('screen-dashboard').classList.remove('active');
+            document.getElementById('screen-lock').classList.add('active');
+            const pinInput = document.getElementById('pin-input');
+            pinInput.value = '';
+            pinInput.focus();
+        };
+
+        initApp();
+    </script>
+</body>
+</html>

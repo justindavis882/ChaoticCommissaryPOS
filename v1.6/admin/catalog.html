@@ -1,0 +1,1352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chaotic Commissary — Rada Cutlery Demonstration Party Catalog</title>
+  <!-- PapaParse for robust CSV parsing -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --primary: #8B1E24;
+      --primary-dark: #631318;
+      --accent: #C59B27;
+      --accent-light: #F9F3E3;
+      --bg-app: #F1F3F6;
+      --bg-paper: #FFFFFF;
+      --text-main: #1E242B;
+      --text-muted: #5A6577;
+      --border-light: #E2E8F0;
+      --border-strong: #CBD5E1;
+      --page-width: 8.5in;
+      --page-height: 11in;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-app);
+      color: var(--text-main);
+      line-height: 1.4;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+
+    /* ================= SCREEN TOOLBAR (HIDDEN ON PRINT) ================= */
+    .toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 1000;
+      background: #1A1D24;
+      color: #FFFFFF;
+      padding: 12px 24px;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.18);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .toolbar-brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .toolbar-brand h1 {
+      font-family: 'Playfair Display', serif;
+      font-size: 1.2rem;
+      font-weight: 700;
+      color: #FFFFFF;
+      letter-spacing: 0.3px;
+    }
+
+    .toolbar-brand span {
+      background: var(--primary);
+      color: #fff;
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+    }
+
+    .toolbar-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .control-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(255,255,255,0.08);
+      padding: 5px 10px;
+      border-radius: 6px;
+      border: 1px solid rgba(255,255,255,0.12);
+    }
+
+    .control-group label {
+      font-size: 0.75rem;
+      color: #CBD5E1;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .control-group input[type="text"],
+    .control-group input[type="number"],
+    .control-group input[type="date"],
+    .control-group select {
+      background: #272B36;
+      border: 1px solid #3E4454;
+      color: #FFF;
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-size: 0.8rem;
+      font-family: inherit;
+    }
+
+    .control-group input:focus,
+    .control-group select:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 13px;
+      border-radius: 6px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      border: none;
+      transition: all 0.15s ease;
+      font-family: inherit;
+      white-space: nowrap;
+    }
+
+    .btn-upload {
+      background: #2D3342;
+      color: #F8FAFC;
+      border: 1px solid #475569;
+    }
+    .btn-upload:hover {
+      background: #3B4254;
+    }
+
+    .btn-secondary {
+      background: #334155;
+      color: #F8FAFC;
+    }
+    .btn-secondary:hover {
+      background: #475569;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #FFFFFF;
+      box-shadow: 0 2px 6px rgba(139, 30, 36, 0.4);
+    }
+    .btn-primary:hover {
+      background: #A3242B;
+    }
+
+    .btn-accent {
+      background: var(--accent);
+      color: #1A1D24;
+    }
+    .btn-accent:hover {
+      background: #D8AC32;
+    }
+
+    /* Sub-bar for Category Filter & Status */
+    .subbar {
+      background: #FFFFFF;
+      border-bottom: 1px solid var(--border-light);
+      padding: 8px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 0.82rem;
+    }
+
+    .category-pills {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .pill {
+      padding: 4px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: #F8FAFC;
+      color: var(--text-muted);
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.12s ease;
+    }
+
+    .pill.active {
+      background: var(--primary);
+      color: #FFFFFF;
+      border-color: var(--primary);
+    }
+
+    .stats-badge {
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    /* ================= CATALOG SHEET CONTAINER (8.5 x 11 INCHES) ================= */
+    .catalog-workspace {
+      padding: 28px 16px 60px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 28px;
+    }
+
+    .sheet {
+      width: 8.5in;
+      height: 11in;
+      background: var(--bg-paper);
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.14);
+      padding: 0.42in 0.45in;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* Catalog Header (First Page vs Subsequent Pages) */
+    .cat-header-hero {
+      border-bottom: 2.5px solid var(--primary);
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+    }
+
+    .cat-title-block .eyebrow {
+      font-size: 0.68rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      color: var(--primary);
+      margin-bottom: 2px;
+    }
+
+    .cat-title-block h2 {
+      font-family: 'Playfair Display', serif;
+      font-size: 1.65rem;
+      line-height: 1.1;
+      color: var(--text-main);
+    }
+
+    .cat-title-block p {
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      margin-top: 3px;
+    }
+
+    .cat-meta-box {
+      text-align: right;
+      background: var(--accent-light);
+      border: 1px solid #E6D5A7;
+      padding: 6px 11px;
+      border-radius: 6px;
+      font-size: 0.72rem;
+    }
+
+    .cat-meta-box strong {
+      color: var(--primary-dark);
+      display: block;
+      font-size: 0.78rem;
+    }
+
+    .cat-header-compact {
+      border-bottom: 1.5px solid var(--primary);
+      padding-bottom: 6px;
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.74rem;
+      color: var(--text-muted);
+    }
+
+    .cat-header-compact strong {
+      font-family: 'Playfair Display', serif;
+      font-size: 0.95rem;
+      color: var(--primary);
+    }
+
+    /* Product Grid (2 columns x 3 rows = 6 items per page on standard pages, 4 items on cover page) */
+    .product-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 11px;
+      flex: 1;
+      align-content: start;
+    }
+
+    .product-card {
+      border: 1px solid var(--border-strong);
+      border-radius: 7px;
+      padding: 9px;
+      display: flex;
+      gap: 10px;
+      background: #FFFFFF;
+      height: 2.82in;
+      position: relative;
+      transition: border-color 0.15s;
+    }
+
+    .sheet.cover-sheet .product-card {
+      height: 4.15in;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .product-card:hover {
+      border-color: var(--primary);
+    }
+
+    .product-img-wrap {
+      width: 1.32in;
+      height: 100%;
+      flex-shrink: 0;
+      background: #FFFFFF;
+      border: 1px solid var(--border-light);
+      border-radius: 5px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      padding: 4px;
+    }
+
+    .sheet.cover-sheet .product-img-wrap {
+      width: 100%;
+      height: 2.05in;
+    }
+
+    .product-img-wrap img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+    }
+
+    .product-body {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-width: 0;
+    }
+
+    .product-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 4px;
+      margin-bottom: 3px;
+    }
+
+    .sku-badge {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.65rem;
+      font-weight: 700;
+      background: #F1F5F9;
+      color: #334155;
+      padding: 2px 5px;
+      border-radius: 4px;
+      border: 1px solid #CBD5E1;
+    }
+
+    .cat-tag {
+      font-size: 0.6rem;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      color: var(--primary);
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 1.15in;
+    }
+
+    .product-title {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--text-main);
+      line-height: 1.22;
+      margin-bottom: 4px;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .product-desc {
+      font-size: 0.68rem;
+      color: var(--text-muted);
+      line-height: 1.32;
+      display: -webkit-box;
+      -webkit-line-clamp: 6;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      flex: 1;
+    }
+
+    .sheet.cover-sheet .product-desc {
+      -webkit-line-clamp: 4;
+    }
+
+    .product-footer {
+      margin-top: 6px;
+      padding-top: 5px;
+      border-top: 1px dashed var(--border-strong);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .product-price {
+      font-size: 0.98rem;
+      font-weight: 800;
+      color: var(--primary);
+    }
+
+    /* Interactive Add-to-Order button (Screen only, replaced by checkbox line in Print) */
+    .add-order-btn {
+      background: var(--accent-light);
+      color: var(--primary-dark);
+      border: 1px solid #D9C382;
+      font-size: 0.67rem;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: all 0.12s;
+    }
+    .add-order-btn:hover {
+      background: var(--primary);
+      color: #FFF;
+      border-color: var(--primary);
+    }
+
+    .print-wishlist-box {
+      display: none;
+      font-size: 0.66rem;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    /* Sheet Footer */
+    .sheet-footer {
+      margin-top: 8px;
+      padding-top: 6px;
+      border-top: 1px solid var(--border-light);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.67rem;
+      color: var(--text-muted);
+    }
+
+    /* ================= ORDER FORM SHEET (FINAL 8.5 x 11 PAGE) ================= */
+    .order-sheet {
+      justify-content: flex-start;
+      gap: 10px;
+    }
+
+    .order-header {
+      background: var(--primary);
+      color: #FFFFFF;
+      padding: 11px 16px;
+      border-radius: 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .order-header h2 {
+      font-family: 'Playfair Display', serif;
+      font-size: 1.35rem;
+      letter-spacing: 0.3px;
+    }
+
+    .order-header p {
+      font-size: 0.72rem;
+      opacity: 0.9;
+    }
+
+    .promo-banner {
+      background: var(--accent-light);
+      border: 1px solid #DFC98A;
+      color: #5C4308;
+      padding: 6px 12px;
+      border-radius: 5px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .customer-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px 14px;
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      padding: 10px 12px;
+      background: #FAFBFD;
+    }
+
+    .field-box {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .field-box.full-span {
+      grid-column: span 2;
+    }
+
+    .field-box label {
+      font-size: 0.66rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--text-muted);
+    }
+
+    .field-box input {
+      border: none;
+      border-bottom: 1.5px solid #94A3B8;
+      background: transparent;
+      padding: 3px 2px;
+      font-size: 0.82rem;
+      font-family: inherit;
+      color: var(--text-main);
+      font-weight: 500;
+    }
+
+    .field-box input:focus {
+      outline: none;
+      border-bottom-color: var(--primary);
+      background: #FFF;
+    }
+
+    /* Order Table */
+    .order-table-wrap {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+    }
+
+    table.order-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.75rem;
+    }
+
+    table.order-table th {
+      background: #1E242B;
+      color: #FFFFFF;
+      text-align: left;
+      padding: 5px 7px;
+      font-size: 0.68rem;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+
+    table.order-table td {
+      border-bottom: 1px solid var(--border-strong);
+      border-left: 1px solid var(--border-light);
+      border-right: 1px solid var(--border-light);
+      padding: 3px 5px;
+      height: 25px;
+    }
+
+    table.order-table tr:nth-child(even) td {
+      background: #F8FAFC;
+    }
+
+    table.order-table input,
+    table.order-table select {
+      width: 100%;
+      border: none;
+      background: transparent;
+      font-family: inherit;
+      font-size: 0.75rem;
+      color: var(--text-main);
+      padding: 1px 2px;
+    }
+
+    table.order-table input:focus,
+    table.order-table select:focus {
+      outline: 1px solid var(--primary);
+      background: #FFF;
+    }
+
+    .num-cell {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      font-weight: 600;
+    }
+
+    .order-bottom-section {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 14px;
+      margin-top: 6px;
+      align-items: start;
+    }
+
+    .notes-box {
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .notes-box textarea {
+      width: 100%;
+      border: none;
+      resize: none;
+      font-family: inherit;
+      font-size: 0.74rem;
+      color: var(--text-main);
+      background: transparent;
+      margin-top: 4px;
+      flex: 1;
+    }
+
+    .notes-box textarea:focus {
+      outline: none;
+    }
+
+    .totals-box {
+      border: 1.5px solid var(--primary);
+      border-radius: 6px;
+      overflow: hidden;
+      background: #FFFFFF;
+    }
+
+    .total-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 5px 10px;
+      border-bottom: 1px solid var(--border-light);
+      font-size: 0.76rem;
+    }
+
+    .total-row label {
+      font-weight: 600;
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .discount-input-inline {
+      width: 44px;
+      border: 1px solid var(--border-strong);
+      border-radius: 3px;
+      padding: 1px 4px;
+      font-size: 0.72rem;
+      text-align: right;
+      font-weight: 700;
+    }
+
+    .total-row.grand-total {
+      background: var(--primary);
+      color: #FFFFFF;
+      font-size: 0.92rem;
+      font-weight: 800;
+      border-bottom: none;
+      padding: 7px 10px;
+    }
+
+    .free-ship-tag {
+      font-size: 0.64rem;
+      background: #DCFCE7;
+      color: #166534;
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-weight: 700;
+      margin-left: 4px;
+    }
+
+    .row-clear-btn {
+      background: none;
+      border: none;
+      color: #94A3B8;
+      cursor: pointer;
+      font-size: 0.8rem;
+      padding: 0 3px;
+    }
+    .row-clear-btn:hover {
+      color: #DC2626;
+    }
+
+    /* ================= PRINT MEDIA QUERIES (EXACT 8.5 x 11 PDF EXPORT) ================= */
+    @page {
+      size: letter portrait; /* 8.5in x 11in */
+      margin: 0;
+    }
+
+    @media print {
+      body {
+        background: #FFFFFF !important;
+      }
+
+      .toolbar,
+      .subbar,
+      .add-order-btn,
+      .row-clear-btn,
+      .no-print {
+        display: none !important;
+      }
+
+      .print-wishlist-box {
+        display: inline-block !important;
+      }
+
+      .catalog-workspace {
+        padding: 0 !important;
+        gap: 0 !important;
+        display: block !important;
+      }
+
+      .sheet {
+        width: 8.5in !important;
+        height: 11in !important;
+        margin: 0 !important;
+        box-shadow: none !important;
+        page-break-after: always;
+        break-after: page;
+      }
+
+      .sheet:last-child {
+        page-break-after: auto;
+        break-after: auto;
+      }
+
+      .discount-input-inline {
+        border: none !important;
+        background: transparent !important;
+        padding: 0 !important;
+        width: 28px !important;
+      }
+
+      input::placeholder,
+      textarea::placeholder {
+        color: transparent !important;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- SCREEN CONTROL TOOLBAR -->
+  <header class="toolbar">
+    <div class="toolbar-brand">
+      <h1>Rada Cutlery Party Catalog Builder</h1>
+      <span>8.5&times;11 PDF Ready</span>
+    </div>
+
+    <div class="toolbar-controls">
+      <label class="btn btn-upload" title="Upload a new inventory CSV file">
+        &#128194; Upload CSV
+        <input type="file" id="csvFileInput" accept=".csv,text/csv" style="display:none;" />
+      </label>
+
+      <div class="control-group">
+        <label for="cfgBrand">Header:</label>
+        <input type="text" id="cfgBrand" value="Chaotic Commissary • Rada Cutlery" style="width: 185px;" />
+      </div>
+
+      <div class="control-group">
+        <label for="cfgHost">Party Host:</label>
+        <input type="text" id="cfgHost" placeholder="e.g. Sarah M." style="width: 110px;" />
+      </div>
+
+      <div class="control-group">
+        <label for="cfgDate">Date:</label>
+        <input type="date" id="cfgDate" />
+      </div>
+
+      <div class="control-group">
+        <label for="cfgDiscount">Party Disc %:</label>
+        <input type="number" id="cfgDiscount" value="0" min="0" max="100" step="1" style="width: 54px;" />
+      </div>
+
+      <button class="btn btn-secondary" id="btnJumpOrder" title="Scroll to Order Form">&#128221; Order Form</button>
+      <button class="btn btn-primary" id="btnPrintPdf" title="Export or Print as 8.5x11 PDF">&#128424; Export 8.5&times;11 PDF</button>
+    </div>
+  </header>
+
+  <!-- CATEGORY FILTER & STATUS BAR -->
+  <div class="subbar">
+    <div class="category-pills" id="categoryPills"></div>
+    <div class="stats-badge" id="catalogStats">Loading products...</div>
+  </div>
+
+  <!-- PAGES WORKSPACE -->
+  <main class="catalog-workspace" id="catalogWorkspace">
+    <!-- Dynamically generated 8.5x11 sheets + final order form sheet -->
+  </main>
+
+  <script>
+    // Embedded default catalog data from inventory-report-2026-11-30 (1).csv
+    const DEFAULT_PRODUCTS = [{"SKU": 82449000179, "Item Name": "Peel, Pare, & Slice Set, Silver Alum. Handle | Rada Cutlery", "Category": "Rada Cutlery", "Description": "A three-piece kitchen starter set featuring the Vegetable Peeler, Regular Paring Knife, and Tomato Slicer. Crafted with surgical-grade high-carbon stainless steel blades and classic brushed aluminum handles.", "Price": 38.0, "Image URL": "https://products.radacutlery.com/cdn/shop/products/peel-pare-slice-gift-set-S18-a_5000x.jpg?v=1642541948"}, {"SKU": 82449000414, "Item Name": "Peel, Pare, & Slice Set, Black Resin Handle | Rada Cutlery", "Category": "Rada Cutlery", "Description": "A three-piece kitchen starter set featuring the Vegetable Peeler, Regular Paring Knife, and Tomato Slicer. Built with surgical-grade high-carbon stainless steel blades and dishwasher-safe black resin handles.", "Price": 38.0, "Image URL": "https://products.radacutlery.com/cdn/shop/products/peel-pare-slice-gift-set-G218-b_5000x.jpg?v=1642541952"}, {"SKU": 82449000520, "Item Name": "Ultimate Utensil Set, Black Resin Handle | Rada Cutlery", "Category": "Rada Cutlery", "Description": "This four-piece Ultimate Utensil Gift Set includes four of the best serving pieces anyone could ask for, perfect when you want to give a high-quality gift with multi-functionality. Called “ultimate” for a reason, this set serves everyone’s favorite appetizers, dinners, and desserts. See for yourself why so many customers love this gift set.", "Price": 71.75, "Image URL": "https://www.resellersradamfg.com/cdn/shop/products/ultimate-utensil-gift-set-G250-b_5000x.jpg?v=1674594504"}, {"SKU": 82449000735, "Item Name": "Spatula, Silver Alum. Handle | Rada Cutlery", "Category": "Rada Cutlery", "Description": "Rada’s Spatula is a classic utensil with a thousand different uses, and you’ll find yourself reaching for it just as many times. The angled face maneuvers easily into pans and the thin face slides effortlessly under foods.", "Price": 16.5, "Image URL": "https://www.resellersradamfg.com/cdn/shop/products/spatula-R114-a_5000x.jpg?v=1674594943"}, {"SKU": 82449000742, "Item Name": "Spatula, Black Resin Handle | Rada Cutlery", "Category": "Rada Cutlery", "Description": "Rada’s Spatula is a classic utensil with a thousand different uses, and you’ll find yourself reaching for it just as many times. The angled face maneuvers easily into pans and the thin face slides effortlessly under foods.", "Price": 16.5, "Image URL": "https://www.resellersradamfg.com/cdn/shop/products/spatula-W214-c_5000x.jpg?v=1674594943"}, {"SKU": 82449000759, "Item Name": "Handi-Stir, Silver Alum. Handle | Rada Cutlery", "Category": "Rada Cutlery", "Description": "A sturdy wire whisk designed with a flat spiral coil to reach the edges of pans and bowls. Ideal for blending gravies, sauces, batters, and scrambled eggs with a classic brushed aluminum handle.", "Price": 16.5, "Image URL": "https://products.radacutlery.com/cdn/shop/products/handi-stir-R117-a_5000x.jpg?v=1642541769"}, {"SKU": 82449000766, "Item Name": "Handi-Stir, Black Resin Handle | Rada Cutlery", "Category": "Rada Cutlery", "Description": "A sturdy wire whisk featuring a flat spiral coil that reaches into pan corners for smooth blending. Ideal for sauces, gravies, and batters, finished with a durable, dishwasher-safe black resin handle.", "Price": 16.5, "Image URL": "https://products.radacutlery.com/cdn/shop/products/handi-stir-W217-d_5000x.jpg?v=1650549195"}, {"SKU": 82449000889, "Item Name": "Cook's Knife, Black Resin Handle | Rada Cutlery", "Category": "Rada Cutlery", "Description": "An all-purpose chef's knife with a wide, curved blade built for effortless chopping, dicing, and mincing. Features a surgical-grade stainless steel edge and a comfortable, dishwasher-safe black resin handle.", "Price": 24.5, "Image URL": "https://products.radacutlery.com/cdn/shop/products/cooks-knife-W234-a_5000x.jpg?v=1651177478"}, {"SKU": 82449000896, "Item Name": "Ice Cream Scoop, Silver Alum. Handle | Rada Cutlery", "Category": "Rada Cutlery", "Description": "Rada’s Ice Cream Scoop makes America’s favorite dessert easier to scoop, thanks to its stub-nose end that pushes through even the hardest-packed ice cream. Crafted with a sturdy ridge that provides added stability, our Ice Cream Scoop will not bend! And the nice long handle means you can get down to the bottom of the bucket and keep your fingers clean.", "Price": 22.5, "Image URL": "https://www.resellersradamfg.com/cdn/shop/products/ice-cream-scoop-R137-c_5000x.jpg?v=1674594713"}, {"SKU": 82449000902, "Item Name": "Ice Cream Scoop, Black Resin Handle | Rada Cutlery", "Category": "Rada Cutlery", "Description": "Rada’s Ice Cream Scoop makes America’s favorite dessert easier to scoop, thanks to its stub-nose end that pushes through even the hardest-packed ice cream. Crafted with a sturdy ridge that provides added stability, our Ice Cream Scoop will not bend! And the nice long handle means you can get down to the bottom of the bucket and keep your fingers clean.", "Price": 22.5, "Image URL": "https://www.resellersradamfg.com/cdn/shop/products/ice-cream-scoop-W237-a_5000x.jpg?v=1674594713"}, {"SKU": 82449000971, "Item Name": "Daisy PanMate Scrapers, 2 pack | Rada Cutlery", "Category": "Rada Cutlery", "Description": "Nothing gets your pans and utensils cleaner than a rugged little Daisy PanMate Scraper. Designed with all shapes and sizes of pots and pans in mind, this scraper includes three different-sized rounded corners, a flat surface cleaner, and a crevice cleaning tip. Constructed to last a long time and sold in an inexpensive two-pack.", "Price": 3.75, "Image URL": "https://www.resellersradamfg.com/cdn/shop/products/daisy-panmate-scrapers-B300-a_5000x.jpg?v=1674594102"}, {"SKU": 82449001152, "Item Name": "Serverspoon | Rada Cutlery", "Category": "Rada Cutlery", "Description": "A heavy-duty, extra-large stainless steel serving spoon engineered to hold generous portions without bending. Great for casseroles, salads, and buffet-style family meals.", "Price": 13.5, "Image URL": "https://products.radacutlery.com/cdn/shop/products/serverspoon-R116-a_1200x.jpg?v=1642541738"}, {"SKU": 82449001213, "Item Name": "Serrated Pie Server, Silver Alum. Handle | Rada Cutlery", "Category": "Rada Cutlery", "Description": "Rada’s Serrated Pie Server isn’t JUST a pie server—it’s also great for use on pizzas, quiches, round cakes, tarts, and anything else that’s cut into wedges for serving. And this utensil does the cutting too, thanks to its sharp serrated edges. This utensil deserves a place in EVERY kitchen!", "Price": 17.5, "Image URL": "https://www.resellersradamfg.com/cdn/shop/products/Serrated-pie-server-R120-a_5000x.jpg?v=1674594884"}, {"SKU": 82449001220, "Item Name": "Serrated Pie Server, Black Resin Handle | Rada Cutlery", "Category": "Rada Cutlery", "Description": "Rada’s Serrated Pie Server isn’t JUST a pie server—it’s also great for use on pizzas, quiches, round cakes, tarts, and anything else that’s cut into wedges for serving. And this utensil does the cutting too, thanks to its sharp serrated edges. This utensil deserves a place in EVERY kitchen!", "Price": 17.5, "Image URL": "https://www.resellersradamfg.com/cdn/shop/products/Serrated-pie-server-W220-b_5000x.jpg?v=1674594884"}, {"SKU": 82449001237, "Item Name": "Pizza Cutter, Silver Alum. Handle | Rada Cutlery", "Category": "Rada Cutlery", "Description": "A sharp, smooth-rolling stainless steel wheel cutter that glides through thick or thin crusts without pushing toppings aside. Fitted with a finger guard and a classic brushed aluminum handle.", "Price": 19.0, "Image URL": "https://products.radacutlery.com/cdn/shop/products/pizza-cutter-R121-d_5000x.jpg?v=1667492972"}, {"SKU": 82449001244, "Item Name": "Pizza Cutter, Black Resin Handle | Rada Cutlery", "Category": "Rada Cutlery", "Description": "A sharp, smooth-rolling stainless steel wheel cutter designed to slice cleanly through pizza crusts and flatbreads. Features a built-in finger guard and a dishwasher-safe black resin handle.", "Price": 19.0, "Image URL": "https://products.radacutlery.com/cdn/shop/products/pizza-cutter-W221-a_5000x.jpg?v=1667492972"}, {"SKU": 82449001374, "Item Name": "6\" Bread Knife, Silver Alum. Handle | Rada Cutlery", "Category": "Rada Cutlery", "Description": "A compact 6-inch serrated knife designed to slice through crusty loaves, bagels, and delicate pastries without crushing the crumb. Finished with a lightweight brushed aluminum handle.", "Price": 19.0, "Image URL": "https://products.radacutlery.com/cdn/shop/products/6-bread-knife-R136-W236-a_5000x.jpg?v=1642541822"}, {"SKU": 82449001381, "Item Name": "6\" Bread Knife, Black Resin Handle | Rada Cutlery", "Category": "Rada Cutlery", "Description": "A compact 6-inch serrated knife that cuts cleanly through crusty bread, rolls, and soft baked goods without tearing. Equipped with a sturdy, dishwasher-safe black resin handle.", "Price": 19.0, "Image URL": "https://products.radacutlery.com/cdn/shop/products/6-bread-knife-R136-W236-a_5000x.jpg?v=1642541822"}, {"SKU": 82449003040, "Item Name": "Dish Clothes, 2 pack | Rada Cutlery", "Category": "Rada Cutlery", "Description": "Rada’s Dishcloths are kitchen helpers you’ll quickly fall in love with. Made from a blend of cotton and polyester for superior washing and wiping, these cloths consistently handle everyday dishwashing and cleaning tasks with gusto!\n\nRada’s Dishcloths are kitchen helpers you’ll quickly fall in love with. Made from a blend of cotton and polyester for superior washing and wiping, these cloths consistently handle everyday dishwashing and cleaning tasks with gusto!", "Price": 6.75, "Image URL": "https://www.resellersradamfg.com/cdn/shop/products/dish-cloths-B305-b_5000x.jpg?v=1674594075"}, {"SKU": 82449003996, "Item Name": "Square Baking Pan | Rada Cutlery", "Category": "Rada Cutlery", "Description": "A durable, heavy-gauge aluminum square pan engineered for even heat distribution and golden-brown edges. Ideal for brownies, bar cookies, cornbread, and small casseroles.", "Price": 24.24, "Image URL": "https://products.radacutlery.com/cdn/shop/files/square-pan-6020-c_d2fbdef5-bce7-4104-a418-df4089694180_1200x.jpg?v=1792081624"}, {"SKU": 82449004009, "Item Name": "Cake Pan | Rada Cutlery", "Category": "Rada Cutlery", "Description": "A heavy-gauge aluminum rectangular baking pan that heats evenly to prevent hot spots and burnt edges. Great for sheet cakes, lasagnas, roasting vegetables, and family-sized bakes.", "Price": 26.75, "Image URL": "https://products.radacutlery.com/cdn/shop/files/cake-pan-6021-f_75051117-e0b8-4211-b2ce-eef19ca981fc_1200x.jpg?v=1792081679"}, {"SKU": 82449004016, "Item Name": "Half Sheet Baking Pan | Rada Cutlery", "Category": "Rada Cutlery", "Description": "A commercial-style, heavy-gauge aluminum half-sheet pan with reinforced rims to resist warping. Built for roasting, sheet-pan dinners, and baking large batches of cookies evenly.", "Price": 28.25, "Image URL": "https://products.radacutlery.com/cdn/shop/files/half-sheet-pan-602-j_1200x.jpg?v=1792081856"}, {"SKU": 82449004023, "Item Name": "Quarter Sheet Pan | Rada Cutlery", "Category": "Rada Cutlery", "Description": "A compact, heavy-gauge aluminum quarter-sheet pan ideal for smaller ovens, toaster ovens, side dishes, and small-batch baking. Features a reinforced rim for lasting durability.", "Price": 22.75, "Image URL": "https://products.radacutlery.com/cdn/shop/files/quarter-sheet-pan-6023-g_48a32234-91a7-4c67-9179-e6a1570557f4_1200x.jpg?v=1792081396"}, {"SKU": 82449006928, "Item Name": "Tomato Slicer, Silver Alum. Handle | Rada Cutlery", "Category": "Rada Cutlery", "Description": "A dual-serrated stainless steel blade engineered to grip and slice through ripe tomatoes, soft fruits, and fresh bread without squishing. Features a classic brushed aluminum handle.", "Price": 16.0, "Image URL": "https://products.radacutlery.com/cdn/shop/products/tomato-slicer-R126-a_5000x.jpg?v=1642541760"}, {"SKU": 82449006935, "Item Name": "Regular Paring Knife, Silver Alum. Handle | Rada Cutlery", "Category": "Rada Cutlery", "Description": "Rada's signature everyday paring knife featuring a versatile 3-1/4\" surgical-grade stainless steel blade for peeling, coring, and precision prep. Fitted with a classic brushed aluminum handle.", "Price": 11.5, "Image URL": "https://products.radacutlery.com/cdn/shop/products/regular-paring-R101-F_1200x.jpg?v=1650547790"}, {"SKU": 82449006942, "Item Name": "Quick-Edge Knife Sharpener | Rada Cutlery", "Category": "Rada Cutlery", "Description": "A compact handheld sharpener featuring hardened steel wheels that realign and hone straight-edge blades in just a few smooth pulls. Designed for safe, effortless counter-top use.", "Price": 16.5, "Image URL": "https://products.radacutlery.com/cdn/shop/products/knife-sharpener-R119-a_1200x.jpg?v=1642541773"}, {"SKU": 82449007291, "Item Name": "Granny Paring Knife, Silver Alum. Handle | Rada Cutlery", "Category": "Rada Cutlery", "Description": "A traditional angled-blade paring knife designed for effortless toward-you peeling and paring of apples, potatoes, and vegetables. Finished with a lightweight brushed aluminum handle.", "Price": 11.5, "Image URL": "https://www.resellersradamfg.com/cdn/shop/products/granny-paring-R100-c_5000x.jpg?v=1674595120"}, {"SKU": 82449007307, "Item Name": "Granny Paring Knife, Black Resin | Rada Cutlery", "Category": "Rada Cutlery", "Description": "A classic angled-blade paring knife shaped for comfortable, controlled peeling of fruits and vegetables. Built with a surgical-grade stainless steel blade and a dishwasher-safe black resin handle.", "Price": 11.5, "Image URL": "https://products.radacutlery.com/cdn/shop/products/granny-paring-W200-b-1_5000x.jpg?v=1687976326"}, {"SKU": 82449007314, "Item Name": "Regular Paring, Black Resin Handle | Rada Cutlery", "Category": "Rada Cutlery", "Description": "A versatile 3-1/4\" everyday paring knife crafted from surgical-grade high-carbon stainless steel for peeling, trimming, and slicing. Paired with a durable, dishwasher-safe black resin handle.", "Price": 11.5, "Image URL": "https://products.radacutlery.com/cdn/shop/products/regular-paring-W201-g_5000x.jpg?v=1651176437"}, {"SKU": 82449007321, "Item Name": "Tomato Slicer, Black Resin Handle | Rada Cutlery", "Category": "Rada Cutlery", "Description": "A dual-serrated stainless steel knife that glides cleanly through delicate tomato skins, citrus, and soft rolls without tearing. Finished with a dishwasher-safe black resin handle.", "Price": 16.5, "Image URL": "https://products.radacutlery.com/cdn/shop/products/tomato-slicer-W226-b_5000x.jpg?v=1642541763"}, {"SKU": 82449007352, "Item Name": "Heavy Duty Paring Knife, Silver Alum. Handle | Rada Cutlery", "Category": "Rada Cutlery", "Description": "A slightly longer, sturdier paring knife built for tougher prep tasks like cutting dense root vegetables, melons, and meats. Features a surgical-grade steel blade and a brushed aluminum handle.", "Price": 12.5, "Image URL": "https://products.radacutlery.com/cdn/shop/products/heavy-duty-paring-R103-a_5000x.jpg?v=1642541674"}, {"SKU": 82449007369, "Item Name": "Heavy Duty Paring Knife, Black Resin Handle | Rada Cutlery", "Category": "Rada Cutlery", "Description": "A thicker, longer paring knife engineered for extra leverage when tackling firm produce, squash, and everyday kitchen prep. Fitted with a dishwasher-safe black resin handle.", "Price": 12.5, "Image URL": "https://products.radacutlery.com/cdn/shop/products/heavy-duty-paring-W203-d_5000x.jpg?v=1650547966"}, {"SKU": 82449007376, "Item Name": "Utility/Steak Knife, Silver Alum. Handle | Rada Cutlery", "Category": "Rada Cutlery", "Description": "A versatile straight-edge blade that transitions seamlessly from kitchen prep work to the dinner table. Crafted from surgical-grade stainless steel with a classic brushed aluminum handle.", "Price": 13.5, "Image URL": "https://products.radacutlery.com/cdn/shop/products/utility-steak-R104-W204-e_5000x.jpg?v=1666279899"}, {"SKU": 82449007383, "Item Name": "Utility/Steak Knife, Black Resin Handle | Rada Cutlery", "Category": "Rada Cutlery", "Description": "A razor-sharp straight-edge utility and table knife ideal for trimming meats, slicing sandwiches, and cutting steaks. Equipped with a sturdy, dishwasher-safe black resin handle.", "Price": 13.5, "Image URL": "https://products.radacutlery.com/cdn/shop/products/utility-steak-R104-W204-e_5000x.jpg?v=1666279899"}, {"SKU": 82449007390, "Item Name": "Serrated Steak Knife, Silver Alum. Handle | Rada Cutlery", "Category": "Rada Cutlery", "Description": "A fine-toothed serrated steak knife designed to cut cleanly through thick steaks, chops, and crusty meats with minimal effort. Finished with a classic brushed aluminum handle.", "Price": 13.5, "Image URL": "https://products.radacutlery.com/cdn/shop/products/serrated-steak-R105-a_5000x.jpg?v=1642541705"}, {"SKU": 82449007406, "Item Name": "Serrated Steak, Black Resin Handle | Rada Cutlery", "Category": "Rada Cutlery", "Description": "A durable serrated table knife that slices smoothly through steaks, roasts, and poultry without shredding. Features a surgical-grade stainless steel blade and a dishwasher-safe black resin handle.", "Price": 13.5, "Image URL": "https://products.radacutlery.com/cdn/shop/products/serrated-steak-W205-b_5000x.jpg?v=1642541708"}, {"SKU": 82449007413, "Item Name": "Super Parer Knife, Silver Alum. Handle | Rada Cutlery", "Category": "Rada Cutlery", "Description": "An extended 4-3/8\" paring blade offering extra reach for larger fruits, vegetables, and boneless meats while maintaining fine-tip control. Fitted with a brushed aluminum handle.", "Price": 13.5, "Image URL": "https://products.radacutlery.com/cdn/shop/products/super-parer-R127-b_5000x.jpg?v=1642541799"}, {"SKU": 82449007420, "Item Name": "Super Parer Knife, Black Resin Handle | Rada Cutlery", "Category": "Rada Cutlery", "Description": "An extended 4-3/8\" paring knife that bridges the gap between a parer and a utility knife for versatile daily prep. Built with a surgical-grade steel blade and a dishwasher-safe black resin handle.", "Price": 13.5, "Image URL": "https://products.radacutlery.com/cdn/shop/products/super-parer-W227-c_5000x.jpg?v=1642541802"}, {"SKU": 82449007437, "Item Name": "Vegetable Peeler, Silver Alum. Handle | Rada Cutlery", "Category": "Rada Cutlery", "Description": "A dual-edge swivel peeler made from surgical-grade stainless steel that glides smoothly over potatoes, carrots, and apples for both right- and left-handed users. Features a brushed aluminum handle.", "Price": 13.5, "Image URL": "https://products.radacutlery.com/cdn/shop/products/vegetable-peeler-R132-b_5000x.jpg?v=1650550723"}, {"SKU": 82449007444, "Item Name": "Vegetable Peeler, Black Resin Handle | Rada Cutlery", "Category": "Rada Cutlery", "Description": "An ambidextrous swivel-blade peeler crafted from surgical-grade stainless steel for fast, effortless peeling of produce and chocolate curls. Paired with a dishwasher-safe black resin handle.", "Price": 13.5, "Image URL": "https://products.radacutlery.com/cdn/shop/products/vegetable-peeler-W232-a_5000x.jpg?v=1650550723"}, {"SKU": 82449007536, "Item Name": "Slicer Knife, Silver Alum. Handle | Rada Cutlery", "Category": "Rada Cutlery", "Description": "A long, slender straight-edge slicing blade designed to carve roasts, hams, turkey, and large melons in smooth, single strokes. Finished with a lightweight brushed aluminum handle.", "Price": 17.5, "Image URL": "https://products.radacutlery.com/cdn/shop/products/slicer-R107-a_5000x.jpg?v=1642541701"}, {"SKU": 82449007543, "Item Name": "Slicer Knife, Black Resin Handle | Rada Cutlery", "Category": "Rada Cutlery", "Description": "A long, razor-sharp carving and slicing knife built for clean, even cuts on roasts, poultry, and large produce. Equipped with a sturdy, dishwasher-safe black resin handle.", "Price": 17.5, "Image URL": "https://products.radacutlery.com/cdn/shop/products/slicer-W207-f_5000x.jpg?v=1650548353"}, {"SKU": 82449007598, "Item Name": "Cheese Knife, Black Resin Handle | Rada Cutlery", "Category": "Rada Cutlery", "Description": "A specialized perforated blade with a forked tip designed to slice through soft and semi-hard cheeses without sticking, then pick up and serve slices cleanly. Features a dishwasher-safe black resin handle.", "Price": 21.0, "Image URL": "https://products.radacutlery.com/cdn/shop/files/cheese-knife-w239-d_5000x.jpg?v=1775748973"}, {"SKU": 842449000872, "Item Name": "Cook's Knife, Silver Alum. Handle | Rada Cutlery", "Category": "Rada Cutlery", "Description": "A wide-bladed chef's knife engineered for rocking, chopping, dicing, and mincing vegetables, herbs, and meats. Crafted with surgical-grade stainless steel and a classic brushed aluminum handle.", "Price": 24.5, "Image URL": "https://products.radacutlery.com/cdn/shop/products/cooks-knife-R134-b_5000x.jpg?v=1651177478"}, {"SKU": 10001, "Item Name": "Holly & Pine Glass Cutting Board, 8in x 11in | OllyIsAFish", "Category": "Home and Kitchen", "Description": "A tempered glass cutting and serving board featuring festive Holly & Pine artwork. Non-porous, odor-resistant, and easy to wipe clean—doubles as a holiday charcuterie tray or trivet.", "Price": 19.77, "Image URL": "https://images.printify.com/mockup/6b0095f9caf5f38beb0b7bb2/77936/32432/1a1fa4b91f8.jpg?s=608"}, {"SKU": 10002, "Item Name": "Traditional Christmas Glass Cutting Board, 8in x 11in | OllyIsAFish", "Category": "Home and Kitchen", "Description": "A durable tempered glass cutting board decorated with a classic Traditional Christmas design. Stain- and odor-resistant surface ideal for holiday food prep, serving snacks, or seasonal kitchen decor.", "Price": 19.77, "Image URL": "https://images.printify.com/mockup/6b0096c9e4d7c1a0d10983e7/77936/32432/1a1fa5025d8.jpg?s=608"}, {"SKU": 10003, "Item Name": "Holly & Pine Woven Blanket, 52in x 37in | OllyIsAFish", "Category": "Home and Kitchen", "Description": "A soft, textured woven throw blanket showcasing festive Holly & Pine artwork with fringed edges. Sized at 52\" x 37\" for cozying up on the couch or displaying as a seasonal wall tapestry.", "Price": 34.77, "Image URL": "https://images.printify.com/mockup/6b009986a4ba74b1f3029367/112794/108694/holly-pine-woven-blanket-52in-by-37in.jpg?camera_label=front&t=1795201544063&s=400"}, {"SKU": 10004, "Item Name": "Outdoor Bluetooth Speaker | OllyIsAFish", "Category": "Electronics", "Description": "A portable wireless Bluetooth speaker built for clear, full-range audio on the patio, at the campsite, or on the go. Features an outdoor-ready housing and custom OllyIsAFish branding.", "Price": 29.77, "Image URL": "https://images.printify.com/mockup/6b02fc338938c5b57b08f063/73699/18847/blackwater-outdoor-bluetooth-speaker.jpg?camera_label=front&t=1795357754939&s=400"}, {"SKU": 10005, "Item Name": "Vinyl Sticker, 3in x 3in | OllyIsAFish", "Category": "Pen and Paper", "Description": "A weather-resistant 3\" x 3\" die-cut vinyl sticker featuring custom OllyIsAFish artwork. Built to stick securely to laptops, water bottles, notebooks, and gear without fading or peeling.", "Price": 2.77, "Image URL": "https://images.printify.com/mockup/6adbfb64bfae79f674027eb4/45750/16655/1a16b4f5660.jpg?s=608"}, {"SKU": 10006, "Item Name": "The Tides of Rodentia Book", "Category": "Books & Media", "Description": "Travel with Captain Thorne, a chipmunk purate, and his crew of rodents search throughout Rodentia for the Gilded Compass. Enemies lurk around every corner, and love can be found within.\n\nFantasy - LGBTQ Romance - Animals - Pirates - Swordfighting", "Price": 12.77, "Image URL": "https://i.ibb.co/QvJ93xL2/Tides-Of-Rodentia-Thumbnail.png"}, {"SKU": 10007, "Item Name": "Sushi Guy Canvas Lunch Bag | OllyIsAFish", "Category": "Home and Kitchen", "Description": "Bring a little lunchtime joy wherever you go with this charming canvas lunch bag, featuring a cheerful sushi roll character with tiny legs, rosy cheeks, and a playful wave. Made from durable natural 100% cotton canvas, it adds a warm, handmade feel to workday meals, school lunches, picnics, and cozy days out. The convenient strap makes it easy to carry, while the roll-top closure and hook-and-loop fastening help keep everything tucked inside. Bright, crisp printing lets the lovable sushi design stand out against the natural canvas background—a small everyday accessory for anyone who believes lunch should come with a little personality.", "Price": 19.77, "Image URL": "https://images.printify.com/mockup/6b0b716749ae576b4009bf60/91358/59663/canvas-lunch-bag-with-strap.jpg?camera_label=front&t=1795912046870&s=400"}, {"SKU": 10008, "Item Name": "Merch Tumbler, 20oz | OllyIsAFish", "Category": "Home and Kitchen", "Description": "Showcase your support for OllyIsAFish and the Chaotic Commissary Team!", "Price": 29.77, "Image URL": "https://i.ibb.co/XrqpxLRQ/Tumbler.png"}];
+
+    let allProducts = [];
+    let activeCategory = 'ALL';
+    const ORDER_ROW_COUNT = 14;
+
+    // State for interactive order form
+    let orderRows = Array.from({ length: ORDER_ROW_COUNT }, () => ({
+      sku: '',
+      name: '',
+      qty: '',
+      unitPrice: 0
+    }));
+
+    // Initialize date to today
+    const todayStr = new Date().toISOString().split('T')[0];
+    document.getElementById('cfgDate').value = todayStr;
+
+    // Load initial dataset
+    function init() {
+      loadProducts(DEFAULT_PRODUCTS, 'inventory-report-2026-11-30 (1).csv');
+      bindToolbarEvents();
+    }
+
+    function normalizeRow(raw) {
+      // Case-insensitive flexible column mapping so future CSVs parse effortlessly
+      const keys = Object.keys(raw);
+      const findVal = (candidates) => {
+        for (const c of candidates) {
+          const match = keys.find(k => k.trim().toLowerCase() === c.toLowerCase());
+          if (match && raw[match] !== undefined && raw[match] !== null && String(raw[match]).trim() !== '') {
+            return String(raw[match]).trim();
+          }
+        }
+        return '';
+      };
+
+      const sku = findVal(['SKU', 'Item Number', 'Item #', 'ID', 'Code']);
+      let name = findVal(['Item Name', 'Name', 'Title', 'Product Name', 'Product']);
+      // Clean trailing "| Rada Cutlery" if present for cleaner catalog cards
+      name = name.replace(/\s*\|\s*Rada Cutlery$/i, '');
+      const category = findVal(['Category', 'Dept', 'Department', 'Group']) || 'General';
+      const description = findVal(['Description', 'Desc', 'Details', 'Summary']);
+      const priceRaw = findVal(['Price', 'Retail Price', 'Unit Price', 'Cost', 'MSRP']).replace(/[^0-9.]/g, '');
+      const price = parseFloat(priceRaw) || 0;
+      const imageUrl = findVal(['Image URL', 'Image', 'Photo', 'Img', 'Picture', 'URL']);
+
+      return {
+        SKU: sku,
+        'Item Name': name,
+        Category: category,
+        Description: description,
+        Price: price,
+        'Image URL': imageUrl
+      };
+    }
+
+    function loadProducts(rawList, sourceLabel) {
+      allProducts = rawList
+        .map(normalizeRow)
+        .filter(item => item['Item Name'] && item.Price > 0);
+
+      activeCategory = 'ALL';
+      renderCategoryPills();
+      renderCatalog();
+    }
+
+    function renderCategoryPills() {
+      const container = document.getElementById('categoryPills');
+      const counts = {};
+      allProducts.forEach(p => {
+        counts[p.Category] = (counts[p.Category] || 0) + 1;
+      });
+
+      const categories = ['ALL', ...Object.keys(counts)];
+      container.innerHTML = categories.map(cat => {
+        const label = cat === 'ALL' ? `All Items (${allProducts.length})` : `${cat} (${counts[cat]})`;
+        const activeClass = activeCategory === cat ? 'active' : '';
+        return `<button class="pill ${activeClass}" data-cat="${escapeHtml(cat)}">${escapeHtml(label)}</button>`;
+      }).join('');
+
+      container.querySelectorAll('.pill').forEach(btn => {
+        btn.addEventListener('click', () => {
+          activeCategory = btn.getAttribute('data-cat');
+          renderCategoryPills();
+          renderCatalog();
+        });
+      });
+    }
+
+    function getFilteredProducts() {
+      if (activeCategory === 'ALL') return allProducts;
+      return allProducts.filter(p => p.Category === activeCategory);
+    }
+
+    function renderCatalog() {
+      const workspace = document.getElementById('catalogWorkspace');
+      const items = getFilteredProducts();
+      const brandHeader = document.getElementById('cfgBrand').value.trim() || 'Rada Cutlery Demonstration Catalog';
+      const hostName = document.getElementById('cfgHost').value.trim();
+      const partyDate = document.getElementById('cfgDate').value;
+
+      // Chunk items: Page 1 gets 4 featured items with hero header; subsequent pages get 6 items each
+      const pages = [];
+      if (items.length > 0) {
+        pages.push(items.slice(0, 4));
+        for (let i = 4; i < items.length; i += 6) {
+          pages.push(items.slice(i, i + 6));
+        }
+      }
+
+      const totalPages = pages.length + 1; // +1 for final Order Form sheet
+      document.getElementById('catalogStats').textContent =
+        `Showing ${items.length} products across ${pages.length} catalog page${pages.length === 1 ? '' : 's'} + 1 Order Form page (${totalPages} total 8.5×11 pages)`;
+
+      let html = '';
+
+      pages.forEach((pageItems, pageIdx) => {
+        const isCover = pageIdx === 0;
+        const pageNum = pageIdx + 1;
+
+        html += `<section class="sheet ${isCover ? 'cover-sheet' : ''}">`;
+
+        if (isCover) {
+          html += `
+            <div class="cat-header-hero">
+              <div class="cat-title-block">
+                <div class="eyebrow">100% Made in the USA • Lifetime Guarantee</div>
+                <h2>${escapeHtml(brandHeader)}</h2>
+                <p>Demonstration Party Shopping Catalog — Mark your favorites or fill out the Order Form on Page ${totalPages}!</p>
+              </div>
+              <div class="cat-meta-box">
+                <strong>Demonstration Party</strong>
+                <div>Host: ${hostName ? escapeHtml(hostName) : '________________'}</div>
+                <div>Date: ${partyDate ? escapeHtml(partyDate) : '____/____/2026'}</div>
+              </div>
+            </div>
+          `;
+        } else {
+          html += `
+            <div class="cat-header-compact">
+              <strong>${escapeHtml(brandHeader)}</strong>
+              <span>Free Shipping on Orders $35+ &bull; Page ${pageNum} of ${totalPages}</span>
+            </div>
+          `;
+        }
+
+        html += `<div class="product-grid">`;
+        pageItems.forEach(item => {
+          const fallbackSvg = `data:image/svg+xml;utf8,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160"><rect width="160" height="160" fill="#F8FAFC"/><text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle" fill="#94A3B8" font-family="sans-serif" font-size="12">No Image</text></svg>')}`;
+          const imgSrc = item['Image URL'] || fallbackSvg;
+
+          html += `
+            <article class="product-card">
+              <div class="product-img-wrap">
+                <img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(item['Item Name'])}" loading="lazy" onerror="this.onerror=null;this.src='${fallbackSvg}';" />
+              </div>
+              <div class="product-body">
+                <div>
+                  <div class="product-top">
+                    <span class="sku-badge">#${escapeHtml(item.SKU)}</span>
+                    <span class="cat-tag">${escapeHtml(item.Category)}</span>
+                  </div>
+                  <h3 class="product-title">${escapeHtml(item['Item Name'])}</h3>
+                  <p class="product-desc">${escapeHtml(item.Description)}</p>
+                </div>
+                <div class="product-footer">
+                  <span class="product-price">$${item.Price.toFixed(2)}</span>
+                  <button type="button" class="add-order-btn no-print" onclick="addToOrderForm('${escapeJs(item.SKU)}')">+ Add to Order</button>
+                  <span class="print-wishlist-box">&#9744; Qty: ____</span>
+                </div>
+              </div>
+            </article>
+          `;
+        });
+        html += `</div>`;
+
+        html += `
+          <div class="sheet-footer">
+            <span>${escapeHtml(brandHeader)} &bull; Demonstration Party Catalog</span>
+            <span>Shipping: $6.99 (FREE on orders $35.00+) &bull; Page ${pageNum} of ${totalPages}</span>
+          </div>
+        </section>`;
+      });
+
+      // Append Final 8.5 x 11 Order Form Sheet
+      html += buildOrderFormSheet(totalPages, brandHeader, hostName, partyDate);
+      workspace.innerHTML = html;
+
+      attachOrderFormListeners();
+      recalculateOrderTotals();
+    }
+
+    function buildOrderFormSheet(totalPages, brandHeader, hostName, partyDate) {
+      const discountPct = parseFloat(document.getElementById('cfgDiscount').value) || 0;
+
+      // Build datalist of SKUs for quick autocomplete on the order form
+      const datalistOptions = allProducts.map(p =>
+        `<option value="${escapeHtml(p.SKU)}">${escapeHtml(p['Item Name'])} ($${p.Price.toFixed(2)})</option>`
+      ).join('');
+
+      let rowsHtml = '';
+      for (let i = 0; i < ORDER_ROW_COUNT; i++) {
+        const r = orderRows[i];
+        const lineTotal = (parseFloat(r.qty) || 0) * (parseFloat(r.unitPrice) || 0);
+        rowsHtml += `
+          <tr data-row="${i}">
+            <td style="width: 19%;"><input type="text" list="skuDatalist" class="ord-sku" value="${escapeHtml(r.sku)}" placeholder="SKU #" /></td>
+            <td style="width: 44%;"><input type="text" class="ord-name" value="${escapeHtml(r.name)}" placeholder="Item description" /></td>
+            <td style="width: 10%;"><input type="number" min="0" step="1" class="ord-qty" style="text-align:center;" value="${r.qty}" placeholder="0" /></td>
+            <td style="width: 13%;" class="num-cell">$<span class="ord-price">${r.unitPrice ? r.unitPrice.toFixed(2) : '0.00'}</span></td>
+            <td style="width: 14%;" class="num-cell">
+              $<span class="ord-line">${lineTotal.toFixed(2)}</span>
+              ${r.sku || r.name ? `<button type="button" class="row-clear-btn no-print" onclick="clearOrderRow(${i})" title="Remove item">&times;</button>` : ''}
+            </td>
+          </tr>
+        `;
+      }
+
+      return `
+        <section class="sheet order-sheet" id="orderFormSheet">
+          <datalist id="skuDatalist">${datalistOptions}</datalist>
+
+          <div class="order-header">
+            <div>
+              <h2>Customer Party Order Form</h2>
+              <p>${escapeHtml(brandHeader)} &bull; Thank you for supporting our demonstration party!</p>
+            </div>
+            <div style="text-align:right; font-size:0.74rem;">
+              <strong>FREE SHIPPING</strong><br/>
+              On Orders $35.00+
+            </div>
+          </div>
+
+          <div class="promo-banner">
+            <span>&#9733; Simply write the Item Number (SKU) &amp; Quantity from the catalog pages, or click "+ Add to Order" on screen!</span>
+            <span>Standard Shipping: $6.99 &bull; $35+: FREE</span>
+          </div>
+
+          <!-- CUSTOMER & PARTY INFO -->
+          <div class="customer-grid">
+            <div class="field-box">
+              <label for="custName">Customer Name</label>
+              <input type="text" id="custName" placeholder="Full Name" />
+            </div>
+            <div class="field-box">
+              <label for="custPhone">Phone Number</label>
+              <input type="text" id="custPhone" placeholder="(555) 123-4567" />
+            </div>
+            <div class="field-box">
+              <label for="custEmail">Email Address</label>
+              <input type="text" id="custEmail" placeholder="customer@email.com" />
+            </div>
+            <div class="field-box">
+              <label for="custHost">Party Host</label>
+              <input type="text" id="custHost" value="${escapeHtml(hostName)}" placeholder="Host Name" />
+            </div>
+            <div class="field-box" style="grid-column: span 1;">
+              <label for="custAddress">Shipping / Delivery Address</label>
+              <input type="text" id="custAddress" placeholder="Street Address, City, State, ZIP" />
+            </div>
+            <div class="field-box">
+              <label for="custDate">Order Date</label>
+              <input type="text" id="custDate" value="${escapeHtml(partyDate)}" placeholder="MM/DD/YYYY" />
+            </div>
+          </div>
+
+          <!-- LINE ITEMS TABLE -->
+          <div class="order-table-wrap">
+            <table class="order-table">
+              <thead>
+                <tr>
+                  <th>Item Number</th>
+                  <th>Item Name</th>
+                  <th style="text-align:center;">Qty</th>
+                  <th style="text-align:right;">Unit Price</th>
+                  <th style="text-align:right;">Line Total</th>
+                </tr>
+              </thead>
+              <tbody id="orderTableBody">
+                ${rowsHtml}
+              </tbody>
+            </table>
+          </div>
+
+          <!-- NOTES & TOTALS SUMMARY -->
+          <div class="order-bottom-section">
+            <div class="notes-box">
+              <div>
+                <strong>Order Notes / Payment Method:</strong>
+                <div style="margin-top:4px; font-size:0.68rem;">
+                  &#9744; Cash &nbsp;&nbsp; &#9744; Check &nbsp;&nbsp; &#9744; Card / Digital Pay &nbsp;&nbsp; &#9744; Host Delivery
+                </div>
+              </div>
+              <textarea rows="3" placeholder="Special instructions, gift notes, or preferred delivery details..."></textarea>
+            </div>
+
+            <div class="totals-box">
+              <div class="total-row">
+                <label>Merchandise Subtotal</label>
+                <span class="num-cell" id="sumSubtotal">$0.00</span>
+              </div>
+              <div class="total-row">
+                <label>
+                  Party Discount
+                  (<input type="number" id="formDiscountPct" class="discount-input-inline" value="${discountPct}" min="0" max="100" step="1" />%)
+                </label>
+                <span class="num-cell" id="sumDiscount">-$0.00</span>
+              </div>
+              <div class="total-row">
+                <label>
+                  Shipping
+                  <span id="shippingBadge" class="free-ship-tag" style="display:none;">FREE $35+</span>
+                </label>
+                <span class="num-cell" id="sumShipping">$0.00</span>
+              </div>
+              <div class="total-row grand-total">
+                <span>ORDER TOTAL</span>
+                <span id="sumGrandTotal">$0.00</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="sheet-footer">
+            <span>All Rada Cutlery products are backed by a Lifetime Guarantee.</span>
+            <span>Page ${totalPages} of ${totalPages}</span>
+          </div>
+        </section>
+      `;
+    }
+
+    function addToOrderForm(sku) {
+      const product = allProducts.find(p => String(p.SKU) === String(sku));
+      if (!product) return;
+
+      // Check if already in order form -> increment qty
+      const existingIdx = orderRows.findIndex(r => String(r.sku) === String(sku));
+      if (existingIdx !== -1) {
+        orderRows[existingIdx].qty = (parseInt(orderRows[existingIdx].qty, 10) || 0) + 1;
+      } else {
+        // Find first empty row
+        const emptyIdx = orderRows.findIndex(r => !r.sku && !r.name);
+        if (emptyIdx !== -1) {
+          orderRows[emptyIdx] = {
+            sku: product.SKU,
+            name: product['Item Name'],
+            qty: 1,
+            unitPrice: product.Price
+          };
+        } else {
+          alert('All 14 order rows are currently full! Clear a row or print a second order sheet.');
+          return;
+        }
+      }
+
+      renderCatalog();
+      document.getElementById('orderFormSheet').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    function clearOrderRow(idx) {
+      orderRows[idx] = { sku: '', name: '', qty: '', unitPrice: 0 };
+      renderCatalog();
+    }
+
+    function attachOrderFormListeners() {
+      const tbody = document.getElementById('orderTableBody');
+      if (!tbody) return;
+
+      tbody.querySelectorAll('tr').forEach(tr => {
+        const rowIdx = parseInt(tr.getAttribute('data-row'), 10);
+        const skuInput = tr.querySelector('.ord-sku');
+        const nameInput = tr.querySelector('.ord-name');
+        const qtyInput = tr.querySelector('.ord-qty');
+
+        skuInput.addEventListener('input', () => {
+          const val = skuInput.value.trim();
+          orderRows[rowIdx].sku = val;
+          const match = allProducts.find(p => String(p.SKU).toLowerCase() === val.toLowerCase());
+          if (match) {
+            orderRows[rowIdx].name = match['Item Name'];
+            orderRows[rowIdx].unitPrice = match.Price;
+            if (!orderRows[rowIdx].qty) orderRows[rowIdx].qty = 1;
+            nameInput.value = match['Item Name'];
+            qtyInput.value = orderRows[rowIdx].qty;
+            tr.querySelector('.ord-price').textContent = match.Price.toFixed(2);
+          }
+          updateRowAndTotals(tr, rowIdx);
+        });
+
+        nameInput.addEventListener('input', () => {
+          orderRows[rowIdx].name = nameInput.value;
+        });
+
+        qtyInput.addEventListener('input', () => {
+          orderRows[rowIdx].qty = qtyInput.value;
+          updateRowAndTotals(tr, rowIdx);
+        });
+      });
+
+      const formDisc = document.getElementById('formDiscountPct');
+      if (formDisc) {
+        formDisc.addEventListener('input', () => {
+          document.getElementById('cfgDiscount').value = formDisc.value;
+          recalculateOrderTotals();
+        });
+      }
+    }
+
+    function updateRowAndTotals(tr, rowIdx) {
+      const qty = parseFloat(orderRows[rowIdx].qty) || 0;
+      const price = parseFloat(orderRows[rowIdx].unitPrice) || 0;
+      const line = qty * price;
+      tr.querySelector('.ord-line').textContent = line.toFixed(2);
+      recalculateOrderTotals();
+    }
+
+    function recalculateOrderTotals() {
+      let subtotal = 0;
+      orderRows.forEach(r => {
+        const q = parseFloat(r.qty) || 0;
+        const p = parseFloat(r.unitPrice) || 0;
+        subtotal += q * p;
+      });
+
+      const discInput = document.getElementById('formDiscountPct');
+      const discPct = discInput ? (parseFloat(discInput.value) || 0) : 0;
+      const discountAmt = subtotal * (discPct / 100);
+      const afterDiscount = Math.max(0, subtotal - discountAmt);
+
+      // Shipping rule: $6.99 standard, FREE after $35 (or $0 if cart is empty)
+      let shipping = 0;
+      const shipBadge = document.getElementById('shippingBadge');
+      if (subtotal > 0) {
+        if (afterDiscount >= 35) {
+          shipping = 0;
+          if (shipBadge) shipBadge.style.display = 'inline-block';
+        } else {
+          shipping = 6.99;
+          if (shipBadge) shipBadge.style.display = 'none';
+        }
+      } else {
+        if (shipBadge) shipBadge.style.display = 'none';
+      }
+
+      const grandTotal = afterDiscount + shipping;
+
+      const elSub = document.getElementById('sumSubtotal');
+      const elDisc = document.getElementById('sumDiscount');
+      const elShip = document.getElementById('sumShipping');
+      const elGrand = document.getElementById('sumGrandTotal');
+
+      if (elSub) elSub.textContent = `$${subtotal.toFixed(2)}`;
+      if (elDisc) elDisc.textContent = `-$${discountAmt.toFixed(2)}`;
+      if (elShip) elShip.textContent = subtotal > 0 && shipping === 0 ? 'FREE ($0.00)' : `$${shipping.toFixed(2)}`;
+      if (elGrand) elGrand.textContent = `$${grandTotal.toFixed(2)}`;
+    }
+
+    function bindToolbarEvents() {
+      // Upload new CSV
+      document.getElementById('csvFileInput').addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        Papa.parse(file, {
+          header: true,
+          skipEmptyLines: true,
+          complete: function(results) {
+            if (results.data && results.data.length > 0) {
+              loadProducts(results.data, file.name);
+            } else {
+              alert('Could not find valid product rows in that CSV file.');
+            }
+          },
+          error: function(err) {
+            alert('CSV Parse Error: ' + err.message);
+          }
+        });
+      });
+
+      // Live updates from toolbar settings
+      ['cfgBrand', 'cfgHost', 'cfgDate'].forEach(id => {
+        document.getElementById(id).addEventListener('input', () => {
+          renderCatalog();
+        });
+      });
+
+      document.getElementById('cfgDiscount').addEventListener('input', (e) => {
+        const formDisc = document.getElementById('formDiscountPct');
+        if (formDisc) formDisc.value = e.target.value;
+        recalculateOrderTotals();
+      });
+
+      document.getElementById('btnJumpOrder').addEventListener('click', () => {
+        const el = document.getElementById('orderFormSheet');
+        if (el) el.scrollIntoView({ behavior: 'smooth' });
+      });
+
+      document.getElementById('btnPrintPdf').addEventListener('click', () => {
+        window.print();
+      });
+    }
+
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function escapeJs(str) {
+      return String(str).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    }
+
+    init();
+  </script>
+</body>
+</html>

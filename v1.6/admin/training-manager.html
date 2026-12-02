@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Training & Compliance Manager | Chaotic Commissary</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <link rel="icon" type="image/png" href="logo.png">
+    <link rel="apple-touch-icon" href="logo.png">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700;800&display=swap');
+
+        body {
+            font-family: 'JetBrains Mono', monospace;
+            background-color: #05001F;
+            color: #e2e8f0;
+            overflow-x: hidden;
+        }
+
+        .bg-logo {
+            position: fixed;
+            bottom: -5%;
+            right: -5%;
+            width: 900px;
+            height: 900px;
+            background-image: url('logo.png');
+            background-size: contain;
+            background-repeat: no-repeat;
+            background-position: bottom right;
+            opacity: 0.12;
+            z-index: -1;
+            pointer-events: none;
+        }
+
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.5); }
+        ::-webkit-scrollbar-thumb { background: #3b82f6; border-radius: 4px; }
+    </style>
+</head>
+<body class="relative min-h-screen w-full flex flex-col">
+    <div class="bg-logo"></div>
+
+    <!-- MANAGER PIN LOCK SCREEN -->
+    <div id="tm-lock-screen" class="fixed inset-0 bg-[#05001F]/95 backdrop-blur-md z-50 flex flex-col justify-center items-center p-4 transition-opacity duration-300">
+        <div class="text-center bg-slate-900/95 p-8 md:p-10 rounded-2xl shadow-2xl border border-blue-900/60 w-full max-w-sm">
+            <div class="w-16 h-16 rounded-2xl bg-blue-600/20 border border-blue-500/50 flex items-center justify-center mx-auto mb-4">
+                <i class="ph-fill ph-chalkboard-teacher text-4xl text-blue-400"></i>
+            </div>
+            <h1 class="text-2xl font-extrabold text-white tracking-tight uppercase mb-1">Training Admin</h1>
+            <p class="text-slate-400 mb-6 text-xs uppercase tracking-wider">Manager or Admin PIN Required</p>
+
+            <input type="password" id="tm-pin-input" maxlength="8"
+                class="w-full text-center text-3xl p-4 rounded-xl tracking-[0.5em] mb-4 bg-slate-950 text-blue-400 border-2 border-slate-700 focus:border-blue-500 outline-none font-mono"
+                placeholder="••••">
+
+            <div class="text-xs text-slate-500 space-y-3 mt-2">
+                <div>Press <kbd class="bg-slate-800 text-slate-300 px-1.5 py-0.5 rounded border border-slate-700">ENTER</kbd> to Unlock</div>
+                <button type="button" onclick="window.location.href='dash.html'"
+                    class="w-full py-2.5 px-4 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white rounded-xl font-bold border border-slate-700 transition-colors">
+                    Return to Gateway
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Header -->
+    <header class="w-full px-6 py-4 flex flex-wrap justify-between items-center gap-4 bg-slate-900/85 backdrop-blur-md sticky top-0 z-20 border-b border-blue-900/50 shadow-lg">
+        <div class="flex items-center gap-4">
+            <button onclick="window.location.href='dash.html'" class="bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white px-3.5 py-2.5 rounded-xl border border-slate-700 transition-all flex items-center gap-2 text-sm font-bold">
+                <i class="ph ph-arrow-left text-lg"></i> Gateway
+            </button>
+            <div>
+                <h1 class="text-2xl md:text-3xl font-extrabold text-blue-400 tracking-tight uppercase">
+                    Training & Compliance Admin
+                </h1>
+                <p class="text-slate-400 text-xs tracking-widest uppercase">
+                    Module Authoring • Role Assignments • Workforce Compliance Metrics
+                </p>
+            </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+            <span class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs font-bold text-slate-300">
+                <i class="ph-fill ph-shield-check text-emerald-400 text-base"></i> <span id="tm-manager-name">Manager</span>
+            </span>
+            <a href="training.html" target="_blank" class="bg-slate-800 hover:bg-slate-700 text-blue-300 px-3.5 py-2.5 rounded-xl border border-slate-700 text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 transition-colors">
+                <i class="ph ph-arrow-square-out text-base"></i> Employee View
+            </a>
+            <button onclick="lockManager()" class="bg-slate-800 hover:bg-red-950 text-slate-300 hover:text-red-300 px-3 py-2.5 rounded-xl border border-slate-700 text-xs font-bold uppercase flex items-center gap-1.5 transition-colors">
+                <i class="ph ph-lock text-base"></i> Lock
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main id="tm-workspace" class="hidden flex-1 max-w-7xl w-full mx-auto p-6 space-y-6">
+
+        <!-- Compliance Metrics KPI Strip -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="bg-slate-900/85 border border-slate-800 rounded-2xl p-4 shadow-lg">
+                <div class="text-xs text-slate-400 uppercase tracking-wider mb-1">Overall Compliance Rate</div>
+                <div id="kpi-compliance-rate" class="text-3xl font-extrabold text-emerald-400">100%</div>
+            </div>
+            <div class="bg-slate-900/85 border border-slate-800 rounded-2xl p-4 shadow-lg">
+                <div class="text-xs text-slate-400 uppercase tracking-wider mb-1">Overdue Assignments</div>
+                <div id="kpi-total-overdue" class="text-3xl font-extrabold text-rose-400">0</div>
+            </div>
+            <div class="bg-slate-900/85 border border-slate-800 rounded-2xl p-4 shadow-lg">
+                <div class="text-xs text-slate-400 uppercase tracking-wider mb-1">Current / In-Progress</div>
+                <div id="kpi-total-current" class="text-3xl font-extrabold text-amber-400">0</div>
+            </div>
+            <div class="bg-slate-900/85 border border-slate-800 rounded-2xl p-4 shadow-lg">
+                <div class="text-xs text-slate-400 uppercase tracking-wider mb-1">Active Modules</div>
+                <div id="kpi-active-mods" class="text-3xl font-extrabold text-blue-400">0</div>
+            </div>
+        </div>
+
+        <!-- Tabs -->
+        <div class="flex flex-wrap gap-2 bg-slate-900/90 p-1.5 rounded-2xl border border-slate-800 w-fit">
+            <button type="button" id="tab-compliance" onclick="switchTab('compliance')"
+                class="px-5 py-2.5 rounded-xl text-xs font-extrabold uppercase tracking-wider bg-blue-600 text-white shadow flex items-center gap-2 transition-all">
+                <i class="ph-fill ph-chart-pie-slice text-base"></i> Compliance Metrics & Roster
+            </button>
+            <button type="button" id="tab-builder" onclick="switchTab('builder')"
+                class="px-5 py-2.5 rounded-xl text-xs font-extrabold uppercase tracking-wider text-slate-400 hover:text-white flex items-center gap-2 transition-all">
+                <i class="ph-fill ph-wrench text-base"></i> Module Builder & Library
+            </button>
+        </div>
+
+        <!-- TAB 1: COMPLIANCE METRICS -->
+        <section id="sec-compliance" class="space-y-6">
+            <div class="bg-slate-900/85 border border-slate-800 rounded-2xl shadow-xl overflow-hidden">
+                <div class="p-4 border-b border-slate-800 flex flex-wrap justify-between items-center gap-3">
+                    <h2 class="text-sm font-extrabold text-white uppercase tracking-wider">Employee Compliance Breakdown</h2>
+                    <button onclick="loadAllTrainingAdminData()" class="text-xs text-blue-400 hover:underline flex items-center gap-1">
+                        <i class="ph ph-arrows-clockwise"></i> Refresh Metrics
+                    </button>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse text-xs">
+                        <thead class="bg-slate-950 text-slate-400 uppercase border-b border-slate-800">
+                            <tr>
+                                <th class="py-3.5 px-4">Employee</th>
+                                <th class="py-3.5 px-4">Job Title / Dept</th>
+                                <th class="py-3.5 px-4 text-center">Overdue</th>
+                                <th class="py-3.5 px-4 text-center">Current</th>
+                                <th class="py-3.5 px-4 text-center">Completed</th>
+                                <th class="py-3.5 px-4 text-right">Compliance %</th>
+                            </tr>
+                        </thead>
+                        <tbody id="compliance-roster-tbody" class="divide-y divide-slate-800/80">
+                            <tr><td colspan="6" class="py-10 text-center text-slate-500">Loading compliance metrics...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 2: MODULE BUILDER & LIBRARY -->
+        <section id="sec-builder" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+            <!-- Left: Module Authoring Form (7 cols) -->
+            <div class="lg:col-span-7 bg-slate-900/85 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-5">
+                <div class="flex justify-between items-center border-b border-slate-800 pb-3">
+                    <h2 id="builder-form-title" class="text-base font-extrabold text-white uppercase">Create Training Module</h2>
+                    <button type="button" onclick="resetBuilderForm()" class="text-xs text-slate-400 hover:text-white">Reset Form</button>
+                </div>
+
+                <form id="module-builder-form" onsubmit="saveTrainingModule(event)" class="space-y-4">
+                    <input type="hidden" id="mod-edit-id">
+
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">Module Title *</label>
+                        <input type="text" id="mod-title" required placeholder="e.g. Van Safety, Food Handling & POS Checkout SOP"
+                            class="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-sm text-white focus:outline-none focus:border-blue-500">
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">Start / Open Date *</label>
+                            <input type="date" id="mod-start-date" required
+                                class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-blue-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">Due Date *</label>
+                            <input type="date" id="mod-due-date" required
+                                class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-blue-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">Passing Score %</label>
+                            <input type="number" id="mod-pass-score" min="50" max="100" value="100"
+                                class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs font-extrabold text-emerald-400 text-center focus:outline-none focus:border-blue-500">
+                        </div>
+                    </div>
+
+                    <!-- Assign to Job Titles / All -->
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">Assign To Job Titles *</label>
+                        <div class="flex flex-wrap gap-2 text-xs">
+                            <label class="flex items-center gap-1.5 bg-blue-950/60 border border-blue-700 px-3 py-2 rounded-xl cursor-pointer font-bold text-blue-200">
+                                <input type="checkbox" name="mod-roles" value="ALL" checked onchange="handleAllRoleToggle(this)" class="accent-blue-500"> All Staff
+                            </label>
+                            <label class="flex items-center gap-1.5 bg-slate-950 border border-slate-800 px-3 py-2 rounded-xl cursor-pointer">
+                                <input type="checkbox" name="mod-roles" value="Cashier" onchange="handleSpecificRoleToggle()" class="accent-blue-500"> Cashier
+                            </label>
+                            <label class="flex items-center gap-1.5 bg-slate-950 border border-slate-800 px-3 py-2 rounded-xl cursor-pointer">
+                                <input type="checkbox" name="mod-roles" value="Stocker" onchange="handleSpecificRoleToggle()" class="accent-blue-500"> Stocker
+                            </label>
+                            <label class="flex items-center gap-1.5 bg-slate-950 border border-slate-800 px-3 py-2 rounded-xl cursor-pointer">
+                                <input type="checkbox" name="mod-roles" value="Manager" onchange="handleSpecificRoleToggle()" class="accent-blue-500"> Manager
+                            </label>
+                            <label class="flex items-center gap-1.5 bg-slate-950 border border-slate-800 px-3 py-2 rounded-xl cursor-pointer">
+                                <input type="checkbox" name="mod-roles" value="Admin" onchange="handleSpecificRoleToggle()" class="accent-blue-500"> Admin
+                            </label>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">Training Video URL (YouTube or Direct .MP4 — Optional)</label>
+                        <input type="url" id="mod-video-url" placeholder="https://www.youtube.com/watch?v=..."
+                            class="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-xs text-blue-300 focus:outline-none focus:border-blue-500">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">Training Article / SOP Content *</label>
+                        <textarea id="mod-article" rows="5" required placeholder="Write the step-by-step instructions, safety rules, or compliance policies here..."
+                            class="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white leading-relaxed focus:outline-none focus:border-blue-500"></textarea>
+                    </div>
+
+                    <!-- Mandatory Questions Builder -->
+                    <div class="bg-slate-950/90 border border-slate-800 rounded-2xl p-4 space-y-3">
+                        <div class="flex justify-between items-center">
+                            <span class="text-xs font-extrabold uppercase tracking-wider text-amber-300">Mandatory Quiz Questions</span>
+                            <button type="button" onclick="addQuestionBlock()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-blue-600 text-xs font-bold text-white flex items-center gap-1 transition-colors">
+                                <i class="ph ph-plus"></i> Add Question
+                            </button>
+                        </div>
+                        <div id="builder-questions-container" class="space-y-4"></div>
+                    </div>
+
+                    <button type="submit" class="w-full py-3.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-extrabold text-xs uppercase tracking-wider shadow-lg transition-all">
+                        Publish & Assign Training Module
+                    </button>
+                </form>
+            </div>
+
+            <!-- Right: Published Modules Library (5 cols) -->
+            <div class="lg:col-span-5 space-y-3" id="published-modules-list">
+                <div class="text-center text-slate-500 py-10">Loading modules...</div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Global Toast -->
+    <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 translate-y-24 opacity-0 bg-slate-800 text-white px-5 py-3 rounded-xl shadow-2xl text-sm font-bold z-[70] flex items-center gap-2.5 border border-slate-700 transition-all duration-300">
+        <i id="toast-icon" class="ph ph-info text-lg"></i>
+        <span id="toast-msg">Ready</span>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, doc, getDocs, setDoc, updateDoc, deleteDoc, serverTimestamp, query, where } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-pos-app';
+        const firebaseConfig = {
+            apiKey: "AIzaSyDuFg74Dvh8FydVdnvKlhShWTHq7SZASC0",
+            authDomain: "chaotic-commissary.firebaseapp.com",
+            projectId: "chaotic-commissary",
+            storageBucket: "chaotic-commissary.firebasestorage.app",
+            messagingSenderId: "282428310882",
+            appId: "1:282428310882:web:226ebc367cc69c296cd83b",
+            measurementId: "G-9S32HHN1Y2"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        const accountsRef = collection(db, 'artifacts', appId, 'public', 'data', 'accounts');
+        const modulesRef = collection(db, 'artifacts', appId, 'public', 'data', 'training_modules');
+        const progressRef = collection(db, 'artifacts', appId, 'public', 'data', 'training_progress');
+
+        let currentManager = null;
+        let staffList = [];
+        let modulesList = [];
+        let progressList = [];
+        let draftQuestions = [];
+
+        window.showToast = (msg, type = 'info') => {
+            const toast = document.getElementById('toast');
+            const icon = document.getElementById('toast-icon');
+            document.getElementById('toast-msg').textContent = msg;
+            const colors = type === 'error'
+                ? 'bg-red-600 border-red-500'
+                : type === 'success'
+                ? 'bg-emerald-600 border-emerald-500'
+                : 'bg-slate-800 border-slate-700';
+            icon.className = type === 'error' ? 'ph ph-warning-circle text-lg' : 'ph ph-check-circle text-lg';
+            toast.className = `fixed bottom-6 left-1/2 -translate-x-1/2 translate-y-0 opacity-100 text-white px-5 py-3 rounded-xl shadow-2xl text-sm font-bold z-[70] flex items-center gap-2.5 border transition-all duration-300 ${colors}`;
+            setTimeout(() => {
+                toast.classList.replace('translate-y-0', 'translate-y-24');
+                toast.classList.replace('opacity-100', 'opacity-0');
+            }, 2800);
+        };
+
+        async function isUserClockedIn(db, appId, userId) {
+            // Allow bootstrap fallback admin account if database was empty
+            if (userId === 'admin-user') return true;
+
+            const timesheetsRef = collection(db, 'artifacts', appId, 'public', 'data', 'timesheets');
+            const activePunchQuery = query(
+                timesheetsRef,
+                where('userId', '==', userId),
+                where('clockOut', '==', null)
+            );
+            const punchSnap = await getDocs(activePunchQuery);
+            return !punchSnap.empty;
+        }
+
+        function enforceClockInRedirect(employeeName) {
+            showToast(`${employeeName}: You are CLOCKED OUT. Redirecting to Timeclock...`, 'error');
+            setTimeout(() => {
+                window.location.href = 'myprofile.html?clockin_required=1';
+            }, 1400);
+        }
+
+        // Manager PIN Gate
+        document.getElementById('tm-pin-input').addEventListener('keydown', async (e) => {
+            if (e.key !== 'Enter') return;
+            const pinInput = e.target;
+            const pin = pinInput.value.trim();
+            if (!pin) return;
+
+            pinInput.disabled = true;
+            showToast('Verifying PIN...', 'info');
+
+            try {
+                const snap = await getDocs(accountsRef);
+                let found = null;
+                snap.forEach(d => {
+                    if (d.data().pin === pin) found = { id: d.id, ...d.data() };
+                });
+
+                if (snap.empty && pin === '1234') {
+                    found = { id: 'admin-user', name: 'System Admin', department: 'Admin' };
+                }
+
+                if (found) {
+                    const dept = (found.department || '').toLowerCase();
+                    if (dept !== 'admin' && dept !== 'manager') {
+                        showToast('Access Denied: Admin or Manager PIN required.', 'error');
+                        pinInput.value = '';
+                        return;
+                    }
+
+                    currentManager = found;
+                    document.getElementById('tm-manager-name').textContent = `${found.name} (${found.department})`;
+
+                    const lock = document.getElementById('tm-lock-screen');
+                    lock.classList.add('opacity-0', 'pointer-events-none');
+                    setTimeout(() => lock.classList.add('hidden'), 300);
+
+                    document.getElementById('tm-workspace').classList.remove('hidden');
+                    showToast(`Welcome, ${found.name}`, 'success');
+                    resetBuilderForm();
+                    await loadAllTrainingAdminData();
+                } else {
+                    showToast('Invalid PIN.', 'error');
+                    pinInput.value = '';
+                }
+            } catch (err) {
+                console.error(err);
+                showToast('Error verifying PIN', 'error');
+            } finally {
+                pinInput.disabled = false;
+                if (!currentManager) setTimeout(() => pinInput.focus(), 10);
+            }
+        });
+
+        window.lockManager = () => {
+            currentManager = null;
+            document.getElementById('tm-workspace').classList.add('hidden');
+            const lock = document.getElementById('tm-lock-screen');
+            lock.classList.remove('hidden', 'opacity-0', 'pointer-events-none');
+            const pinInput = document.getElementById('tm-pin-input');
+            pinInput.value = '';
+            pinInput.focus();
+        };
+
+        window.switchTab = (tab) => {
+            const btnComp = document.getElementById('tab-compliance');
+            const btnBuild = document.getElementById('tab-builder');
+            const secComp = document.getElementById('sec-compliance');
+            const secBuild = document.getElementById('sec-builder');
+
+            if (tab === 'compliance') {
+                btnComp.className = 'px-5 py-2.5 rounded-xl text-xs font-extrabold uppercase tracking-wider bg-blue-600 text-white shadow flex items-center gap-2 transition-all';
+                btnBuild.className = 'px-5 py-2.5 rounded-xl text-xs font-extrabold uppercase tracking-wider text-slate-400 hover:text-white flex items-center gap-2 transition-all';
+                secComp.classList.remove('hidden');
+                secBuild.classList.add('hidden');
+            } else {
+                btnBuild.className = 'px-5 py-2.5 rounded-xl text-xs font-extrabold uppercase tracking-wider bg-blue-600 text-white shadow flex items-center gap-2 transition-all';
+                btnComp.className = 'px-5 py-2.5 rounded-xl text-xs font-extrabold uppercase tracking-wider text-slate-400 hover:text-white flex items-center gap-2 transition-all';
+                secBuild.classList.remove('hidden');
+                secComp.classList.add('hidden');
+            }
+        };
+
+        window.loadAllTrainingAdminData = async () => {
+            const [accSnap, modSnap, progSnap] = await Promise.all([
+                getDocs(accountsRef),
+                getDocs(modulesRef),
+                getDocs(progressRef)
+            ]);
+
+            staffList = [];
+            accSnap.forEach(d => staffList.push({ id: d.id, ...d.data() }));
+
+            modulesList = [];
+            modSnap.forEach(d => modulesList.push({ id: d.id, ...d.data() }));
+            modulesList.sort((a, b) => (a.dueDate || '').localeCompare(b.dueDate || ''));
+
+            progressList = [];
+            progSnap.forEach(d => progressList.push({ id: d.id, ...d.data() }));
+
+            renderComplianceMetrics();
+            renderPublishedModules();
+        };
+
+        function renderComplianceMetrics() {
+            const todayStr = new Date().toISOString().split('T')[0];
+            const activeMods = modulesList.filter(m => m.active !== false);
+
+            let totalRequired = 0;
+            let totalCompleted = 0;
+            let totalOverdue = 0;
+            let totalCurrent = 0;
+
+            const tbody = document.getElementById('compliance-roster-tbody');
+            if (staffList.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-slate-500">No active employee accounts found.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = staffList.map(emp => {
+                const empDept = (emp.department || 'Staff').toLowerCase();
+                const empMods = activeMods.filter(m => {
+                    const roles = (m.assignedRoles || ['ALL']).map(r => r.toLowerCase());
+                    return roles.includes('all') || roles.includes(empDept);
+                });
+
+                let empOverdue = 0;
+                let empCurrent = 0;
+                let empCompleted = 0;
+
+                empMods.forEach(m => {
+                    const done = progressList.some(p => p.userId === emp.id && p.moduleId === m.id && p.status === 'COMPLETED');
+                    if (done) {
+                        empCompleted++;
+                        totalCompleted++;
+                        totalRequired++;
+                    } else if (m.startDate && m.startDate > todayStr) {
+                        // Upcoming modules do not penalize current compliance %
+                    } else if (m.dueDate && m.dueDate < todayStr) {
+                        empOverdue++;
+                        totalOverdue++;
+                        totalRequired++;
+                    } else {
+                        empCurrent++;
+                        totalCurrent++;
+                        totalRequired++;
+                    }
+                });
+
+                const dueTotal = empOverdue + empCurrent + empCompleted;
+                const pct = dueTotal > 0 ? Math.round((empCompleted / dueTotal) * 100) : 100;
+                const pctColor = pct === 100 ? 'text-emerald-400' : pct >= 70 ? 'text-amber-400' : 'text-rose-400';
+
+                return `
+                    <tr class="hover:bg-slate-800/40">
+                        <td class="py-3.5 px-4 font-bold text-white">${emp.name}</td>
+                        <td class="py-3.5 px-4 text-slate-300">${emp.department || 'Staff'}</td>
+                        <td class="py-3.5 px-4 text-center">
+                            <span class="px-2.5 py-0.5 rounded-full font-extrabold ${empOverdue > 0 ? 'bg-rose-950 text-rose-400 border border-rose-700' : 'text-slate-500'}">
+                                ${empOverdue}
+                            </span>
+                        </td>
+                        <td class="py-3.5 px-4 text-center font-bold text-amber-300">${empCurrent}</td>
+                        <td class="py-3.5 px-4 text-center font-bold text-emerald-400">${empCompleted}</td>
+                        <td class="py-3.5 px-4 text-right font-extrabold ${pctColor}">${pct}%</td>
+                    </tr>
+                `;
+            }).join('');
+
+            const overallPct = totalRequired > 0 ? Math.round((totalCompleted / totalRequired) * 100) : 100;
+            document.getElementById('kpi-compliance-rate').textContent = `${overallPct}%`;
+            document.getElementById('kpi-total-overdue').textContent = totalOverdue;
+            document.getElementById('kpi-total-current').textContent = totalCurrent;
+            document.getElementById('kpi-active-mods').textContent = activeMods.length;
+        }
+
+        // --- ROLE CHECKBOX HELPERS ---
+        window.handleAllRoleToggle = (allCb) => {
+            if (allCb.checked) {
+                document.querySelectorAll('input[name="mod-roles"]').forEach(cb => {
+                    if (cb.value !== 'ALL') cb.checked = false;
+                });
+            }
+        };
+
+        window.handleSpecificRoleToggle = () => {
+            const allCb = document.querySelector('input[name="mod-roles"][value="ALL"]');
+            const anySpecific = Array.from(document.querySelectorAll('input[name="mod-roles"]')).some(cb => cb.value !== 'ALL' && cb.checked);
+            if (anySpecific && allCb) allCb.checked = false;
+        };
+
+        // --- DYNAMIC QUIZ QUESTION BUILDER ---
+        window.addQuestionBlock = (existing = null) => {
+            draftQuestions.push(existing || {
+                prompt: '',
+                options: ['', '', ''],
+                correctIndex: 0
+            });
+            renderQuestionBuilder();
+        };
+
+        window.removeQuestionBlock = (idx) => {
+            draftQuestions.splice(idx, 1);
+            renderQuestionBuilder();
+        };
+
+        window.updateDraftQ = (idx, field, val) => {
+            draftQuestions[idx][field] = val;
+        };
+
+        window.updateDraftOpt = (qIdx, optIdx, val) => {
+            draftQuestions[qIdx].options[optIdx] = val;
+        };
+
+        function renderQuestionBuilder() {
+            const container = document.getElementById('builder-questions-container');
+            if (draftQuestions.length === 0) {
+                container.innerHTML = `<div class="text-xs text-slate-500 italic">No questions added yet. Click "+ Add Question" to require a knowledge check.</div>`;
+                return;
+            }
+
+            container.innerHTML = draftQuestions.map((q, qIdx) => `
+                <div class="bg-slate-900 border border-slate-700 rounded-xl p-3.5 space-y-2.5">
+                    <div class="flex justify-between items-center gap-2">
+                        <span class="text-xs font-extrabold text-blue-400">Question ${qIdx + 1}</span>
+                        <button type="button" onclick="removeQuestionBlock(${qIdx})" class="text-slate-400 hover:text-red-400 text-xs">
+                            <i class="ph ph-trash"></i> Remove
+                        </button>
+                    </div>
+                    <input type="text" required value="${q.prompt.replace(/"/g, '"')}" oninput="updateDraftQ(${qIdx}, 'prompt', this.value)"
+                        placeholder="Enter mandatory question prompt..."
+                        class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-lg text-xs text-white focus:outline-none focus:border-blue-500">
+                    <div class="space-y-1.5">
+                        ${q.options.map((opt, optIdx) => `
+                            <div class="flex items-center gap-2">
+                                <input type="radio" name="draft-correct-${qIdx}" ${q.correctIndex === optIdx ? 'checked' : ''}
+                                    onchange="updateDraftQ(${qIdx}, 'correctIndex', ${optIdx})" class="accent-emerald-500" title="Mark as correct answer">
+                                <input type="text" required value="${opt.replace(/"/g, '"')}" oninput="updateDraftOpt(${qIdx}, ${optIdx}, this.value)"
+                                    placeholder="Option ${optIdx + 1} ${q.correctIndex === optIdx ? '(Correct Answer)' : ''}"
+                                    class="flex-1 px-2.5 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-slate-200 focus:outline-none focus:border-blue-500">
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        window.saveTrainingModule = async (e) => {
+            e.preventDefault();
+            if (!currentManager) return;
+
+            const roles = Array.from(document.querySelectorAll('input[name="mod-roles"]:checked')).map(cb => cb.value);
+            if (roles.length === 0) {
+                return showToast('Select at least one job title or All Staff.', 'error');
+            }
+
+            const editId = document.getElementById('mod-edit-id').value;
+            const docId = editId || `mod_${Date.now()}`;
+
+            const payload = {
+                title: document.getElementById('mod-title').value.trim(),
+                startDate: document.getElementById('mod-start-date').value,
+                dueDate: document.getElementById('mod-due-date').value,
+                passingScore: parseInt(document.getElementById('mod-pass-score').value, 10) || 100,
+                assignedRoles: roles,
+                videoUrl: document.getElementById('mod-video-url').value.trim(),
+                article: document.getElementById('mod-article').value.trim(),
+                questions: draftQuestions,
+                active: true,
+                createdBy: currentManager.name,
+                updatedAt: serverTimestamp()
+            };
+
+            try {
+                await setDoc(doc(modulesRef, docId), payload, { merge: true });
+                resetBuilderForm();
+                await loadAllTrainingAdminData();
+                showToast(`Published module "${payload.title}"!`, 'success');
+            } catch (err) {
+                console.error(err);
+                showToast('Error saving training module', 'error');
+            }
+        };
+
+        window.resetBuilderForm = () => {
+            document.getElementById('module-builder-form').reset();
+            document.getElementById('mod-edit-id').value = '';
+            document.getElementById('builder-form-title').textContent = 'Create Training Module';
+            const today = new Date().toISOString().split('T')[0];
+            const nextWeek = new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0];
+            document.getElementById('mod-start-date').value = today;
+            document.getElementById('mod-due-date').value = nextWeek;
+            draftQuestions = [];
+            addQuestionBlock();
+        };
+
+        window.editModule = (id) => {
+            const m = modulesList.find(x => x.id === id);
+            if (!m) return;
+
+            document.getElementById('mod-edit-id').value = m.id;
+            document.getElementById('builder-form-title').textContent = 'Edit Training Module';
+            document.getElementById('mod-title').value = m.title || '';
+            document.getElementById('mod-start-date').value = m.startDate || '';
+            document.getElementById('mod-due-date').value = m.dueDate || '';
+            document.getElementById('mod-pass-score').value = m.passingScore || 100;
+            document.getElementById('mod-video-url').value = m.videoUrl || '';
+            document.getElementById('mod-article').value = m.article || '';
+
+            const roles = m.assignedRoles || ['ALL'];
+            document.querySelectorAll('input[name="mod-roles"]').forEach(cb => {
+                cb.checked = roles.includes(cb.value);
+            });
+
+            draftQuestions = JSON.parse(JSON.stringify(m.questions || []));
+            renderQuestionBuilder();
+        };
+
+        window.deleteModule = async (id) => {
+            const m = modulesList.find(x => x.id === id);
+            if (!m || !confirm(`Delete training module "${m.title}"?`)) return;
+            try {
+                await deleteDoc(doc(modulesRef, id));
+                await loadAllTrainingAdminData();
+                showToast('Module deleted', 'info');
+            } catch (err) {
+                console.error(err);
+                showToast('Failed to delete module', 'error');
+            }
+        };
+
+        function renderPublishedModules() {
+            const list = document.getElementById('published-modules-list');
+            if (modulesList.length === 0) {
+                list.innerHTML = `<div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-10 text-center text-xs text-slate-400">No training modules created yet.</div>`;
+                return;
+            }
+
+            list.innerHTML = modulesList.map(m => `
+                <div class="bg-slate-900/85 border border-slate-800 rounded-2xl p-4 shadow-lg flex justify-between items-start gap-3">
+                    <div class="space-y-1 min-w-0">
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <span class="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded bg-blue-950 text-blue-300 border border-blue-800">
+                                ${(m.assignedRoles || ['ALL']).join(', ')}
+                            </span>
+                            <span class="text-[11px] font-mono text-slate-400">${m.startDate} → ${m.dueDate}</span>
+                        </div>
+                        <h3 class="text-sm font-extrabold text-white truncate">${m.title}</h3>
+                        <div class="text-[11px] text-slate-400">
+                            ${m.videoUrl ? 'Video + ' : ''}Article • ${(m.questions || []).length} Question(s) • Pass: ${m.passingScore || 100}%
+                        </div>
+                    </div>
+                    <div class="flex gap-1.5 shrink-0">
+                        <button type="button" onclick="editModule('${m.id}')" class="p-2 rounded-lg bg-slate-800 hover:bg-blue-700 text-blue-300 hover:text-white border border-slate-700" title="Edit">
+                            <i class="ph ph-pencil-simple"></i>
+                        </button>
+                        <button type="button" onclick="deleteModule('${m.id}')" class="p-2 rounded-lg bg-slate-800 hover:bg-red-950 text-slate-400 hover:text-red-400 border border-slate-700" title="Delete">
+                            <i class="ph ph-trash"></i>
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        window.addEventListener('DOMContentLoaded', async () => {
+            await signInAnonymously(auth).catch(err => console.error('Auth error:', err));
+            document.getElementById('tm-pin-input').focus();
+        });
+    </script>
+</body>
+</html>

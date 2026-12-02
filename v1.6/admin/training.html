@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Employee Training | Chaotic Commissary</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <link rel="icon" type="image/png" href="logo.png">
+    <link rel="apple-touch-icon" href="logo.png">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700;800&display=swap');
+
+        body {
+            font-family: 'JetBrains Mono', monospace;
+            background-color: #05001F;
+            color: #e2e8f0;
+            overflow-x: hidden;
+        }
+
+        .bg-logo {
+            position: fixed;
+            bottom: -5%;
+            right: -5%;
+            width: 900px;
+            height: 900px;
+            background-image: url('logo.png');
+            background-size: contain;
+            background-repeat: no-repeat;
+            background-position: bottom right;
+            opacity: 0.12;
+            z-index: -1;
+            pointer-events: none;
+        }
+
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.5); }
+        ::-webkit-scrollbar-thumb { background: #3b82f6; border-radius: 4px; }
+    </style>
+</head>
+<body class="relative min-h-screen w-full flex flex-col">
+    <div class="bg-logo"></div>
+
+    <!-- EMPLOYEE PIN LOCK SCREEN -->
+    <div id="training-lock-screen" class="fixed inset-0 bg-[#05001F]/95 backdrop-blur-md z-50 flex flex-col justify-center items-center p-4 transition-opacity duration-300">
+        <div class="text-center bg-slate-900/95 p-8 md:p-10 rounded-2xl shadow-2xl border border-blue-900/60 w-full max-w-sm">
+            <div class="w-16 h-16 rounded-2xl bg-blue-600/20 border border-blue-500/50 flex items-center justify-center mx-auto mb-4">
+                <i class="ph-fill ph-graduation-cap text-4xl text-blue-400"></i>
+            </div>
+            <h1 class="text-2xl font-extrabold text-white tracking-tight uppercase mb-1">Training Center</h1>
+            <p class="text-slate-400 mb-6 text-xs uppercase tracking-wider">Enter Staff PIN to View Modules</p>
+
+            <input type="password" id="training-pin-input" maxlength="8"
+                class="w-full text-center text-3xl p-4 rounded-xl tracking-[0.5em] mb-4 bg-slate-950 text-blue-400 border-2 border-slate-700 focus:border-blue-500 outline-none font-mono"
+                placeholder="••••">
+
+            <div class="text-xs text-slate-500 space-y-2.5 mt-2">
+                <div>Press <kbd class="bg-slate-800 text-slate-300 px-1.5 py-0.5 rounded border border-slate-700">ENTER</kbd> to Unlock</div>
+                <div class="grid grid-cols-2 gap-2 pt-2">
+                    <button type="button" onclick="window.location.href='myprofile.html'"
+                        class="py-2.5 px-3 bg-slate-800 hover:bg-slate-700 text-emerald-300 rounded-xl font-bold border border-slate-700 transition-colors">
+                        My Profile
+                    </button>
+                    <button type="button" onclick="window.location.href='dash.html'"
+                        class="py-2.5 px-3 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl font-bold border border-slate-700 transition-colors">
+                        Gateway
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Header -->
+    <header class="w-full px-6 py-4 flex flex-wrap justify-between items-center gap-4 bg-slate-900/85 backdrop-blur-md sticky top-0 z-20 border-b border-blue-900/50 shadow-lg">
+        <div class="flex items-center gap-4">
+            <button onclick="window.location.href='dash.html'" class="bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white px-3.5 py-2.5 rounded-xl border border-slate-700 transition-all flex items-center gap-2 text-sm font-bold">
+                <i class="ph ph-arrow-left text-lg"></i> Gateway
+            </button>
+            <div>
+                <h1 class="text-2xl md:text-3xl font-extrabold text-blue-400 tracking-tight uppercase">
+                    Training & Compliance
+                </h1>
+                <p class="text-slate-400 text-xs tracking-widest uppercase">
+                    Assigned SOPs, Safety Videos & Certification Checks
+                </p>
+            </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+            <span class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs font-bold text-slate-300">
+                <i class="ph-fill ph-user-circle text-blue-400 text-base"></i> <span id="staff-badge-label">Staff</span>
+            </span>
+            <button onclick="window.location.href='myprofile.html'" class="bg-emerald-700 hover:bg-emerald-600 text-white px-3.5 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 transition-colors">
+                <i class="ph ph-identification-badge text-base"></i> My Profile
+            </button>
+            <button onclick="lockTraining()" class="bg-slate-800 hover:bg-red-950 text-slate-300 hover:text-red-300 px-3 py-2.5 rounded-xl border border-slate-700 text-xs font-bold uppercase flex items-center gap-1.5 transition-colors">
+                <i class="ph ph-lock text-base"></i> Lock
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main id="training-workspace" class="hidden flex-1 max-w-7xl w-full mx-auto p-6 space-y-6">
+
+        <!-- Status Bucket KPI Strip -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div onclick="setBucketFilter('OVERDUE')" class="cursor-pointer bg-slate-900/85 border border-rose-800/70 hover:border-rose-500 rounded-2xl p-4 shadow-lg transition-all">
+                <div class="text-xs text-rose-300 uppercase tracking-wider mb-1 flex justify-between items-center">
+                    <span>Overdue</span>
+                    <i class="ph-fill ph-warning-circle text-rose-400 text-base"></i>
+                </div>
+                <div id="count-overdue" class="text-3xl font-extrabold text-rose-400">0</div>
+            </div>
+
+            <div onclick="setBucketFilter('CURRENT')" class="cursor-pointer bg-slate-900/85 border border-amber-800/70 hover:border-amber-500 rounded-2xl p-4 shadow-lg transition-all">
+                <div class="text-xs text-amber-300 uppercase tracking-wider mb-1 flex justify-between items-center">
+                    <span>Current / Due</span>
+                    <i class="ph-fill ph-clock-countdown text-amber-400 text-base"></i>
+                </div>
+                <div id="count-current" class="text-3xl font-extrabold text-amber-400">0</div>
+            </div>
+
+            <div onclick="setBucketFilter('UPCOMING')" class="cursor-pointer bg-slate-900/85 border border-blue-800/70 hover:border-blue-500 rounded-2xl p-4 shadow-lg transition-all">
+                <div class="text-xs text-blue-300 uppercase tracking-wider mb-1 flex justify-between items-center">
+                    <span>Upcoming</span>
+                    <i class="ph-fill ph-calendar-plus text-blue-400 text-base"></i>
+                </div>
+                <div id="count-upcoming" class="text-3xl font-extrabold text-blue-400">0</div>
+            </div>
+
+            <div onclick="setBucketFilter('COMPLETED')" class="cursor-pointer bg-slate-900/85 border border-emerald-800/70 hover:border-emerald-500 rounded-2xl p-4 shadow-lg transition-all">
+                <div class="text-xs text-emerald-300 uppercase tracking-wider mb-1 flex justify-between items-center">
+                    <span>Completed</span>
+                    <i class="ph-fill ph-check-circle text-emerald-400 text-base"></i>
+                </div>
+                <div id="count-completed" class="text-3xl font-extrabold text-emerald-400">0</div>
+            </div>
+        </div>
+
+        <!-- Filter Bar -->
+        <div class="flex flex-wrap gap-2 bg-slate-900/90 p-1.5 rounded-2xl border border-slate-800 w-fit">
+            <button type="button" onclick="setBucketFilter('ALL')" id="flt-ALL" class="flt-btn px-4 py-2 rounded-xl text-xs font-extrabold uppercase bg-blue-600 text-white">All Assigned</button>
+            <button type="button" onclick="setBucketFilter('OVERDUE')" id="flt-OVERDUE" class="flt-btn px-4 py-2 rounded-xl text-xs font-extrabold uppercase text-slate-400 hover:text-white">Overdue</button>
+            <button type="button" onclick="setBucketFilter('CURRENT')" id="flt-CURRENT" class="flt-btn px-4 py-2 rounded-xl text-xs font-extrabold uppercase text-slate-400 hover:text-white">Current</button>
+            <button type="button" onclick="setBucketFilter('UPCOMING')" id="flt-UPCOMING" class="flt-btn px-4 py-2 rounded-xl text-xs font-extrabold uppercase text-slate-400 hover:text-white">Upcoming</button>
+            <button type="button" onclick="setBucketFilter('COMPLETED')" id="flt-COMPLETED" class="flt-btn px-4 py-2 rounded-xl text-xs font-extrabold uppercase text-slate-400 hover:text-white">Completed</button>
+        </div>
+
+        <!-- Modules Grid -->
+        <div id="modules-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <div class="col-span-full text-center text-slate-500 py-14 animate-pulse">Loading your training plan...</div>
+        </div>
+    </main>
+
+    <!-- INTERACTIVE MODULE PLAYER & QUIZ MODAL -->
+    <div id="player-modal" class="fixed inset-0 bg-black/85 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden">
+            
+            <!-- Modal Header -->
+            <div class="p-5 border-b border-slate-800 flex justify-between items-start bg-slate-950/80">
+                <div>
+                    <div class="flex items-center gap-2 mb-1">
+                        <span id="player-status-badge" class="text-[10px] font-extrabold uppercase px-2.5 py-0.5 rounded border">CURRENT</span>
+                        <span id="player-due-label" class="text-xs text-slate-400">Due: --</span>
+                    </div>
+                    <h2 id="player-title" class="text-xl md:text-2xl font-extrabold text-white">Module Title</h2>
+                </div>
+                <button onclick="closePlayerModal()" class="text-slate-400 hover:text-white p-1">
+                    <i class="ph ph-x text-2xl"></i>
+                </button>
+            </div>
+
+            <!-- Scrollable Content: Video + Article + Mandatory Questions -->
+            <div class="flex-1 overflow-y-auto p-6 space-y-6">
+
+                <!-- Video Container (Hidden if module has no video) -->
+                <div id="player-video-wrap" class="hidden space-y-2">
+                    <div class="text-xs font-extrabold uppercase tracking-wider text-blue-400 flex items-center gap-1.5">
+                        <i class="ph-fill ph-play-circle text-base"></i> Required Training Video
+                    </div>
+                    <div id="player-video-embed" class="w-full aspect-video bg-black rounded-2xl overflow-hidden border border-slate-800 shadow-xl"></div>
+                </div>
+
+                <!-- SOP / Article Body -->
+                <div class="bg-slate-950/90 border border-slate-800 rounded-2xl p-5 space-y-2">
+                    <div class="text-xs font-extrabold uppercase tracking-wider text-blue-400 flex items-center gap-1.5">
+                        <i class="ph-fill ph-article text-base"></i> Training Guide & Standard Operating Procedure
+                    </div>
+                    <div id="player-article" class="text-xs md:text-sm text-slate-200 leading-relaxed whitespace-pre-line pt-1"></div>
+                </div>
+
+                <!-- Mandatory Assessment Questions -->
+                <div class="bg-slate-950/90 border border-amber-800/50 rounded-2xl p-5 space-y-4">
+                    <div class="flex flex-wrap justify-between items-center gap-2 border-b border-slate-800 pb-2.5">
+                        <div class="text-xs font-extrabold uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
+                            <i class="ph-fill ph-check-square-offset text-base"></i> Mandatory Compliance Check
+                        </div>
+                        <span id="player-pass-req" class="text-[11px] font-bold text-slate-400">Passing Score Required: 100%</span>
+                    </div>
+
+                    <div id="player-questions-list" class="space-y-4"></div>
+                </div>
+
+                <!-- Employee Acknowledgment -->
+                <div class="bg-slate-950 border border-slate-800 rounded-xl p-3.5 text-xs text-slate-300">
+                    <label class="flex items-start gap-2.5 cursor-pointer">
+                        <input type="checkbox" id="player-ack-checkbox" class="w-4 h-4 mt-0.5 accent-emerald-500 shrink-0">
+                        <span>I confirm that I have watched the required video(s), read the training materials in full, and understand the safety and operational procedures outlined above.</span>
+                    </label>
+                </div>
+            </div>
+
+            <!-- Modal Footer -->
+            <div class="p-4 border-t border-slate-800 bg-slate-950/90 flex justify-between items-center gap-3">
+                <button type="button" onclick="closePlayerModal()" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold uppercase">
+                    Close
+                </button>
+                <button type="button" id="btn-submit-training" onclick="submitTrainingAssessment()"
+                    class="px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs uppercase tracking-wider shadow-lg shadow-emerald-950/50 flex items-center gap-2 transition-all">
+                    <i class="ph ph-seal-check text-lg"></i> Verify & Submit Training
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Global Toast -->
+    <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 translate-y-24 opacity-0 bg-slate-800 text-white px-5 py-3 rounded-xl shadow-2xl text-sm font-bold z-[70] flex items-center gap-2.5 border border-slate-700 transition-all duration-300">
+        <i id="toast-icon" class="ph ph-info text-lg"></i>
+        <span id="toast-msg">Ready</span>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, doc, getDocs, setDoc, query, where, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-pos-app';
+        const firebaseConfig = {
+            apiKey: "AIzaSyDuFg74Dvh8FydVdnvKlhShWTHq7SZASC0",
+            authDomain: "chaotic-commissary.firebaseapp.com",
+            projectId: "chaotic-commissary",
+            storageBucket: "chaotic-commissary.firebasestorage.app",
+            messagingSenderId: "282428310882",
+            appId: "1:282428310882:web:226ebc367cc69c296cd83b",
+            measurementId: "G-9S32HHN1Y2"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        const accountsRef = collection(db, 'artifacts', appId, 'public', 'data', 'accounts');
+        const modulesRef = collection(db, 'artifacts', appId, 'public', 'data', 'training_modules');
+        const progressRef = collection(db, 'artifacts', appId, 'public', 'data', 'training_progress');
+
+        let currentUser = null;
+        let assignedModules = [];
+        let progressMap = {}; // moduleId -> progress doc
+        let bucketFilter = 'ALL';
+        let activeModule = null;
+
+        window.showToast = (msg, type = 'info') => {
+            const toast = document.getElementById('toast');
+            const icon = document.getElementById('toast-icon');
+            document.getElementById('toast-msg').textContent = msg;
+            const colors = type === 'error'
+                ? 'bg-red-600 border-red-500'
+                : type === 'success'
+                ? 'bg-emerald-600 border-emerald-500'
+                : 'bg-slate-800 border-slate-700';
+            icon.className = type === 'error' ? 'ph ph-warning-circle text-lg' : 'ph ph-check-circle text-lg';
+            toast.className = `fixed bottom-6 left-1/2 -translate-x-1/2 translate-y-0 opacity-100 text-white px-5 py-3 rounded-xl shadow-2xl text-sm font-bold z-[70] flex items-center gap-2.5 border transition-all duration-300 ${colors}`;
+            setTimeout(() => {
+                toast.classList.replace('translate-y-0', 'translate-y-24');
+                toast.classList.replace('opacity-100', 'opacity-0');
+            }, 3000);
+        };
+
+        async function isUserClockedIn(db, appId, userId) {
+            // Allow bootstrap fallback admin account if database was empty
+            if (userId === 'admin-user') return true;
+
+            const timesheetsRef = collection(db, 'artifacts', appId, 'public', 'data', 'timesheets');
+            const activePunchQuery = query(
+                timesheetsRef,
+                where('userId', '==', userId),
+                where('clockOut', '==', null)
+            );
+            const punchSnap = await getDocs(activePunchQuery);
+            return !punchSnap.empty;
+        }
+
+        function enforceClockInRedirect(employeeName) {
+            showToast(`${employeeName}: You are CLOCKED OUT. Redirecting to Timeclock...`, 'error');
+            setTimeout(() => {
+                window.location.href = 'myprofile.html?clockin_required=1';
+            }, 1400);
+        }
+
+        // Employee PIN Sign-In
+        document.getElementById('training-pin-input').addEventListener('keydown', async (e) => {
+            if (e.key !== 'Enter') return;
+            const pinInput = e.target;
+            const pin = pinInput.value.trim();
+            if (!pin) return;
+
+            pinInput.disabled = true;
+            showToast('Verifying PIN...', 'info');
+
+            try {
+                const snap = await getDocs(accountsRef);
+                let found = null;
+                snap.forEach(d => {
+                    if (d.data().pin === pin) found = { id: d.id, ...d.data() };
+                });
+
+                if (snap.empty && pin === '1234') {
+                    found = { id: 'admin-user', name: 'System Admin', department: 'Admin' };
+                }
+
+                if (found) {
+                    currentUser = found;
+                    document.getElementById('staff-badge-label').textContent = `${found.name} (${found.department || 'Staff'})`;
+
+                    const lock = document.getElementById('training-lock-screen');
+                    lock.classList.add('opacity-0', 'pointer-events-none');
+                    setTimeout(() => lock.classList.add('hidden'), 300);
+
+                    document.getElementById('training-workspace').classList.remove('hidden');
+                    showToast(`Welcome, ${found.name}`, 'success');
+                    await loadEmployeeTraining();
+                } else {
+                    showToast('Invalid PIN.', 'error');
+                    pinInput.value = '';
+                }
+            } catch (err) {
+                console.error(err);
+                showToast('Database error verifying PIN', 'error');
+            } finally {
+                pinInput.disabled = false;
+                if (!currentUser) setTimeout(() => pinInput.focus(), 10);
+            }
+        });
+
+        window.lockTraining = () => {
+            currentUser = null;
+            activeModule = null;
+            document.getElementById('training-workspace').classList.add('hidden');
+            const lock = document.getElementById('training-lock-screen');
+            lock.classList.remove('hidden', 'opacity-0', 'pointer-events-none');
+            const pinInput = document.getElementById('training-pin-input');
+            pinInput.value = '';
+            pinInput.focus();
+        };
+
+        function classifyModule(mod) {
+            const prog = progressMap[mod.id];
+            if (prog && prog.status === 'COMPLETED') return 'COMPLETED';
+
+            const todayStr = new Date().toISOString().split('T')[0];
+            if (mod.startDate && mod.startDate > todayStr) return 'UPCOMING';
+            if (mod.dueDate && mod.dueDate < todayStr) return 'OVERDUE';
+            return 'CURRENT';
+        }
+
+        async function loadEmployeeTraining() {
+            const [modSnap, progSnap] = await Promise.all([
+                getDocs(modulesRef),
+                getDocs(query(progressRef, where('userId', '==', currentUser.id)))
+            ]);
+
+            progressMap = {};
+            progSnap.forEach(d => {
+                const data = d.data();
+                progressMap[data.moduleId] = { id: d.id, ...data };
+            });
+
+            const userDept = (currentUser.department || 'Staff').toLowerCase();
+            assignedModules = [];
+
+            modSnap.forEach(d => {
+                const m = { id: d.id, ...d.data() };
+                if (m.active === false) return;
+
+                const roles = (m.assignedRoles || ['ALL']).map(r => r.toLowerCase());
+                if (roles.includes('all') || roles.includes(userDept)) {
+                    m.bucket = classifyModule(m);
+                    assignedModules.push(m);
+                }
+            });
+
+            // Sort priority: OVERDUE -> CURRENT -> UPCOMING -> COMPLETED
+            const order = { OVERDUE: 0, CURRENT: 1, UPCOMING: 2, COMPLETED: 3 };
+            assignedModules.sort((a, b) => order[a.bucket] - order[b.bucket] || (a.dueDate || '').localeCompare(b.dueDate || ''));
+
+            updateCounters();
+            renderModules();
+        }
+
+        function updateCounters() {
+            document.getElementById('count-overdue').textContent = assignedModules.filter(m => m.bucket === 'OVERDUE').length;
+            document.getElementById('count-current').textContent = assignedModules.filter(m => m.bucket === 'CURRENT').length;
+            document.getElementById('count-upcoming').textContent = assignedModules.filter(m => m.bucket === 'UPCOMING').length;
+            document.getElementById('count-completed').textContent = assignedModules.filter(m => m.bucket === 'COMPLETED').length;
+        }
+
+        window.setBucketFilter = (flt) => {
+            bucketFilter = flt;
+            document.querySelectorAll('.flt-btn').forEach(b => {
+                b.className = 'flt-btn px-4 py-2 rounded-xl text-xs font-extrabold uppercase text-slate-400 hover:text-white';
+            });
+            document.getElementById(`flt-${flt}`).className = 'flt-btn px-4 py-2 rounded-xl text-xs font-extrabold uppercase bg-blue-600 text-white';
+            renderModules();
+        };
+
+        function renderModules() {
+            const grid = document.getElementById('modules-grid');
+            const filtered = bucketFilter === 'ALL'
+                ? assignedModules
+                : assignedModules.filter(m => m.bucket === bucketFilter);
+
+            if (filtered.length === 0) {
+                grid.innerHTML = `
+                    <div class="col-span-full bg-slate-900/75 border border-slate-800 rounded-2xl p-12 text-center space-y-2">
+                        <i class="ph ph-check-circle text-5xl text-emerald-500/70 inline-block mb-1"></i>
+                        <h3 class="text-lg font-bold text-white">No Training Modules in This View</h3>
+                        <p class="text-xs text-slate-400">You are all caught up for this category!</p>
+                    </div>
+                `;
+                return;
+            }
+
+            grid.innerHTML = filtered.map(m => {
+                const prog = progressMap[m.id];
+                const badgeStyles = {
+                    OVERDUE: 'bg-rose-950 text-rose-300 border-rose-600 animate-pulse',
+                    CURRENT: 'bg-amber-950 text-amber-300 border-amber-700',
+                    UPCOMING: 'bg-blue-950 text-blue-300 border-blue-700',
+                    COMPLETED: 'bg-emerald-950 text-emerald-300 border-emerald-700'
+                };
+
+                const isUpcoming = m.bucket === 'UPCOMING';
+                const qCount = (m.questions || []).length;
+
+                return `
+                    <article class="bg-slate-900/85 border border-slate-800 hover:border-blue-500/60 rounded-2xl p-5 flex flex-col justify-between shadow-xl transition-all">
+                        <div>
+                            <div class="flex justify-between items-center gap-2 mb-3">
+                                <span class="text-[10px] font-extrabold uppercase px-2.5 py-0.5 rounded border ${badgeStyles[m.bucket]}">
+                                    ${m.bucket}
+                                </span>
+                                <span class="text-[11px] font-mono text-slate-400">
+                                    ${isUpcoming ? `Starts: ${m.startDate}` : m.dueDate ? `Due: ${m.dueDate}` : 'Self-Paced'}
+                                </span>
+                            </div>
+
+                            <h3 class="text-lg font-extrabold text-white mb-2">${m.title}</h3>
+                            <p class="text-xs text-slate-400 line-clamp-3 mb-4">${m.summary || m.article || ''}</p>
+
+                            <div class="flex flex-wrap gap-2 text-[11px] text-slate-300 mb-5">
+                                ${m.videoUrl ? `<span class="px-2 py-0.5 rounded bg-slate-950 border border-slate-800 flex items-center gap-1"><i class="ph-fill ph-video-camera text-blue-400"></i> Video</span>` : ''}
+                                <span class="px-2 py-0.5 rounded bg-slate-950 border border-slate-800 flex items-center gap-1"><i class="ph-fill ph-article text-indigo-400"></i> Article</span>
+                                <span class="px-2 py-0.5 rounded bg-slate-950 border border-slate-800 flex items-center gap-1"><i class="ph-fill ph-question text-amber-400"></i> ${qCount} Question${qCount === 1 ? '' : 's'}</span>
+                            </div>
+                        </div>
+
+                        ${isUpcoming ? `
+                            <button type="button" disabled class="w-full py-3 rounded-xl bg-slate-800 text-slate-500 font-bold text-xs uppercase cursor-not-allowed">
+                                Unlocks on ${m.startDate}
+                            </button>
+                        ` : m.bucket === 'COMPLETED' ? `
+                            <button type="button" onclick="openModulePlayer('${m.id}')"
+                                class="w-full py-3 rounded-xl bg-emerald-950/70 hover:bg-emerald-900/70 border border-emerald-700 text-emerald-300 font-bold text-xs uppercase flex items-center justify-center gap-2 transition-colors">
+                                <i class="ph-fill ph-check-circle text-base"></i> Completed (${prog?.score ?? 100}%) • Review
+                            </button>
+                        ` : `
+                            <button type="button" onclick="openModulePlayer('${m.id}')"
+                                class="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-extrabold text-xs uppercase tracking-wider shadow-lg flex items-center justify-center gap-2 transition-all">
+                                <i class="ph ph-play text-base"></i> Start & Complete Module
+                            </button>
+                        `}
+                    </article>
+                `;
+            }).join('');
+        }
+
+        function buildVideoEmbed(url) {
+            if (!url) return '';
+            // YouTube watch or youtu.be link
+            const ytMatch = url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([A-Za-z0-9_-]{6,})/);
+            if (ytMatch) {
+                return `<iframe class="w-full h-full" src="https://www.youtube.com/embed/${ytMatch[1]}" title="Training Video" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>`;
+            }
+            // Direct MP4/WebM file
+            return `<video class="w-full h-full" controls src="${url}"></video>`;
+        }
+
+        window.openModulePlayer = (modId) => {
+            const m = assignedModules.find(x => x.id === modId);
+            if (!m) return;
+            activeModule = m;
+
+            const badge = document.getElementById('player-status-badge');
+            badge.textContent = m.bucket;
+            badge.className = m.bucket === 'OVERDUE'
+                ? 'text-[10px] font-extrabold uppercase px-2.5 py-0.5 rounded border bg-rose-950 text-rose-300 border-rose-600'
+                : m.bucket === 'COMPLETED'
+                ? 'text-[10px] font-extrabold uppercase px-2.5 py-0.5 rounded border bg-emerald-950 text-emerald-300 border-emerald-700'
+                : 'text-[10px] font-extrabold uppercase px-2.5 py-0.5 rounded border bg-amber-950 text-amber-300 border-amber-700';
+
+            document.getElementById('player-due-label').textContent = m.dueDate ? `Due Date: ${m.dueDate}` : 'No Expiration';
+            document.getElementById('player-title').textContent = m.title;
+            document.getElementById('player-article').textContent = m.article || '';
+            document.getElementById('player-pass-req').textContent = `Passing Score Required: ${m.passingScore || 100}%`;
+
+            const videoWrap = document.getElementById('player-video-wrap');
+            const videoEmbed = document.getElementById('player-video-embed');
+            if (m.videoUrl) {
+                videoWrap.classList.remove('hidden');
+                videoEmbed.innerHTML = buildVideoEmbed(m.videoUrl);
+            } else {
+                videoWrap.classList.add('hidden');
+                videoEmbed.innerHTML = '';
+            }
+
+            const qList = document.getElementById('player-questions-list');
+            const questions = m.questions || [];
+            if (questions.length === 0) {
+                qList.innerHTML = `<div class="text-xs text-slate-400 italic">No quiz questions attached — check the acknowledgment box below to complete.</div>`;
+            } else {
+                qList.innerHTML = questions.map((q, qIdx) => `
+                    <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-2.5">
+                        <div class="text-xs font-extrabold text-white">${qIdx + 1}. ${q.prompt}</div>
+                        <div class="space-y-1.5">
+                            ${(q.options || []).map((opt, optIdx) => `
+                                <label class="flex items-center gap-2.5 p-2.5 rounded-lg bg-slate-950/80 border border-slate-800 hover:border-blue-500/60 cursor-pointer text-xs text-slate-200">
+                                    <input type="radio" name="quiz-q-${qIdx}" value="${optIdx}" class="accent-blue-500">
+                                    <span>${opt}</span>
+                                </label>
+                            `).join('')}
+                        </div>
+                    </div>
+                `).join('');
+            }
+
+            document.getElementById('player-ack-checkbox').checked = (m.bucket === 'COMPLETED');
+
+            const modal = document.getElementById('player-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        };
+
+        window.closePlayerModal = () => {
+            document.getElementById('player-video-embed').innerHTML = ''; // Stop video playback
+            const modal = document.getElementById('player-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            activeModule = null;
+        };
+
+        window.submitTrainingAssessment = async () => {
+            if (!currentUser || !activeModule) return;
+
+            if (!document.getElementById('player-ack-checkbox').checked) {
+                return showToast('Please check the training acknowledgment box before submitting.', 'error');
+            }
+
+            const questions = activeModule.questions || [];
+            let correctCount = 0;
+
+            for (let i = 0; i < questions.length; i++) {
+                const selected = document.querySelector(`input[name="quiz-q-${i}"]:checked`);
+                if (!selected) {
+                    return showToast(`Please answer Question ${i + 1} before submitting.`, 'error');
+                }
+                if (parseInt(selected.value, 10) === parseInt(questions[i].correctIndex, 10)) {
+                    correctCount++;
+                }
+            }
+
+            const scorePct = questions.length > 0 ? Math.round((correctCount / questions.length) * 100) : 100;
+            const reqPct = parseInt(activeModule.passingScore, 10) || 100;
+
+            if (scorePct < reqPct) {
+                return showToast(`Score: ${scorePct}% (Requires ${reqPct}%). Review the material and try again!`, 'error');
+            }
+
+            const progDocId = `${currentUser.id}_${activeModule.id}`;
+            const progData = {
+                userId: currentUser.id,
+                userName: currentUser.name,
+                department: currentUser.department || 'Staff',
+                moduleId: activeModule.id,
+                moduleTitle: activeModule.title,
+                status: 'COMPLETED',
+                score: scorePct,
+                completedAt: new Date().toISOString(),
+                timestamp: serverTimestamp()
+            };
+
+            try {
+                await setDoc(doc(progressRef, progDocId), progData, { merge: true });
+                progressMap[activeModule.id] = { id: progDocId, ...progData };
+
+                closePlayerModal();
+                await loadEmployeeTraining();
+                showToast(`Training Verified! Score: ${scorePct}%`, 'success');
+            } catch (err) {
+                console.error(err);
+                showToast('Error saving training completion', 'error');
+            }
+        };
+
+        window.addEventListener('DOMContentLoaded', async () => {
+            await signInAnonymously(auth).catch(err => console.error('Auth error:', err));
+            document.getElementById('training-pin-input').focus();
+        });
+    </script>
+</body>
+</html>

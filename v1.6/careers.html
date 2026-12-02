@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Careers | Chaotic Commissary</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <link rel="icon" type="image/png" href="logo.png">
+    <link rel="apple-touch-icon" href="logo.png">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700;800&display=swap');
+
+        body {
+            font-family: 'JetBrains Mono', monospace;
+            background-color: #05001F;
+            color: #e2e8f0;
+            overflow-x: hidden;
+        }
+
+        .bg-logo {
+            position: fixed;
+            width: 1000px;
+            height: 1000px;
+            background-image: url('logo.png');
+            background-size: contain;
+            background-repeat: no-repeat;
+            background-position: bottom right;
+            opacity: 0.14;
+            z-index: -1;
+            pointer-events: none;
+            bottom: 0;
+            right: 0;
+        }
+
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: rgba(0, 0, 0, 0.25); }
+        ::-webkit-scrollbar-thumb { background: #3b82f6; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #60a5fa; }
+    </style>
+</head>
+<body class="relative min-h-screen w-full pb-24 flex flex-col">
+    <div class="bg-logo"></div>
+
+    <!-- Header -->
+    <header class="w-full p-6 flex flex-wrap justify-between items-center gap-4 z-10 bg-slate-900/80 backdrop-blur-md sticky top-0 border-b border-blue-900/50 shadow-lg">
+        <div>
+            <div class="flex items-center gap-2.5 mb-1">
+                <span class="px-2.5 py-0.5 rounded-full bg-blue-600/20 border border-blue-500/50 text-blue-300 text-[11px] font-bold uppercase tracking-widest">
+                    Now Hiring
+                </span>
+            </div>
+            <h1 class="text-3xl md:text-5xl font-extrabold text-blue-400 tracking-tight uppercase drop-shadow-md">
+                Chaotic Commissary
+            </h1>
+            <p class="text-slate-400 text-xs md:text-base tracking-widest uppercase mt-1">
+                Join the Mobile Van & Pop-Up Retail Crew
+            </p>
+        </div>
+
+        <div class="flex items-center gap-3">
+            <a href="index.html" class="bg-slate-800 hover:bg-slate-700 text-slate-200 px-4 py-3 rounded-xl border border-slate-700 font-bold text-xs md:text-sm uppercase tracking-wider flex items-center gap-2 transition-all">
+                <i class="ph ph-storefront text-lg text-blue-400"></i> Back to Shop
+            </a>
+        </div>
+    </header>
+
+    <!-- Value Prop Banner -->
+    <div class="bg-blue-900/40 border-b border-blue-800/50 text-center py-2.5 px-4 text-xs md:text-sm text-blue-200 tracking-wide">
+        <i class="ph ph-sparkle inline mr-1"></i> Flexible Event & Van Shifts • Direct Hands-On Retail & Merchandising • Apply Online in Minutes
+    </div>
+
+    <!-- Main Job Board -->
+    <main class="flex-1 max-w-6xl w-full mx-auto p-6 mt-4 space-y-6">
+
+        <!-- Search & Department Filter -->
+        <div class="flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-4">
+            <div class="relative flex-1 max-w-md">
+                <i class="ph ph-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-lg"></i>
+                <input type="text" id="job-search" oninput="renderJobs()" placeholder="Search roles, keywords, or locations..."
+                    class="w-full pl-10 pr-4 py-2.5 bg-slate-900/90 border border-slate-700 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 shadow-md">
+            </div>
+
+            <div id="dept-tabs" class="flex flex-wrap gap-2"></div>
+        </div>
+
+        <!-- Job Listings Grid -->
+        <div id="jobs-grid" class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div class="col-span-full text-center text-slate-500 py-14 animate-pulse">
+                Loading open positions...
+            </div>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="absolute bottom-0 w-full p-6 text-center text-slate-400 text-xs md:text-sm border-t border-slate-800 bg-slate-950/60">
+        © 2026 Chaotic Commissary • Equal Opportunity Employer
+        <a href="index.html" class="text-blue-400 hover:underline ml-4">Online Store</a>
+        <a href="https://OllyIsAFish.com" class="text-blue-400 hover:underline ml-4">OllyIsAFish.com</a>
+    </footer>
+
+    <!-- Application Slide-Over Drawer -->
+    <div id="apply-overlay" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-40 hidden transition-opacity" onclick="closeApplyDrawer()"></div>
+    <div id="apply-drawer" class="fixed top-0 right-0 h-full w-full md:w-[560px] bg-slate-900 border-l border-slate-700 shadow-2xl z-50 transform translate-x-full transition-transform duration-300 flex flex-col">
+        
+        <div class="p-6 border-b border-slate-800 flex justify-between items-start bg-slate-950/80">
+            <div>
+                <span id="drawer-dept-badge" class="text-[10px] font-extrabold uppercase tracking-widest px-2 py-0.5 rounded bg-blue-950 text-blue-300 border border-blue-800">Department</span>
+                <h2 id="drawer-job-title" class="text-xl md:text-2xl font-extrabold text-white mt-1.5">Role Title</h2>
+                <p id="drawer-job-meta" class="text-xs text-slate-400 mt-1">Pay • Type • Location</p>
+            </div>
+            <button onclick="closeApplyDrawer()" class="text-slate-400 hover:text-white p-1 transition-colors">
+                <i class="ph ph-x text-2xl"></i>
+            </button>
+        </div>
+
+        <form id="application-form" onsubmit="submitApplication(event)" class="flex-1 overflow-y-auto p-6 space-y-5">
+            <input type="hidden" id="app-job-id">
+
+            <!-- Contact & Personal Info -->
+            <div class="space-y-3">
+                <h3 class="text-xs font-extrabold uppercase tracking-wider text-blue-400 border-b border-slate-800 pb-1.5">
+                    1. Candidate Personal & Contact Information
+                </h3>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs text-slate-400 mb-1">Full Legal Name *</label>
+                        <input type="text" id="app-legal-name" required placeholder="As shown on ID / I-9"
+                            class="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-sm text-white focus:outline-none focus:border-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-400 mb-1">Preferred Name (Optional)</label>
+                        <input type="text" id="app-preferred-name" placeholder="Name used on schedule / badge"
+                            class="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-sm text-white focus:outline-none focus:border-blue-500">
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs text-slate-400 mb-1">Date of Birth *</label>
+                        <input type="date" id="app-dob" required
+                            class="w-full px-3.5 py-2 bg-slate-950 border border-slate-700 rounded-xl text-sm text-white focus:outline-none focus:border-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-400 mb-1">Driver's License / State ID #</label>
+                        <input type="text" id="app-dln" placeholder="e.g. NJ D1234-56789-01234"
+                            class="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-sm text-white uppercase font-mono focus:outline-none focus:border-blue-500">
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs text-slate-400 mb-1">Phone Number *</label>
+                        <input type="tel" id="app-phone" required placeholder="(555) 123-4567"
+                            class="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-sm text-white focus:outline-none focus:border-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-400 mb-1">Email Address *</label>
+                        <input type="email" id="app-email" required placeholder="you@example.com"
+                            class="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-sm text-white focus:outline-none focus:border-blue-500">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1">Full Street Address (Street, City, State, ZIP) *</label>
+                    <input type="text" id="app-address" required placeholder="123 Main St, Blackwood, NJ 08012"
+                        class="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-sm text-white focus:outline-none focus:border-blue-500">
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1">Emergency Contact (Name & Phone) *</label>
+                    <input type="text" id="app-emergency" required placeholder="e.g. Jordan Doe — (555) 987-6543"
+                        class="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-sm text-white focus:outline-none focus:border-blue-500">
+                </div>
+            </div>
+
+            <!-- Availability -->
+            <div class="space-y-3">
+                <h3 class="text-xs font-extrabold uppercase tracking-wider text-blue-400 border-b border-slate-800 pb-1.5">
+                    2. Shift & Event Availability
+                </h3>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                    <label class="flex items-center gap-2 bg-slate-950 border border-slate-800 p-2.5 rounded-lg cursor-pointer hover:border-slate-600">
+                        <input type="checkbox" name="avail-days" value="Weekdays" class="accent-blue-500"> Weekdays
+                    </label>
+                    <label class="flex items-center gap-2 bg-slate-950 border border-slate-800 p-2.5 rounded-lg cursor-pointer hover:border-slate-600">
+                        <input type="checkbox" name="avail-days" value="Weekends" class="accent-blue-500" checked> Weekends
+                    </label>
+                    <label class="flex items-center gap-2 bg-slate-950 border border-slate-800 p-2.5 rounded-lg cursor-pointer hover:border-slate-600">
+                        <input type="checkbox" name="avail-days" value="Evenings" class="accent-blue-500"> Evenings
+                    </label>
+                    <label class="flex items-center gap-2 bg-slate-950 border border-slate-800 p-2.5 rounded-lg cursor-pointer hover:border-slate-600">
+                        <input type="checkbox" name="avail-days" value="Pop-Up Events" class="accent-blue-500" checked> Pop-Ups
+                    </label>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs text-slate-400 mb-1">Desired Hours / Week</label>
+                        <select id="app-hours" class="w-full px-3 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-blue-500">
+                            <option value="10-20 hrs (Part-Time / Events)">10–20 hrs (Part-Time / Events)</option>
+                            <option value="20-35 hrs (Part-Time)">20–35 hrs (Part-Time)</option>
+                            <option value="35-40+ hrs (Full-Time)">35–40+ hrs (Full-Time)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-400 mb-1">Earliest Start Date *</label>
+                        <input type="date" id="app-start-date" required
+                            class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-blue-500">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Skills & Work History -->
+            <div class="space-y-3">
+                <h3 class="text-xs font-extrabold uppercase tracking-wider text-blue-400 border-b border-slate-800 pb-1.5">
+                    3. Experience & Resume
+                </h3>
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1.5">Relevant Strengths (Check all that apply)</label>
+                    <div class="flex flex-wrap gap-2 text-xs">
+                        <label class="flex items-center gap-1.5 bg-slate-950 border border-slate-800 px-3 py-1.5 rounded-lg cursor-pointer">
+                            <input type="checkbox" name="app-skills" value="POS / Cash Handling" class="accent-blue-500"> POS / Cash Handling
+                        </label>
+                        <label class="flex items-center gap-1.5 bg-slate-950 border border-slate-800 px-3 py-1.5 rounded-lg cursor-pointer">
+                            <input type="checkbox" name="app-skills" value="Inventory & Stocking" class="accent-blue-500"> Inventory & Stocking
+                        </label>
+                        <label class="flex items-center gap-1.5 bg-slate-950 border border-slate-800 px-3 py-1.5 rounded-lg cursor-pointer">
+                            <input type="checkbox" name="app-skills" value="Customer Service" class="accent-blue-500"> Customer Service
+                        </label>
+                        <label class="flex items-center gap-1.5 bg-slate-950 border border-slate-800 px-3 py-1.5 rounded-lg cursor-pointer">
+                            <input type="checkbox" name="app-skills" value="Valid Driver License" class="accent-blue-500"> Valid Driver's License
+                        </label>
+                        <label class="flex items-center gap-1.5 bg-slate-950 border border-slate-800 px-3 py-1.5 rounded-lg cursor-pointer">
+                            <input type="checkbox" name="app-skills" value="Event / Booth Setup" class="accent-blue-500"> Event / Booth Setup
+                        </label>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1">Work History / Paste Resume *</label>
+                    <textarea id="app-resume" rows="5" required placeholder="List your recent jobs, retail/customer experience, or paste your resume text here..."
+                        class="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white leading-relaxed focus:outline-none focus:border-blue-500"></textarea>
+                </div>
+
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1">References (Optional)</label>
+                    <input type="text" id="app-references" placeholder="Name, relationship, and phone/email"
+                        class="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-blue-500">
+                </div>
+            </div>
+
+            <!-- Attestation -->
+            <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-3.5 space-y-2.5 text-xs text-slate-300">
+                <label class="flex items-start gap-2.5 cursor-pointer">
+                    <input type="checkbox" id="app-attest" required class="w-4 h-4 mt-0.5 accent-blue-500 shrink-0">
+                    <span>I certify that the information provided in this application is accurate and complete. I understand that employment is subject to Form I-9 work authorization verification and background screening where applicable.</span>
+                </label>
+            </div>
+
+            <div class="pt-2 pb-6">
+                <button type="submit" id="btn-submit-app" class="w-full py-4 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-extrabold text-sm uppercase tracking-wider shadow-lg shadow-blue-900/40 flex items-center justify-center gap-2 transition-all">
+                    <i class="ph ph-paper-plane-tilt text-xl"></i> Submit Application
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Confirmation Modal -->
+    <div id="confirm-modal" class="fixed inset-0 bg-slate-950/90 backdrop-blur-md z-[60] hidden flex-col justify-center items-center p-6 text-center">
+        <i class="ph-fill ph-check-circle text-7xl text-emerald-400 mb-5 drop-shadow-[0_0_15px_rgba(52,211,153,0.5)]"></i>
+        <h2 class="text-3xl md:text-4xl font-extrabold text-white mb-2 uppercase">Application Received!</h2>
+        <p class="text-sm md:text-base text-slate-300 max-w-md mb-6">
+            Thank you for applying to Chaotic Commissary. Our team reviews applications regularly and will reach out regarding next steps.
+        </p>
+
+        <div class="bg-slate-900 border border-slate-700 p-6 rounded-2xl max-w-md w-full shadow-2xl space-y-3">
+            <div class="text-xs text-slate-400 uppercase tracking-widest">Application Reference ID</div>
+            <div id="confirm-app-id" class="text-lg font-extrabold text-blue-400 font-mono">--</div>
+            <div id="confirm-role-label" class="text-xs text-slate-300 pb-3 border-b border-slate-800">--</div>
+            <button onclick="closeConfirmModal()" class="w-full bg-slate-800 hover:bg-slate-700 text-white font-bold py-3 rounded-xl transition-colors text-xs uppercase tracking-wider">
+                Back to Careers
+            </button>
+        </div>
+    </div>
+
+    <!-- Global Toast -->
+    <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 translate-y-24 opacity-0 bg-slate-800 text-white px-6 py-3 rounded-xl shadow-2xl text-sm font-bold z-[70] flex items-center gap-2.5 border border-slate-700 transition-all duration-300">
+        <i id="toast-icon" class="ph ph-info text-lg"></i>
+        <span id="toast-msg">Message</span>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, doc, getDocs, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-pos-app';
+        const firebaseConfig = {
+            apiKey: "AIzaSyDuFg74Dvh8FydVdnvKlhShWTHq7SZASC0",
+            authDomain: "chaotic-commissary.firebaseapp.com",
+            projectId: "chaotic-commissary",
+            storageBucket: "chaotic-commissary.firebasestorage.app",
+            messagingSenderId: "282428310882",
+            appId: "1:282428310882:web:226ebc367cc69c296cd83b",
+            measurementId: "G-9S32HHN1Y2"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        const jobsRef = collection(db, 'artifacts', appId, 'public', 'data', 'jobs');
+        const applicantsRef = collection(db, 'artifacts', appId, 'public', 'data', 'applicants');
+
+        let openJobs = [];
+        let selectedDept = 'All';
+
+        window.showToast = (msg, type = 'info') => {
+            const toast = document.getElementById('toast');
+            const icon = document.getElementById('toast-icon');
+            document.getElementById('toast-msg').textContent = msg;
+            const colors = type === 'error'
+                ? 'bg-red-600 border-red-500'
+                : type === 'success'
+                ? 'bg-emerald-600 border-emerald-500'
+                : 'bg-slate-800 border-slate-700';
+            icon.className = type === 'error' ? 'ph ph-warning-circle text-lg' : 'ph ph-check-circle text-lg';
+            toast.className = `fixed bottom-6 left-1/2 -translate-x-1/2 translate-y-0 opacity-100 text-white px-6 py-3 rounded-xl shadow-2xl text-sm font-bold z-[70] flex items-center gap-2.5 border transition-all duration-300 ${colors}`;
+            setTimeout(() => {
+                toast.classList.replace('translate-y-0', 'translate-y-24');
+                toast.classList.replace('opacity-100', 'opacity-0');
+            }, 3000);
+        };
+
+        async function fetchOpenJobs() {
+            try {
+                const snap = await getDocs(jobsRef);
+                openJobs = [];
+                snap.forEach(d => {
+                    const data = d.data();
+                    if (data.active !== false) {
+                        openJobs.push({ id: d.id, ...data });
+                    }
+                });
+
+                openJobs.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+                renderDeptTabs();
+                renderJobs();
+            } catch (err) {
+                console.error(err);
+                document.getElementById('jobs-grid').innerHTML = `
+                    <div class="col-span-full text-center text-red-400 py-12">
+                        Unable to load career listings right now. Please try again shortly.
+                    </div>
+                `;
+            }
+        }
+
+        function renderDeptTabs() {
+            const container = document.getElementById('dept-tabs');
+            const depts = ['All', ...new Set(openJobs.map(j => j.department || 'General'))];
+
+            container.innerHTML = depts.map(dept => {
+                const isActive = selectedDept === dept;
+                return `
+                    <button type="button" onclick="selectDept('${dept.replace(/'/g, "\\'")}')"
+                        class="px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider border transition-all ${
+                            isActive
+                            ? 'bg-blue-600 text-white border-blue-500 shadow'
+                            : 'bg-slate-900/80 text-slate-400 border-slate-700 hover:text-white hover:border-slate-500'
+                        }">
+                        ${dept}
+                    </button>
+                `;
+            }).join('');
+        }
+
+        window.selectDept = (dept) => {
+            selectedDept = dept;
+            renderDeptTabs();
+            renderJobs();
+        };
+
+        window.renderJobs = () => {
+            const grid = document.getElementById('jobs-grid');
+            const q = document.getElementById('job-search').value.trim().toLowerCase();
+
+            const filtered = openJobs.filter(job => {
+                const matchesDept = selectedDept === 'All' || (job.department || 'General') === selectedDept;
+                const matchesSearch = !q ||
+                    (job.title && job.title.toLowerCase().includes(q)) ||
+                    (job.description && job.description.toLowerCase().includes(q)) ||
+                    (job.location && job.location.toLowerCase().includes(q)) ||
+                    (job.department && job.department.toLowerCase().includes(q));
+                return matchesDept && matchesSearch;
+            });
+
+            if (filtered.length === 0) {
+                grid.innerHTML = `
+                    <div class="col-span-full bg-slate-900/70 border border-slate-800 rounded-2xl p-12 text-center space-y-2">
+                        <i class="ph ph-briefcase text-5xl text-slate-600 inline-block mb-2"></i>
+                        <h3 class="text-lg font-bold text-white">No Open Positions Right Now</h3>
+                        <p class="text-xs text-slate-400 max-w-md mx-auto">
+                            Check back soon for upcoming mobile van pop-up, cashier, and merchandising openings!
+                        </p>
+                    </div>
+                `;
+                return;
+            }
+
+            grid.innerHTML = filtered.map(job => `
+                <article class="bg-slate-900/75 border border-slate-800 hover:border-blue-500/60 rounded-2xl p-6 flex flex-col justify-between shadow-xl backdrop-blur-sm transition-all">
+                    <div>
+                        <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
+                            <span class="px-2.5 py-1 rounded-lg bg-blue-950/90 border border-blue-800 text-blue-300 text-[11px] font-bold uppercase tracking-wider">
+                                ${job.department || 'Staff'}
+                            </span>
+                            <span class="px-2.5 py-1 rounded-lg bg-emerald-950/80 border border-emerald-800 text-emerald-400 text-xs font-extrabold">
+                                ${job.payRate || 'Competitive Pay'}
+                            </span>
+                        </div>
+
+                        <h2 class="text-xl font-extrabold text-white mb-2">${job.title}</h2>
+
+                        <div class="flex flex-wrap gap-3 text-xs text-slate-400 mb-4">
+                            <span class="flex items-center gap-1"><i class="ph ph-clock text-blue-400"></i> ${job.type || 'Part-Time'}</span>
+                            <span class="flex items-center gap-1"><i class="ph ph-map-pin text-emerald-400"></i> ${job.location || 'Mobile Van / Pop-Up'}</span>
+                        </div>
+
+                        <p class="text-xs text-slate-300 leading-relaxed whitespace-pre-line mb-4">${job.description || ''}</p>
+
+                        ${job.requirements ? `
+                            <div class="bg-slate-950/80 border border-slate-800/90 rounded-xl p-3 mb-5">
+                                <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Key Qualifications</div>
+                                <div class="text-xs text-slate-300 whitespace-pre-line">${job.requirements}</div>
+                            </div>
+                        ` : ''}
+                    </div>
+
+                    <button type="button" onclick="openApplyDrawer('${job.id}')"
+                        class="w-full py-3.5 px-5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-extrabold text-xs uppercase tracking-wider shadow-lg shadow-blue-900/30 flex items-center justify-center gap-2 transition-all">
+                        Apply for This Role <i class="ph ph-arrow-right text-base"></i>
+                    </button>
+                </article>
+            `).join('');
+        };
+
+        window.openApplyDrawer = (jobId) => {
+            const job = openJobs.find(j => j.id === jobId);
+            if (!job) return;
+
+            document.getElementById('application-form').reset();
+            document.getElementById('app-job-id').value = job.id;
+            document.getElementById('drawer-dept-badge').textContent = job.department || 'Staff';
+            document.getElementById('drawer-job-title').textContent = job.title;
+            document.getElementById('drawer-job-meta').textContent = `${job.payRate || ''} • ${job.type || 'Part-Time'} • ${job.location || 'Mobile Van / Pop-Up'}`;
+
+            // Default earliest start date to tomorrow
+            const tomorrow = new Date();
+            tomorrow.setDate(tomorrow.getDate() + 1);
+            document.getElementById('app-start-date').value = tomorrow.toISOString().split('T')[0];
+
+            document.getElementById('apply-overlay').classList.remove('hidden');
+            document.getElementById('apply-drawer').classList.remove('translate-x-full');
+        };
+
+        window.closeApplyDrawer = () => {
+            document.getElementById('apply-overlay').classList.add('hidden');
+            document.getElementById('apply-drawer').classList.add('translate-x-full');
+        };
+
+        window.submitApplication = async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('btn-submit-app');
+            btn.disabled = true;
+
+            const jobId = document.getElementById('app-job-id').value;
+            const job = openJobs.find(j => j.id === jobId);
+            if (!job) {
+                btn.disabled = false;
+                return showToast('Selected position is no longer active.', 'error');
+            }
+
+            const availDays = Array.from(document.querySelectorAll('input[name="avail-days"]:checked')).map(cb => cb.value);
+            const skills = Array.from(document.querySelectorAll('input[name="app-skills"]:checked')).map(cb => cb.value);
+
+            const appIdCode = `APP-${Math.floor(100000 + Math.random() * 900000)}`;
+            const docId = `app_${Date.now()}`;
+
+            const legalName = document.getElementById('app-legal-name').value.trim();
+            const preferredName = document.getElementById('app-preferred-name').value.trim();
+            const displayName = preferredName || legalName;
+
+            const applicationData = {
+                referenceCode: appIdCode,
+                jobId: job.id,
+                jobTitle: job.title,
+                department: job.department || 'Cashier',
+                legalName,
+                preferredName,
+                fullName: displayName,
+                dob: document.getElementById('app-dob').value,
+                dln: document.getElementById('app-dln').value.trim().toUpperCase(),
+                phone: document.getElementById('app-phone').value.trim(),
+                email: document.getElementById('app-email').value.trim(),
+                address: document.getElementById('app-address').value.trim(),
+                emergency: document.getElementById('app-emergency').value.trim(),
+                availabilityDays: availDays,
+                desiredHours: document.getElementById('app-hours').value,
+                earliestStart: document.getElementById('app-start-date').value,
+                selectedSkills: skills,
+                resumeText: document.getElementById('app-resume').value.trim(),
+                references: document.getElementById('app-references').value.trim(),
+                status: 'NEW',
+                compliance: {
+                    i9Section1: 'Pending',
+                    i9Section2: 'Pending',
+                    i9DocNotes: '',
+                    backgroundCheck: 'Not Started',
+                    backgroundNotes: ''
+                },
+                orientation: { date: '', startTime: '', endTime: '' },
+                createdAt: new Date().toISOString(),
+                timestamp: serverTimestamp()
+            };
+
+            try {
+                await setDoc(doc(applicantsRef, docId), applicationData);
+                closeApplyDrawer();
+
+                document.getElementById('confirm-app-id').textContent = appIdCode;
+                document.getElementById('confirm-role-label').textContent = `${job.title} (${job.department || 'Staff'})`;
+                document.getElementById('confirm-modal').classList.remove('hidden');
+                document.getElementById('confirm-modal').classList.add('flex');
+            } catch (err) {
+                console.error(err);
+                showToast('Error submitting application. Please try again.', 'error');
+            } finally {
+                btn.disabled = false;
+            }
+        };
+
+        window.closeConfirmModal = () => {
+            document.getElementById('confirm-modal').classList.add('hidden');
+            document.getElementById('confirm-modal').classList.remove('flex');
+        };
+
+        window.addEventListener('DOMContentLoaded', async () => {
+            await signInAnonymously(auth).catch(err => console.error('Auth error:', err));
+            await fetchOpenJobs();
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Order Fulfillment | Chaotic Commissary</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <link rel="icon" type="image/png" href="logo.png">
+    <link rel="apple-touch-icon" href="logo.png">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700;800&display=swap');
+        
+        body {
+            font-family: 'JetBrains Mono', monospace;
+            background-color: #05001F;
+            color: #e2e8f0;
+            overflow-x: hidden;
+        }
+
+        .bg-logo {
+            position: fixed;
+            bottom: -5%;
+            right: -5%;
+            width: 900px;
+            height: 900px;
+            background-image: url('logo.png');
+            background-size: contain;
+            background-repeat: no-repeat;
+            background-position: bottom right;
+            opacity: 0.12;
+            z-index: -1;
+            pointer-events: none;
+        }
+
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.5); }
+        ::-webkit-scrollbar-thumb { background: #3b82f6; border-radius: 4px; }
+
+        @keyframes pulse-overdue {
+            0%, 100% { background-color: rgba(127, 29, 29, 0.45); border-color: #f87171; }
+            50% { background-color: rgba(185, 28, 28, 0.65); border-color: #ef4444; }
+        }
+        .overdue-card {
+            animation: pulse-overdue 2s infinite;
+        }
+
+        #toast {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            transform: translateY(100px) translateX(-50%);
+            opacity: 0;
+            pointer-events: none;
+        }
+        #toast.show {
+            transform: translateY(0) translateX(-50%);
+            opacity: 1;
+        }
+
+        @media print {
+            body, html {
+                background: white !important;
+                height: auto !important;
+                overflow: visible !important;
+            }
+            .no-print, header, #login-screen, #dashboard {
+                display: none !important;
+            }
+            #print-area, #print-area * {
+                visibility: visible !important;
+            }
+            #print-area {
+                display: block !important;
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%;
+                margin: 0;
+                padding: 20px;
+                background: white;
+                color: black;
+                font-family: 'JetBrains Mono', monospace;
+            }
+        }
+        #print-area { display: none; }
+    </style>
+</head>
+<body class="relative min-h-screen flex flex-col">
+    <div class="bg-logo"></div>
+
+    <!-- LOGIN SCREEN -->
+    <div id="login-screen" class="fixed inset-0 bg-[#05001F]/95 backdrop-blur-md z-50 flex flex-col justify-center items-center p-4 transition-opacity duration-300">
+        <div class="text-center bg-slate-900/95 p-8 md:p-10 rounded-2xl shadow-2xl border border-blue-900/60 w-full max-w-sm">
+            <div class="w-16 h-16 rounded-2xl bg-orange-600/20 border border-orange-500/50 flex items-center justify-center mx-auto mb-4">
+                <i class="ph-fill ph-package text-4xl text-orange-400"></i>
+            </div>
+            <h1 class="text-2xl font-extrabold text-white tracking-tight uppercase mb-1">Order Fulfillment</h1>
+            <p class="text-slate-400 mb-6 text-xs uppercase tracking-wider">Store & PrintShop Dispatch Queue</p>
+            
+            <input type="password" id="staff-pin-input" maxlength="8"
+                class="w-full text-center text-3xl p-4 rounded-xl tracking-[0.5em] mb-4 bg-slate-950 text-blue-400 border-2 border-slate-700 focus:border-blue-500 outline-none font-mono"
+                placeholder="••••">
+            
+            <div class="text-xs text-slate-500 space-y-3 mt-2">
+                <div>Press <kbd class="bg-slate-800 text-slate-300 px-1.5 py-0.5 rounded border border-slate-700">ENTER</kbd> to Unlock</div>
+                <button type="button" onclick="window.location.href='dash.html'"
+                    class="w-full py-2.5 px-4 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white rounded-xl font-bold border border-slate-700 transition-colors">
+                    Return to Gateway
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MAIN DASHBOARD (Hidden until login) -->
+    <div id="dashboard" class="hidden flex-1 flex flex-col min-h-screen">
+        <!-- Header -->
+        <header class="w-full px-6 py-4 bg-slate-900/85 backdrop-blur-md sticky top-0 z-20 border-b border-blue-900/50 shadow-lg flex flex-wrap justify-between items-center gap-4">
+            <div class="flex items-center gap-4">
+                <button onclick="window.location.href='dash.html'" class="bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white px-3.5 py-2.5 rounded-xl border border-slate-700 transition-all flex items-center gap-2 text-sm font-bold">
+                    <i class="ph ph-arrow-left text-lg"></i> Gateway
+                </button>
+                <div>
+                    <h1 class="text-2xl md:text-3xl font-extrabold text-blue-400 tracking-tight uppercase">
+                        Fulfillment Station
+                    </h1>
+                    <p class="text-slate-400 text-xs tracking-widest uppercase">
+                        Chaotic Commissary Store & PrintShop 300 DPI Lab
+                    </p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-3">
+                <span id="current-user-label" class="text-xs font-bold text-slate-300 bg-slate-950 px-3.5 py-2 rounded-xl border border-slate-800 flex items-center gap-1.5">
+                    <i class="ph-fill ph-user-circle text-blue-400 text-base"></i> Staff
+                </span>
+                <button onclick="logout()" class="bg-slate-800 hover:bg-red-950 text-slate-300 hover:text-red-300 px-3.5 py-2.5 rounded-xl border border-slate-700 text-xs font-bold uppercase flex items-center gap-1.5 transition-colors">
+                    <i class="ph ph-sign-out text-base"></i> Lock
+                </button>
+            </div>
+        </header>
+
+        <!-- Main Content Area -->
+        <main class="flex-1 max-w-7xl w-full mx-auto grid grid-cols-1 lg:grid-cols-12 gap-6 p-6">
+            
+            <!-- Pending Orders Queue (4 cols) -->
+            <div class="lg:col-span-4 bg-slate-900/85 rounded-2xl shadow-xl border border-slate-800 flex flex-col overflow-hidden max-h-[calc(100vh-140px)]">
+                <div class="p-4 border-b border-slate-800 bg-slate-950/70 space-y-3">
+                    <div class="flex justify-between items-center">
+                        <h2 class="font-extrabold text-white text-sm uppercase tracking-wider flex items-center gap-2">
+                            <i class="ph-fill ph-clock-countdown text-orange-400 text-lg"></i> Action Queue
+                        </h2>
+                        <span id="queue-count" class="bg-blue-600 text-white text-xs font-extrabold px-2.5 py-0.5 rounded-full">0</span>
+                    </div>
+
+                    <!-- Source Filter Pills -->
+                    <div class="grid grid-cols-3 gap-1.5 bg-slate-900 p-1 rounded-xl border border-slate-800">
+                        <button type="button" onclick="setQueueFilter('ALL')" id="qflt-ALL" class="qflt-btn py-1.5 rounded-lg text-[11px] font-extrabold uppercase bg-blue-600 text-white">All</button>
+                        <button type="button" onclick="setQueueFilter('online_order')" id="qflt-online_order" class="qflt-btn py-1.5 rounded-lg text-[11px] font-extrabold uppercase text-slate-400 hover:text-white">Store</button>
+                        <button type="button" onclick="setQueueFilter('print_order')" id="qflt-print_order" class="qflt-btn py-1.5 rounded-lg text-[11px] font-extrabold uppercase text-slate-400 hover:text-white">PrintShop</button>
+                    </div>
+                </div>
+
+                <div id="orders-list" class="flex-1 overflow-y-auto p-3 space-y-2.5">
+                    <!-- Populated via JS -->
+                </div>
+            </div>
+
+            <!-- Order Details Panel (8 cols) -->
+            <div class="lg:col-span-8 bg-slate-900/85 rounded-2xl shadow-xl border border-slate-800 flex flex-col overflow-hidden relative min-h-[520px]">
+                <!-- Placeholder when no order selected -->
+                <div id="no-selection" class="flex-1 flex flex-col items-center justify-center text-slate-500 p-8 text-center">
+                    <i class="ph ph-hand-pointing text-6xl mb-4 opacity-40 text-blue-400"></i>
+                    <p class="text-base font-bold text-slate-300">Select an order from the queue</p>
+                    <p class="text-xs text-slate-500 mt-1">View pick items, shipping details, or open 300 DPI Google Drive print files.</p>
+                </div>
+
+                <!-- Active Order View -->
+                <div id="active-order-view" class="hidden flex-col flex-1 justify-between">
+                    <div>
+                        <div class="p-6 border-b border-slate-800 bg-slate-950/60 flex flex-wrap justify-between items-start gap-4">
+                            <div>
+                                <div class="flex flex-wrap items-center gap-2.5 mb-1.5">
+                                    <span id="detail-source-badge" class="px-2.5 py-0.5 text-[10px] font-extrabold rounded uppercase tracking-wider border bg-blue-950 text-blue-300 border-blue-700">STORE ORDER</span>
+                                    <span id="detail-status" class="px-2.5 py-0.5 text-[10px] font-extrabold bg-amber-950 text-amber-300 rounded uppercase tracking-wider border border-amber-700">Pending</span>
+                                </div>
+                                <h2 id="detail-name" class="text-2xl font-extrabold text-white">Customer Name</h2>
+                                <p class="text-xs text-blue-400 font-mono mt-0.5" id="detail-id">Order ID</p>
+                                <p class="text-xs text-slate-300 mt-2 bg-slate-900 border border-slate-800 px-3 py-2 rounded-xl" id="detail-contact"></p>
+                            </div>
+
+                            <div class="text-right bg-slate-950 border border-slate-800 px-4 py-3 rounded-xl">
+                                <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Target Due Time</p>
+                                <div id="detail-time" class="text-2xl md:text-3xl font-mono font-extrabold text-white">00:00</div>
+                            </div>
+                        </div>
+
+                        <!-- Google Drive 300 DPI Folder Banner (Shown for PrintShop orders) -->
+                        <div id="drive-folder-banner" class="hidden mx-6 mt-5 p-4 rounded-2xl bg-indigo-950/50 border border-indigo-500/60 flex flex-wrap justify-between items-center gap-4">
+                            <div class="flex items-center gap-3">
+                                <div class="w-10 h-10 rounded-xl bg-indigo-600/30 border border-indigo-400/50 flex items-center justify-center shrink-0">
+                                    <i class="ph-fill ph-google-drive-logo text-2xl text-indigo-300"></i>
+                                </div>
+                                <div>
+                                    <div class="text-xs font-extrabold uppercase text-white">300 DPI Print Lab Files Ready</div>
+                                    <div class="text-[11px] text-indigo-200">Stored in your Google Drive (0 KB Firebase storage used)</div>
+                                </div>
+                            </div>
+                            <a id="drive-folder-link" href="#" target="_blank" rel="noopener"
+                                class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold text-xs uppercase tracking-wider shadow-lg flex items-center gap-2 transition-all">
+                                <i class="ph ph-folder-open text-base"></i> Open Drive Folder
+                            </a>
+                        </div>
+
+                        <div class="p-6">
+                            <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-400 mb-3 border-b border-slate-800 pb-2">
+                                Items to Pick / Print
+                            </h3>
+                            <ul id="detail-items" class="space-y-2.5">
+                                <!-- Populated via JS -->
+                            </ul>
+                        </div>
+                    </div>
+
+                    <div class="p-6 border-t border-slate-800 bg-slate-950/70 flex flex-wrap justify-between items-center gap-4">
+                        <div class="text-xl md:text-2xl font-extrabold text-white">
+                            Total Paid: <span id="detail-total" class="text-emerald-400">$0.00</span>
+                        </div>
+                        <div class="flex flex-wrap gap-3">
+                            <button onclick="printPickList()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 px-5 py-3 rounded-xl font-bold text-xs uppercase tracking-wider border border-slate-700 transition-colors flex items-center gap-2">
+                                <i class="ph ph-printer text-lg text-blue-400"></i> Print Pick / Job Ticket
+                            </button>
+                            <button onclick="completeOrder()" class="bg-emerald-600 hover:bg-emerald-500 text-white px-6 py-3 rounded-xl font-extrabold text-xs uppercase tracking-wider shadow-lg shadow-emerald-950/50 transition-colors flex items-center gap-2">
+                                <i class="ph ph-check-circle text-lg"></i> Mark Fulfilled
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- PRINT TEMPLATE -->
+    <div id="print-area">
+        <div style="border-bottom: 2px dashed #000; padding-bottom: 16px; margin-bottom: 16px; text-align: center;">
+            <h1 id="print-header-title" style="margin: 0; font-size: 22px; text-transform: uppercase;">Order Pick List</h1>
+            <p style="margin: 4px 0 0 0; font-size: 13px;">Chaotic Commissary & PrintShop Fulfillment</p>
+        </div>
+        
+        <div style="margin-bottom: 18px; font-size: 14px; line-height: 1.6;">
+            <div><strong>Customer:</strong> <span id="print-name"></span></div>
+            <div><strong>Order ID:</strong> <span id="print-id"></span></div>
+            <div><strong>Due By:</strong> <span id="print-time" style="font-weight: bold;"></span></div>
+            <div id="print-drive-row" style="display:none;"><strong>Drive Folder:</strong> <span id="print-drive-url" style="font-size: 11px;"></span></div>
+        </div>
+
+        <table style="width: 100%; text-align: left; border-collapse: collapse; margin-bottom: 28px; font-size: 13px;">
+            <thead>
+                <tr style="border-bottom: 2px solid #000;">
+                    <th style="padding: 8px 0;">[ ]</th>
+                    <th style="padding: 8px 0;">SKU / Spec</th>
+                    <th style="padding: 8px 0;">Item Description</th>
+                </tr>
+            </thead>
+            <tbody id="print-items-body">
+                <!-- Populated via JS -->
+            </tbody>
+        </table>
+        
+        <div style="text-align: center; font-size: 12px; margin-top: 36px; border-top: 1px solid #ccc; padding-top: 10px;">
+            Fulfilled By: _______________________
+        </div>
+    </div>
+
+    <!-- Global Toast Notification -->
+    <div id="toast" class="fixed bottom-6 left-1/2 bg-slate-800 text-white px-6 py-3 rounded-xl shadow-2xl text-sm font-bold z-50 flex items-center gap-3 border border-slate-700">
+        <i id="toast-icon" class="ph ph-info text-lg"></i>
+        <span id="toast-msg">Message</span>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, doc, getDocs, updateDoc, onSnapshot, query, where } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-pos-app';
+        const firebaseConfig = {
+            apiKey: "AIzaSyDuFg74Dvh8FydVdnvKlhShWTHq7SZASC0",
+            authDomain: "chaotic-commissary.firebaseapp.com",
+            projectId: "chaotic-commissary",
+            storageBucket: "chaotic-commissary.firebasestorage.app",
+            messagingSenderId: "282428310882",
+            appId: "1:282428310882:web:226ebc367cc69c296cd83b",
+            measurementId: "G-9S32HHN1Y2"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        const accountsRef = collection(db, 'artifacts', appId, 'public', 'data', 'accounts');
+        const receiptsRef = collection(db, 'artifacts', appId, 'public', 'data', 'receipts');
+
+        let currentUser = null;
+        let pendingOrders = [];
+        let activeOrderId = null;
+        let queueFilter = 'ALL'; // 'ALL' | 'online_order' | 'print_order'
+        let clockInterval = null;
+
+        window.showToast = (message, type = 'info') => {
+            const toast = document.getElementById('toast');
+            const icon = document.getElementById('toast-icon');
+            document.getElementById('toast-msg').textContent = message;
+            
+            if (type === 'error') {
+                toast.className = 'fixed bottom-6 left-1/2 bg-red-600 text-white px-6 py-3 rounded-xl shadow-2xl text-sm font-bold z-50 flex items-center gap-3 border border-red-500';
+                icon.className = 'ph ph-warning-circle text-lg';
+            } else if (type === 'success') {
+                toast.className = 'fixed bottom-6 left-1/2 bg-emerald-600 text-white px-6 py-3 rounded-xl shadow-2xl text-sm font-bold z-50 flex items-center gap-3 border border-emerald-500';
+                icon.className = 'ph ph-check-circle text-lg';
+            } else {
+                toast.className = 'fixed bottom-6 left-1/2 bg-slate-800 text-white px-6 py-3 rounded-xl shadow-2xl text-sm font-bold z-50 flex items-center gap-3 border border-slate-700';
+                icon.className = 'ph ph-info text-lg';
+            }
+
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 3000);
+        };
+
+        const formatMoney = (amt) => `$${(parseFloat(amt) || 0).toFixed(2)}`;
+
+        async function initApp() {
+            try {
+                await signInAnonymously(auth);
+                document.getElementById('staff-pin-input').focus();
+            } catch (error) {
+                console.error("Init Error:", error);
+                showToast("Failed to connect to database.", "error");
+            }
+        }
+
+        async function isUserClockedIn(db, appId, userId) {
+            // Allow bootstrap fallback admin account if database was empty
+            if (userId === 'admin-user') return true;
+
+            const timesheetsRef = collection(db, 'artifacts', appId, 'public', 'data', 'timesheets');
+            const activePunchQuery = query(
+                timesheetsRef,
+                where('userId', '==', userId),
+                where('clockOut', '==', null)
+            );
+            const punchSnap = await getDocs(activePunchQuery);
+            return !punchSnap.empty;
+        }
+
+        function enforceClockInRedirect(employeeName) {
+            showToast(`${employeeName}: You are CLOCKED OUT. Redirecting to Timeclock...`, 'error');
+            setTimeout(() => {
+                window.location.href = 'myprofile.html?clockin_required=1';
+            }, 1400);
+        }
+
+        // Login Logic
+        document.getElementById('staff-pin-input').addEventListener('keydown', async (e) => {
+            if (e.key === 'Enter') {
+                const pinInput = e.target;
+                const pin = pinInput.value.trim();
+                if (!pin) return;
+
+                pinInput.disabled = true;
+                showToast("Verifying...", "info");
+
+                try {
+                    const snapshot = await getDocs(accountsRef);
+                    snapshot.forEach(d => {
+                        const data = d.data();
+                        if (data.pin === pin) {
+                            currentUser = { id: d.id, ...data };
+                        }
+                    });
+
+                    if (snapshot.empty && pin === '1234') {
+                        currentUser = { id: 'admin-user', name: "System Admin", department: "Admin" };
+                    }
+
+                    if (currentUser) {
+                        document.getElementById('login-screen').classList.add('opacity-0', 'pointer-events-none');
+                        setTimeout(() => document.getElementById('login-screen').style.display = 'none', 300);
+                        
+                        document.getElementById('dashboard').classList.remove('hidden');
+                        document.getElementById('current-user-label').innerHTML = `<i class="ph-fill ph-user-circle text-blue-400 text-base"></i> ${currentUser.name}`;
+                        
+                        showToast(`Logged in as ${currentUser.name}`, "success");
+                        startOrderListener();
+                        
+                        if (clockInterval) clearInterval(clockInterval);
+                        clockInterval = setInterval(renderOrdersList, 30000);
+                    } else {
+                        showToast("Invalid PIN.", "error");
+                        pinInput.value = '';
+                    }
+                } catch (err) {
+                    showToast("Database error during login.", "error");
+                } finally {
+                    pinInput.disabled = false;
+                    setTimeout(() => pinInput.focus(), 10);
+                }
+            }
+        });
+
+        window.logout = () => {
+            currentUser = null;
+            if (clockInterval) clearInterval(clockInterval);
+            document.getElementById('dashboard').classList.add('hidden');
+            document.getElementById('login-screen').style.display = 'flex';
+            document.getElementById('login-screen').classList.remove('opacity-0', 'pointer-events-none');
+            document.getElementById('staff-pin-input').value = '';
+            document.getElementById('staff-pin-input').focus();
+            activeOrderId = null;
+            document.getElementById('no-selection').classList.remove('hidden');
+            document.getElementById('active-order-view').classList.add('hidden');
+            document.getElementById('active-order-view').classList.remove('flex');
+        };
+
+        window.setQueueFilter = (flt) => {
+            queueFilter = flt;
+            document.querySelectorAll('.qflt-btn').forEach(btn => {
+                btn.className = 'qflt-btn py-1.5 rounded-lg text-[11px] font-extrabold uppercase text-slate-400 hover:text-white';
+            });
+            document.getElementById(`qflt-${flt}`).className = 'qflt-btn py-1.5 rounded-lg text-[11px] font-extrabold uppercase bg-blue-600 text-white';
+            renderOrdersList();
+        };
+
+        // Real-time Order Sync (Store Online Orders + PrintShop Orders)
+        function startOrderListener() {
+            onSnapshot(receiptsRef, (snapshot) => {
+                const allReceipts = [];
+                snapshot.forEach(d => allReceipts.push({ id: d.id, ...d.data() }));
+                
+                pendingOrders = allReceipts.filter(r =>
+                    (r.type === 'online_order' || r.type === 'print_order') &&
+                    r.status === 'pending_pickup'
+                );
+                
+                pendingOrders.sort((a, b) => new Date(a.pickupTime || 0) - new Date(b.pickupTime || 0));
+                renderOrdersList();
+                
+                if (activeOrderId) {
+                    const stillExists = pendingOrders.find(o => o.id === activeOrderId);
+                    if (stillExists) loadOrderDetails(activeOrderId);
+                    else {
+                        activeOrderId = null;
+                        document.getElementById('no-selection').classList.remove('hidden');
+                        document.getElementById('active-order-view').classList.add('hidden');
+                        document.getElementById('active-order-view').classList.remove('flex');
+                    }
+                }
+            });
+        }
+
+        window.renderOrdersList = () => {
+            const container = document.getElementById('orders-list');
+            const filtered = queueFilter === 'ALL'
+                ? pendingOrders
+                : pendingOrders.filter(o => o.type === queueFilter);
+
+            document.getElementById('queue-count').textContent = filtered.length;
+            container.innerHTML = '';
+            
+            if (filtered.length === 0) {
+                container.innerHTML = `<div class="text-center p-8 text-slate-500 text-xs italic">No pending orders in this queue.</div>`;
+                return;
+            }
+
+            const now = new Date();
+
+            filtered.forEach(order => {
+                const targetTime = new Date(order.pickupTime || Date.now());
+                const isOverdue = now > targetTime;
+                const isSelected = activeOrderId === order.id;
+                const isPrint = order.type === 'print_order';
+                
+                const timeStr = targetTime.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+                const totalUnits = (order.items || []).reduce((sum, itm) => sum + (itm.qty || 1), 0);
+
+                const card = document.createElement('div');
+                card.onclick = () => loadOrderDetails(order.id);
+                let baseClasses = `p-3.5 rounded-xl cursor-pointer border transition-all ${isSelected ? 'ring-2 ring-blue-500 shadow-lg' : 'hover:border-slate-600'}`;
+                
+                if (isOverdue) {
+                    baseClasses += ` overdue-card text-red-100`;
+                } else {
+                    baseClasses += ` bg-slate-950/90 border-slate-800 text-slate-200`;
+                }
+
+                const sourceTag = isPrint
+                    ? `<span class="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-indigo-950 text-indigo-300 border border-indigo-700">PRINTSHOP</span>`
+                    : `<span class="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-blue-950 text-blue-300 border border-blue-700">STORE</span>`;
+
+                card.className = baseClasses;
+                card.innerHTML = `
+                    <div class="flex justify-between items-center gap-2 mb-1.5">
+                        ${sourceTag}
+                        <span class="font-mono text-xs font-extrabold ${isOverdue ? 'text-red-300' : 'text-blue-400'}">${timeStr}</span>
+                    </div>
+                    <div class="font-bold text-sm text-white truncate mb-1">${order.customer?.name || 'Unknown'}</div>
+                    <div class="flex justify-between items-center text-[11px] text-slate-400">
+                        <span class="font-mono">${order.id}</span>
+                        <span class="font-bold text-slate-300">${totalUnits} unit${totalUnits !== 1 ? 's' : ''}</span>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        };
+
+        window.loadOrderDetails = (id) => {
+            activeOrderId = id;
+            const order = pendingOrders.find(o => o.id === id);
+            if (!order) return;
+
+            renderOrdersList();
+
+            document.getElementById('no-selection').classList.add('hidden');
+            document.getElementById('active-order-view').classList.remove('hidden');
+            document.getElementById('active-order-view').classList.add('flex');
+
+            const isPrint = order.type === 'print_order';
+            const targetTime = new Date(order.pickupTime || Date.now());
+            const isOverdue = new Date() > targetTime;
+
+            const sourceBadge = document.getElementById('detail-source-badge');
+            if (isPrint) {
+                sourceBadge.textContent = 'PRINTSHOP 300 DPI LAB';
+                sourceBadge.className = 'px-2.5 py-0.5 text-[10px] font-extrabold rounded uppercase tracking-wider border bg-indigo-950 text-indigo-300 border-indigo-700';
+            } else {
+                sourceBadge.textContent = 'COMMISSARY STORE ORDER';
+                sourceBadge.className = 'px-2.5 py-0.5 text-[10px] font-extrabold rounded uppercase tracking-wider border bg-blue-950 text-blue-300 border-blue-700';
+            }
+
+            document.getElementById('detail-name').textContent = order.customer?.name || 'Unknown Customer';
+            document.getElementById('detail-id').textContent = `Order ID: ${order.id}`;
+
+            const addr = order.shippingAddress
+                ? `SHIP TO: ${order.shippingAddress.street}${order.shippingAddress.apt ? ' ' + order.shippingAddress.apt : ''}, ${order.shippingAddress.city}, ${order.shippingAddress.state} ${order.shippingAddress.zip}`
+                : 'LOCAL PICKUP';
+            const contactParts = [order.customer?.phone, order.customer?.email, addr].filter(Boolean);
+            document.getElementById('detail-contact').textContent = contactParts.join(' • ');
+            
+            const timeEl = document.getElementById('detail-time');
+            timeEl.textContent = targetTime.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+            timeEl.className = `text-2xl md:text-3xl font-mono font-extrabold ${isOverdue ? 'text-red-400' : 'text-white'}`;
+
+            document.getElementById('detail-total').textContent = formatMoney(order.total || 0);
+
+            // Show Google Drive 300 DPI Folder Banner if present
+            const driveBanner = document.getElementById('drive-folder-banner');
+            const driveLink = document.getElementById('drive-folder-link');
+            if (order.driveFolderUrl) {
+                driveBanner.classList.remove('hidden');
+                driveLink.href = order.driveFolderUrl;
+            } else {
+                driveBanner.classList.add('hidden');
+                driveLink.href = '#';
+            }
+
+            const itemsContainer = document.getElementById('detail-items');
+            itemsContainer.innerHTML = '';
+            
+            // Group identical SKUs while preserving qty and optional individual Drive file links
+            const itemCounts = {};
+            (order.items || []).forEach(item => {
+                const key = `${item.sku}::${item.name}`;
+                if (!itemCounts[key]) {
+                    itemCounts[key] = {
+                        sku: item.sku,
+                        name: item.name,
+                        price: item.price,
+                        count: 0,
+                        driveFileUrl: item.driveFileUrl || ''
+                    };
+                }
+                itemCounts[key].count += (item.qty || 1);
+            });
+
+            Object.values(itemCounts).forEach(itm => {
+                itemsContainer.innerHTML += `
+                    <li class="flex items-center justify-between bg-slate-950/90 border border-slate-800 p-3.5 rounded-xl gap-3">
+                        <div class="flex items-center gap-3.5 min-w-0">
+                            <span class="w-9 h-9 rounded-lg bg-blue-600/20 border border-blue-500/50 text-blue-300 font-extrabold text-sm flex items-center justify-center shrink-0">
+                                ${itm.count}×
+                            </span>
+                            <div class="min-w-0">
+                                <p class="font-bold text-sm text-white truncate">${itm.name}</p>
+                                <p class="text-[11px] font-mono text-slate-400">${itm.sku}</p>
+                            </div>
+                        </div>
+                        ${itm.driveFileUrl ? `
+                            <a href="${itm.driveFileUrl}" target="_blank" rel="noopener"
+                                class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-indigo-600 text-indigo-300 hover:text-white text-[11px] font-bold uppercase border border-slate-700 shrink-0 transition-colors">
+                                Open File ↗
+                            </a>
+                        ` : ''}
+                    </li>
+                `;
+            });
+        };
+
+        window.printPickList = () => {
+            const order = pendingOrders.find(o => o.id === activeOrderId);
+            if (!order) return;
+
+            const isPrint = order.type === 'print_order';
+            document.getElementById('print-header-title').textContent = isPrint ? 'PrintShop Lab Job Ticket' : 'Order Pick List';
+            document.getElementById('print-name').textContent = order.customer?.name || 'Unknown';
+            document.getElementById('print-id').textContent = order.id;
+            document.getElementById('print-time').textContent = new Date(order.pickupTime || Date.now()).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+
+            const driveRow = document.getElementById('print-drive-row');
+            if (order.driveFolderUrl) {
+                driveRow.style.display = 'block';
+                document.getElementById('print-drive-url').textContent = order.driveFolderUrl;
+            } else {
+                driveRow.style.display = 'none';
+            }
+
+            const tbody = document.getElementById('print-items-body');
+            tbody.innerHTML = '';
+
+            (order.items || []).forEach(item => {
+                const qty = item.qty || 1;
+                tbody.innerHTML += `
+                    <tr style="border-bottom: 1px solid #ddd;">
+                        <td style="padding: 8px 0; font-size: 16px;">[   ]</td>
+                        <td style="padding: 8px 0; font-family: monospace;">${item.sku}</td>
+                        <td style="padding: 8px 0;">${qty}× ${item.name}</td>
+                    </tr>
+                `;
+            });
+
+            window.print();
+        };
+
+        window.completeOrder = async () => {
+            if (!activeOrderId) return;
+            const order = pendingOrders.find(o => o.id === activeOrderId);
+            if (!order) return;
+
+            if (!confirm(`Mark order for ${order.customer?.name} as fulfilled and packed?`)) return;
+
+            try {
+                await updateDoc(doc(receiptsRef, activeOrderId), {
+                    status: 'completed',
+                    fulfilledBy: currentUser.name,
+                    fulfilledAt: new Date().toISOString()
+                });
+                
+                showToast("Order marked fulfilled!", "success");
+            } catch (err) {
+                console.error(err);
+                showToast("Error updating order.", "error");
+            }
+        };
+
+        window.addEventListener('DOMContentLoaded', initApp);
+    </script>
+</body>
+</html>

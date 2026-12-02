@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chaotic Commissary | Gateway</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <link rel="icon" type="image/png" href="logo.png">
+    <link rel="manifest" href="../manifest.json">
+    <meta name="theme-color" content="#05001F">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700;800&display=swap');
+        
+        body {
+            font-family: 'JetBrains Mono', monospace;
+            background-color: #05001F;
+            color: #e2e8f0;
+            overflow-x: hidden;
+        }
+
+        /* Large background logo positioning */
+        .bg-logo {
+            position: fixed;
+            bottom: -5%;
+            right: -5%;
+            width: 1000px;
+            height: 1000px;
+            background-image: url('logo.png');
+            background-size: contain;
+            background-repeat: no-repeat;
+            background-position: bottom right;
+            opacity: 0.15;
+            z-index: -1;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body class="relative min-h-screen w-screen py-12 px-8 md:px-16">
+
+    <!-- Background Logo -->
+    <div class="bg-logo"></div>
+
+    <!-- Main Container -->
+    <div class="flex flex-col items-start text-left z-10 max-w-4xl">
+        
+        <!-- Header Text -->
+        <h1 class="text-4xl md:text-5xl font-extrabold text-blue-400 tracking-tight mb-2 uppercase drop-shadow-md">
+            Chaotic Commissary
+        </h1>
+        <p class="text-slate-400 mb-10 text-base md:text-lg tracking-widest uppercase">
+            System v1.5 - Van Ecosystem
+        </p>
+
+        <!-- Navigation Buttons -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 w-full max-w-2xl">
+            <button onclick="window.location.href='pos.html'" class="group sm:col-span-2 bg-blue-600 hover:bg-blue-500 text-white py-5 px-6 rounded-xl font-bold text-xl transition-all shadow-xl shadow-blue-900/20 flex justify-between items-center border border-blue-400">
+                <span class="flex items-center gap-3"><i class="ph ph-cash-register text-2xl"></i> Register Sale</span>
+                <span class="transform transition-transform group-hover:translate-x-1">→</span>
+            </button>
+
+            <button onclick="window.location.href='myprofile.html'" class="group bg-emerald-600 hover:bg-emerald-500 text-white py-4 px-6 rounded-xl font-bold text-lg transition-all shadow-lg flex justify-between items-center border border-emerald-400">
+                <span class="flex items-center gap-2.5"><i class="ph ph-identification-badge text-xl"></i> My Profile</span>
+                <span class="transform transition-transform group-hover:translate-x-1">→</span>
+            </button>
+            
+            <button onclick="window.location.href='onlineFulillment.html'" class="group bg-orange-600 hover:bg-orange-500 text-white py-4 px-6 rounded-xl font-bold text-lg transition-all shadow-lg flex justify-between items-center border border-orange-400">
+                <span class="flex items-center gap-2.5"><i class="ph ph-package text-xl"></i> Online Fulfillment</span>
+                <span class="transform transition-transform group-hover:translate-x-1">→</span>
+            </button>
+
+            <button onclick="window.location.href='admin.html'" class="group bg-red-800 hover:bg-red-700 text-slate-100 hover:text-white py-4 px-6 rounded-xl font-bold text-lg transition-all shadow-lg flex justify-between items-center border border-red-500/60">
+                <span class="flex items-center gap-2.5"><i class="ph ph-shield-check text-xl"></i> Admin Panel</span>
+                <span class="transform transition-transform group-hover:translate-x-1 opacity-70 group-hover:opacity-100">→</span>
+            </button>
+
+            <button onclick="window.location.href='gnfr.html'" class="group bg-indigo-700 hover:bg-indigo-600 text-white py-4 px-6 rounded-xl font-bold text-lg transition-all shadow-lg flex justify-between items-center border border-indigo-400/70">
+                <span class="flex items-center gap-2.5"><i class="ph ph-toolbox text-xl"></i> GNFR Supplies</span>
+                <span class="transform transition-transform group-hover:translate-x-1 opacity-70 group-hover:opacity-100">→</span>
+            </button>
+
+            <button onclick="window.location.href='catalog.html'" class="group bg-amber-700 hover:bg-amber-600 text-slate-100 hover:text-white py-4 px-6 rounded-xl font-bold text-lg transition-all shadow-lg flex justify-between items-center border border-amber-500/60">
+                <span class="flex items-center gap-2.5"><i class="ph ph-book-open text-xl"></i> Catalog Builder</span>
+                <span class="transform transition-transform group-hover:translate-x-1 opacity-70 group-hover:opacity-100">→</span>
+            </button>
+            
+            <button onclick="window.location.href='printer.html'" class="group bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white py-4 px-6 rounded-xl font-bold text-lg transition-all shadow-lg flex justify-between items-center border border-slate-600">
+                <span class="flex items-center gap-2.5"><i class="ph ph-printer text-xl"></i> Label Printer</span>
+                <span class="transform transition-transform group-hover:translate-x-1 opacity-70 group-hover:opacity-100">→</span>
+            </button>
+            
+            <button onclick="window.location.href='planogram.html'" class="group bg-cyan-800 hover:bg-cyan-700 text-white py-4 px-6 rounded-xl font-bold text-lg transition-all shadow-lg flex justify-between items-center border border-cyan-400/70">
+                <span class="flex items-center gap-2.5"><i class="ph ph-grid-four text-xl"></i> Planogram Builder</span>
+                <span class="transform transition-transform group-hover:translate-x-1 opacity-70 group-hover:opacity-100">→</span>
+            </button>
+            
+            <button onclick="window.location.href='claims.html'" class="group bg-rose-800 hover:bg-rose-700 text-white py-4 px-6 rounded-xl font-bold text-lg transition-all shadow-lg flex justify-between items-center border border-rose-400/70">
+                <span class="flex items-center gap-2.5"><i class="ph ph-warning-octagon text-xl"></i> Claims Portal</span>
+                <span class="transform transition-transform group-hover:translate-x-1 opacity-70 group-hover:opacity-100">→</span>
+            </button>
+
+            <button onclick="window.location.href='hiring.html'" class="group bg-purple-800 hover:bg-purple-700 text-white py-4 px-6 rounded-xl font-bold text-lg transition-all shadow-lg flex justify-between items-center border border-purple-400/70">
+                <span class="flex items-center gap-2.5"><i class="ph ph-user-plus text-xl"></i> Hiring & Onboarding</span>
+                <span class="transform transition-transform group-hover:translate-x-1 opacity-70 group-hover:opacity-100">→</span>
+            </button>
+
+            <button onclick="window.location.href='training.html'" class="group bg-sky-800 hover:bg-sky-700 text-white py-4 px-6 rounded-xl font-bold text-lg transition-all shadow-lg flex justify-between items-center border border-sky-400/70">
+                <span class="flex items-center gap-2.5"><i class="ph ph-graduation-cap text-xl"></i> Staff Training</span>
+                <span class="transform transition-transform group-hover:translate-x-1 opacity-70 group-hover:opacity-100">→</span>
+            </button>
+
+            <button onclick="window.location.href='training-manager.html'" class="group bg-violet-800 hover:bg-violet-700 text-white py-4 px-6 rounded-xl font-bold text-lg transition-all shadow-lg flex justify-between items-center border border-violet-400/70">
+                <span class="flex items-center gap-2.5"><i class="ph ph-chalkboard-teacher text-xl"></i> Training Admin</span>
+                <span class="transform transition-transform group-hover:translate-x-1 opacity-70 group-hover:opacity-100">→</span>
+            </button>
+
+            <button onclick="window.location.href='../index.html'" class="group sm:col-span-2 bg-slate-900/90 hover:bg-slate-800 text-blue-300 hover:text-white py-4 px-6 rounded-xl font-bold text-lg transition-all shadow-lg flex justify-between items-center border border-blue-900/70">
+                <span class="flex items-center gap-2.5"><i class="ph ph-storefront text-xl"></i> Online Store Website</span>
+                <span class="transform transition-transform group-hover:translate-x-1 opacity-70 group-hover:opacity-100">→</span>
+            </button>
+        </div>
+        
+    </div>
+
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+            navigator.serviceWorker.register('../sw.js')
+                .then((reg) => console.log('Commissary SW registered:', reg.scope))
+                .catch((err) => console.warn('SW registration failed:', err));
+            });
+        }
+        </script>
+
+</body>
+</html>

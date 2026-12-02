@@ -1,0 +1,2310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Console | Chaotic Commissary</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"></script>
+    <link rel="icon" type="image/png" href="logo.png">
+    <link rel="apple-touch-icon" href="logo.png">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700;800&display=swap');
+        
+        body {
+            font-family: 'JetBrains Mono', monospace;
+            background-color: #05001F;
+            color: #e2e8f0;
+            overflow-x: hidden;
+        }
+
+        .bg-logo {
+            position: fixed;
+            bottom: -5%;
+            right: -5%;
+            width: 900px;
+            height: 900px;
+            background-image: url('logo.png');
+            background-size: contain;
+            background-repeat: no-repeat;
+            background-position: bottom right;
+            opacity: 0.10;
+            z-index: -1;
+            pointer-events: none;
+        }
+
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.5); }
+        ::-webkit-scrollbar-thumb { background: #3b82f6; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #60a5fa; }
+
+        .view-section {
+            display: none;
+            animation: fadeIn 0.25s ease-in-out;
+        }
+        .view-section.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(4px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        #toast {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            transform: translateY(100px) translateX(-50%);
+            opacity: 0;
+            pointer-events: none;
+        }
+        #toast.show {
+            transform: translateY(0) translateX(-50%);
+            opacity: 1;
+        }
+
+        /* Print Media Queries (Crisp White Output for Thermal & 8.5x11 Reports) */
+        @media print {
+            body, html, main {
+                display: block !important;
+                height: auto !important;
+                width: auto !important;
+                overflow: visible !important;
+                position: static !important;
+                background: white !important;
+                color: black !important;
+            }
+            
+            aside, header, .no-print, #modal-backdrop, .bg-logo {
+                display: none !important;
+            }
+
+            body * { visibility: hidden !important; }
+            #print-area, #print-area *, #print-id-area, #print-id-area *, #print-report-area, #print-report-area *, #print-timesheet-area, #print-timesheet-area *, #schedule-calendar-container, #schedule-calendar-container * { 
+                visibility: visible !important; 
+            }
+
+            #print-area, #print-id-area {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 300px;
+                margin: 0;
+                padding: 10px;
+                background: white !important;
+                color: black !important;
+                font-family: 'JetBrains Mono', monospace;
+            }
+
+            #print-report-area, #print-timesheet-area {
+                display: block !important;
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100% !important;
+                min-width: 800px;
+                margin: 0;
+                padding: 0;
+                background: white !important;
+                color: black !important;
+            }
+
+            #schedule-calendar-container {
+                display: block !important;
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100% !important;
+                min-width: 1000px;
+                height: auto !important;
+                border: none !important;
+                box-shadow: none !important;
+                overflow: visible !important;
+                background: white !important;
+                color: black !important;
+            }
+
+            #calendar-body {
+                overflow: visible !important;
+                height: auto !important;
+                background: white !important;
+            }
+
+            #calendar-body button, #calendar-headers button {
+                display: none !important;
+            }
+        }
+    </style>
+</head>
+<body class="flex h-screen overflow-hidden relative">
+    <div class="bg-logo"></div>
+
+    <!-- STRICT ADMIN-ONLY LOCK SCREEN -->
+    <div id="admin-lock-screen" class="fixed inset-0 bg-[#05001F]/95 backdrop-blur-md z-50 flex flex-col justify-center items-center p-4 transition-opacity duration-300">
+        <div class="text-center bg-slate-900/95 p-8 md:p-10 rounded-2xl shadow-2xl border border-red-900/60 w-full max-w-sm">
+            <div class="w-16 h-16 rounded-2xl bg-red-600/20 border border-red-500/50 flex items-center justify-center mx-auto mb-4">
+                <i class="ph-fill ph-shield-warning text-4xl text-red-400"></i>
+            </div>
+            <h1 class="text-2xl font-extrabold text-white tracking-tight uppercase mb-1">Admin Console</h1>
+            <p class="text-red-300/90 mb-6 text-xs uppercase tracking-wider font-bold">Strict Admin PIN Required</p>
+            
+            <input type="password" id="admin-pin-input" maxlength="8"
+                class="w-full text-center text-3xl p-4 rounded-xl tracking-[0.5em] mb-4 bg-slate-950 text-blue-400 border-2 border-slate-700 focus:border-blue-500 outline-none font-mono"
+                placeholder="••••">
+            
+            <div class="text-xs text-slate-500 space-y-3 mt-2">
+                <div>Press <kbd class="bg-slate-800 text-slate-300 px-1.5 py-0.5 rounded border border-slate-700">ENTER</kbd> to Unlock</div>
+                <button type="button" onclick="window.location.href='dash.html'"
+                    class="w-full py-2.5 px-4 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white rounded-xl font-bold border border-slate-700 transition-colors">
+                    Return to Gateway
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Sidebar -->
+    <aside class="w-64 bg-slate-950/90 border-r border-blue-900/40 text-slate-300 flex flex-col h-full shadow-2xl z-10 flex-shrink-0">
+        <div class="p-5 flex items-center justify-between border-b border-slate-800">
+            <div class="flex items-center gap-2.5">
+                <i class="ph-fill ph-shield-check text-2xl text-red-400"></i>
+                <div>
+                    <h1 class="text-base font-extrabold text-white tracking-wide uppercase">Admin Root</h1>
+                    <span class="text-[10px] text-slate-500 uppercase">System v1.6</span>
+                </div>
+            </div>
+            <button onclick="lockAdmin()" class="text-slate-400 hover:text-red-400 p-1.5 rounded-lg bg-slate-900 border border-slate-800" title="Lock Admin Console">
+                <i class="ph ph-lock text-base"></i>
+            </button>
+        </div>
+        
+        <nav class="flex-1 p-3 space-y-1 overflow-y-auto text-xs font-bold">
+            <button onclick="switchView('inventory')" id="nav-inventory" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left transition-colors bg-blue-600 text-white">
+                <i class="ph ph-package text-lg"></i> Inventory & Audit
+            </button>
+            <button onclick="switchView('users')" id="nav-users" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left transition-colors hover:bg-slate-900 hover:text-white">
+                <i class="ph ph-users text-lg"></i> Employees & PINs
+            </button>
+            <button onclick="switchView('schedules')" id="nav-schedules" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left transition-colors hover:bg-slate-900 hover:text-white">
+                <i class="ph ph-calendar text-lg"></i> Schedules
+            </button>
+            <button onclick="switchView('timesheets')" id="nav-timesheets" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left transition-colors hover:bg-slate-900 hover:text-white">
+                <i class="ph ph-clock text-lg"></i> Time Sheets
+            </button>
+            <button onclick="switchView('timeoff')" id="nav-timeoff" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left transition-colors hover:bg-slate-900 hover:text-white">
+                <i class="ph ph-airplane-tilt text-lg"></i> Time Off Requests
+            </button>
+            <button onclick="switchView('receipts')" id="nav-receipts" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left transition-colors hover:bg-slate-900 hover:text-white">
+                <i class="ph ph-receipt text-lg"></i> Receipts Ledger
+            </button>
+            <button onclick="switchView('returns')" id="nav-returns" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left transition-colors hover:bg-slate-900 hover:text-white">
+                <i class="ph ph-arrow-u-up-left text-lg"></i> Returns & Refunds
+            </button>
+            <button onclick="switchView('pullsheet')" id="nav-pullsheet" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left transition-colors hover:bg-slate-900 hover:text-white">
+                <i class="ph ph-truck text-lg"></i> Runner Pull-Sheets
+            </button>
+            <button onclick="switchView('bundles')" id="nav-bundles" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left transition-colors hover:bg-slate-900 hover:text-white">
+                <i class="ph ph-gift text-lg"></i> Bundle Builder
+            </button>
+            <button onclick="switchView('pricing')" id="nav-pricing" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left transition-colors hover:bg-slate-900 hover:text-white">
+                <i class="ph ph-tag text-lg"></i> Event Pricing
+            </button>
+            <button onclick="switchView('discounts')" id="nav-discounts" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left transition-colors hover:bg-slate-900 hover:text-white">
+                <i class="ph ph-ticket text-lg"></i> Promo Discounts
+            </button>
+            <button onclick="switchView('reports')" id="nav-reports" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left transition-colors hover:bg-slate-900 hover:text-white">
+                <i class="ph ph-chart-bar text-lg"></i> Analytics & Z-Reports
+            </button>
+        </nav>
+
+        <div class="p-3 border-t border-slate-800 space-y-2">
+            <button class="w-full bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white py-2.5 px-4 rounded-xl border border-slate-700 text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 transition-colors" onclick="window.location.href='dash.html'">
+                <i class="ph ph-arrow-left"></i> Return to Gateway
+            </button>
+        </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="flex-1 flex flex-col h-full overflow-hidden relative">
+       
+        <!-- Header -->
+        <header class="bg-slate-900/85 backdrop-blur-md border-b border-blue-900/50 h-16 flex items-center px-8 shadow-lg flex-shrink-0 justify-between">
+            <h2 id="view-title" class="text-lg md:text-xl font-extrabold text-blue-400 uppercase tracking-tight">Inventory & Audit Management</h2>
+            <div class="flex items-center gap-4">
+                <span id="admin-operator-badge" class="text-xs font-bold text-slate-300 bg-slate-950 px-3 py-1.5 rounded-xl border border-slate-800">
+                    Admin
+                </span>
+                <div class="flex items-center gap-2">
+                    <span class="relative flex h-2.5 w-2.5">
+                        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                        <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+                    </span>
+                    <span class="text-xs font-bold text-emerald-400 uppercase">Live Sync</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- Scrollable Views Container -->
+        <div class="flex-1 overflow-y-auto p-6 md:p-8">
+            
+            <!-- VIEW: INVENTORY -->
+            <section id="view-inventory" class="view-section active space-y-6">
+                <div class="flex flex-wrap justify-between items-center gap-4">
+                    <div class="relative w-full sm:w-96">
+                        <i class="ph ph-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-lg"></i>
+                        <input type="text" id="search-inventory" placeholder="Search SKU, Name, or Location..."
+                            class="w-full pl-10 pr-4 py-2.5 bg-slate-900/90 border border-slate-700 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 shadow">
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <button onclick="startAudit()" class="bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2.5 rounded-xl font-extrabold text-xs uppercase tracking-wider flex items-center gap-2 transition-colors shadow-lg">
+                            <i class="ph ph-clipboard-text text-lg"></i> Run Full Audit
+                        </button>
+                        <button onclick="openModal('inventory-modal')" class="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2.5 rounded-xl font-extrabold text-xs uppercase tracking-wider flex items-center gap-2 transition-colors shadow-lg">
+                            <i class="ph ph-plus-circle text-lg"></i> Add Item
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="bg-slate-900/85 rounded-2xl shadow-xl border border-slate-800 overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse text-sm">
+                            <thead class="bg-slate-950/90 border-b border-slate-800 text-xs uppercase tracking-wider text-slate-400">
+                                <tr>
+                                    <th class="py-3.5 px-4">SKU</th>
+                                    <th class="py-3.5 px-4">Name</th>
+                                    <th class="py-3.5 px-4">Price</th>
+                                    <th class="py-3.5 px-4 text-center">Floor</th>
+                                    <th class="py-3.5 px-4 text-center">Backroom</th>
+                                    <th class="py-3.5 px-4">Location</th>
+                                    <th class="py-3.5 px-4 text-right">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="inventory-tbody" class="divide-y divide-slate-800/80">
+                                <!-- JS Populated -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- VIEW: USERS -->
+            <section id="view-users" class="view-section space-y-6">
+                <div class="flex justify-between items-center">
+                    <h3 class="text-base font-extrabold text-white uppercase">Employee Access & Role Directory</h3>
+                    <button onclick="openModal('user-modal')" class="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2.5 rounded-xl font-extrabold text-xs uppercase tracking-wider flex items-center gap-2 transition-colors shadow-lg">
+                        <i class="ph ph-plus-circle text-lg"></i> Add Employee
+                    </button>
+                </div>
+                <div id="users-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+                    <!-- Populated via JS -->
+                </div>
+            </section>
+
+            <!-- VIEW: RECEIPTS -->
+            <section id="view-receipts" class="view-section space-y-6">
+                <div class="flex justify-between items-center">
+                    <div class="relative w-full sm:w-96">
+                        <i class="ph ph-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-lg"></i>
+                        <input type="text" id="search-receipts" placeholder="Search Receipt or Order ID..."
+                            class="w-full pl-10 pr-4 py-2.5 bg-slate-900/90 border border-slate-700 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 shadow">
+                    </div>
+                </div>
+                
+                <div class="bg-slate-900/85 rounded-2xl shadow-xl border border-slate-800 overflow-hidden">
+                    <table class="w-full text-left border-collapse text-sm">
+                        <thead class="bg-slate-950/90 border-b border-slate-800 text-xs uppercase tracking-wider text-slate-400">
+                            <tr>
+                                <th class="py-3.5 px-4">Receipt ID</th>
+                                <th class="py-3.5 px-4">Date/Time</th>
+                                <th class="py-3.5 px-4">Type</th>
+                                <th class="py-3.5 px-4">Total</th>
+                                <th class="py-3.5 px-4 text-right">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="receipts-tbody" class="divide-y divide-slate-800/80">
+                            <!-- JS Populated -->
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- VIEW: RETURNS -->
+            <section id="view-returns" class="view-section">
+                <div class="max-w-4xl mx-auto space-y-6">
+                    <div class="bg-slate-900/85 rounded-2xl shadow-xl border border-slate-800 p-6">
+                        <h3 class="text-base font-extrabold text-white uppercase mb-2">Process a Return / Refund</h3>
+                        <p class="text-slate-400 mb-4 text-xs">Scan the receipt barcode or enter the Receipt ID to load line items.</p>
+                        
+                        <div class="flex gap-3">
+                            <input type="text" id="return-receipt-id" placeholder="Scan or type Receipt ID..."
+                                class="flex-1 px-4 py-3 text-base bg-slate-950 border border-slate-700 rounded-xl text-emerald-400 focus:outline-none focus:border-blue-500 font-mono">
+                            <button onclick="loadReceiptForReturn()" class="bg-blue-600 hover:bg-blue-500 text-white px-6 py-3 rounded-xl font-extrabold text-xs uppercase tracking-wider transition-colors">
+                                Fetch Receipt
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="return-details-area" class="hidden bg-slate-900/85 rounded-2xl shadow-xl border border-slate-800 overflow-hidden">
+                        <div class="p-6 border-b border-slate-800 bg-slate-950/60 flex justify-between items-center">
+                            <div>
+                                <h4 class="font-extrabold text-white">Original Receipt: <span id="ret-orig-id" class="font-mono text-blue-400"></span></h4>
+                                <p class="text-xs text-slate-400" id="ret-orig-date"></p>
+                            </div>
+                            <div class="text-right">
+                                <p class="text-xs text-slate-400 uppercase">Original Total</p>
+                                <p class="text-xl font-extrabold text-white" id="ret-orig-total"></p>
+                            </div>
+                        </div>
+
+                        <table class="w-full text-left border-collapse text-sm">
+                            <thead class="bg-slate-950 border-b border-slate-800 text-xs uppercase text-slate-400">
+                                <tr>
+                                    <th class="py-3 px-6">Return?</th>
+                                    <th class="py-3 px-6">SKU</th>
+                                    <th class="py-3 px-6">Item</th>
+                                    <th class="py-3 px-6 text-right">Price</th>
+                                </tr>
+                            </thead>
+                            <tbody id="return-items-tbody" class="divide-y divide-slate-800/80"></tbody>
+                        </table>
+
+                        <div class="p-6 border-t border-slate-800 bg-slate-950/60 flex flex-col items-end gap-4">
+                            <div class="flex items-center gap-4 text-base">
+                                <span class="font-bold text-slate-400">Refund Amount:</span>
+                                <span class="text-2xl font-extrabold text-red-400" id="return-refund-total">$0.00</span>
+                            </div>
+                            <button onclick="processReturnTransaction()" class="bg-red-600 hover:bg-red-500 text-white px-8 py-3 rounded-xl font-extrabold text-xs uppercase tracking-wider shadow-lg transition-colors">
+                                Issue Refund & Print
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- VIEW: PULL-SHEETS -->
+            <section id="view-pullsheet" class="view-section space-y-6">
+                <div class="flex flex-wrap justify-between items-center gap-4">
+                    <div>
+                        <h3 class="text-base font-extrabold text-white uppercase">Runner Restock List</h3>
+                        <p class="text-slate-400 text-xs">Items with ≤10 on floor and available backroom/tote stock, sorted by modular location.</p>
+                    </div>
+                    <button onclick="renderPullSheet()" class="bg-slate-800 hover:bg-slate-700 text-white px-4 py-2.5 rounded-xl font-bold text-xs uppercase border border-slate-700 flex items-center gap-2 transition-colors">
+                        <i class="ph ph-arrows-clockwise text-base"></i> Refresh List
+                    </button>
+                </div>
+                
+                <div class="bg-slate-900/85 rounded-2xl shadow-xl border border-slate-800 overflow-hidden">
+                    <table class="w-full text-left border-collapse text-sm">
+                        <thead class="bg-slate-950/90 border-b border-slate-800 text-xs uppercase tracking-wider text-slate-400">
+                            <tr>
+                                <th class="py-3.5 px-4">Location</th>
+                                <th class="py-3.5 px-4">Item Name</th>
+                                <th class="py-3.5 px-4 text-center">Floor</th>
+                                <th class="py-3.5 px-4 text-center">Backroom</th>
+                                <th class="py-3.5 px-4 text-right">Quick Transfer</th>
+                            </tr>
+                        </thead>
+                        <tbody id="pullsheet-tbody" class="divide-y divide-slate-800/80"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- VIEW: BUNDLES -->
+            <section id="view-bundles" class="view-section">
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <div class="bg-slate-900/85 rounded-2xl shadow-xl border border-slate-800 p-6 space-y-4">
+                        <h3 class="text-base font-extrabold text-white uppercase border-b border-slate-800 pb-3">Create New Bundle</h3>
+                        
+                        <div class="space-y-3">
+                            <div>
+                                <label class="block text-xs font-bold uppercase text-slate-400 mb-1">Bundle Name</label>
+                                <input type="text" id="bundle-name" placeholder="e.g. Festival Survival Kit" class="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-sm text-white focus:border-blue-500 outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold uppercase text-slate-400 mb-1">Bundle Price ($)</label>
+                                <input type="number" id="bundle-price" step="0.01" class="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-sm text-emerald-400 font-bold focus:border-blue-500 outline-none">
+                            </div>
+                        </div>
+
+                        <h4 class="text-xs font-extrabold uppercase text-slate-400 pt-2 border-b border-slate-800 pb-2">Included Items</h4>
+                        <div id="bundle-draft-list" class="space-y-2 min-h-[100px]">
+                            <div class="text-xs text-slate-500 italic">No items added yet.</div>
+                        </div>
+
+                        <button onclick="saveBundle()" class="w-full bg-blue-600 hover:bg-blue-500 text-white px-4 py-3.5 rounded-xl font-extrabold text-xs uppercase tracking-wider transition-colors shadow-lg">
+                            Generate SKU & Save Bundle
+                        </button>
+                    </div>
+
+                    <div class="bg-slate-900/85 rounded-2xl shadow-xl border border-slate-800 p-6 flex flex-col h-[560px]">
+                        <h3 class="text-base font-extrabold text-white uppercase mb-3">Select Components</h3>
+                        <div class="relative mb-3">
+                            <i class="ph ph-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                            <input type="text" id="bundle-search" placeholder="Search inventory..." class="w-full pl-10 pr-4 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-blue-500">
+                        </div>
+                        
+                        <div class="flex-1 overflow-y-auto border border-slate-800 rounded-xl bg-slate-950/60">
+                            <table class="w-full text-left border-collapse text-xs">
+                                <tbody id="bundle-inventory-list" class="divide-y divide-slate-800/80"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- VIEW: PRICING -->
+            <section id="view-pricing" class="view-section space-y-6">
+                <div class="bg-slate-900/85 rounded-2xl shadow-xl border border-slate-800 p-5 flex flex-wrap gap-4 items-end">
+                    <div>
+                        <label class="block text-xs font-bold uppercase text-slate-400 mb-1">Adjustment Type</label>
+                        <select id="price-mod-type" class="w-48 px-3 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white focus:border-blue-500 outline-none">
+                            <option value="flat">Flat Amount ($)</option>
+                            <option value="percent">Percentage (%)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase text-slate-400 mb-1">Value (+ markup, - discount)</label>
+                        <input type="number" id="price-mod-value" step="0.01" placeholder="e.g. -2.00 or 15" class="w-60 px-3 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white focus:border-blue-500 outline-none">
+                    </div>
+                    <div class="flex gap-2 ml-auto">
+                        <button onclick="clearPricingModifiers()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 px-4 py-2.5 rounded-xl font-bold text-xs uppercase border border-slate-700 transition-colors">
+                            Reset Selected
+                        </button>
+                        <button onclick="applyPricingModifiers()" class="bg-blue-600 hover:bg-blue-500 text-white px-5 py-2.5 rounded-xl font-extrabold text-xs uppercase transition-colors shadow-lg">
+                            Apply Modifier
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="bg-slate-900/85 rounded-2xl shadow-xl border border-slate-800 overflow-hidden">
+                    <table class="w-full text-left border-collapse text-sm">
+                        <thead class="bg-slate-950/90 border-b border-slate-800 text-xs uppercase text-slate-400">
+                            <tr>
+                                <th class="py-3.5 px-4 w-12 text-center">
+                                    <input type="checkbox" id="selectAllPricing" class="w-4 h-4 accent-blue-500 rounded" onchange="toggleAllPricing(this)">
+                                </th>
+                                <th class="py-3.5 px-4">SKU / Item</th>
+                                <th class="py-3.5 px-4">Base Price</th>
+                                <th class="py-3.5 px-4">Active Modifier</th>
+                                <th class="py-3.5 px-4 text-right">Register Price</th>
+                            </tr>
+                        </thead>
+                        <tbody id="pricing-tbody" class="divide-y divide-slate-800/80"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- VIEW: TIME OFF -->
+            <section id="view-timeoff" class="view-section space-y-6">
+                <div class="flex justify-between items-center">
+                    <h3 class="text-base font-extrabold text-white uppercase">Pending & Reviewed PTO</h3>
+                    <button onclick="fetchTimeOffRequests()" class="bg-slate-800 hover:bg-slate-700 text-white px-4 py-2.5 rounded-xl font-bold text-xs uppercase border border-slate-700 flex items-center gap-2 transition-colors">
+                        <i class="ph ph-arrows-clockwise text-base"></i> Refresh List
+                    </button>
+                </div>
+                
+                <div class="bg-slate-900/85 rounded-2xl shadow-xl border border-slate-800 overflow-hidden">
+                    <table class="w-full text-left border-collapse text-sm">
+                        <thead class="bg-slate-950/90 border-b border-slate-800 text-xs uppercase text-slate-400">
+                            <tr>
+                                <th class="py-3.5 px-4">Employee</th>
+                                <th class="py-3.5 px-4">Dates Requested</th>
+                                <th class="py-3.5 px-4">Reason</th>
+                                <th class="py-3.5 px-4">Status</th>
+                                <th class="py-3.5 px-4 text-right">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="timeoff-tbody" class="divide-y divide-slate-800/80"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- VIEW: TIMESHEETS -->
+            <section id="view-timesheets" class="view-section space-y-6">
+                <div class="flex flex-wrap justify-between items-center gap-4">
+                    <div>
+                        <h3 class="text-base font-extrabold text-white uppercase">Weekly Labor Report</h3>
+                        <div class="flex items-center gap-3 mt-2">
+                            <button onclick="changeTimesheetWeek(-1)" class="p-1.5 bg-slate-800 hover:bg-slate-700 rounded-lg border border-slate-700"><i class="ph ph-caret-left text-base"></i></button>
+                            <span id="timesheet-week-label" class="text-xs font-bold text-blue-300 bg-slate-900 border border-slate-700 px-3 py-1.5 rounded-lg">Week of ...</span>
+                            <button onclick="changeTimesheetWeek(1)" class="p-1.5 bg-slate-800 hover:bg-slate-700 rounded-lg border border-slate-700"><i class="ph ph-caret-right text-base"></i></button>
+                        </div>
+                    </div>
+                    <button onclick="fetchTimesheets()" class="bg-slate-800 hover:bg-slate-700 text-white px-4 py-2.5 rounded-xl font-bold text-xs uppercase border border-slate-700 flex items-center gap-2 transition-colors">
+                        <i class="ph ph-arrows-clockwise text-base"></i> Refresh
+                    </button>
+                </div>
+                
+                <div class="bg-slate-900/85 rounded-2xl shadow-xl border border-slate-800 overflow-hidden">
+                    <table class="w-full text-left border-collapse text-sm">
+                        <thead class="bg-slate-950/90 border-b border-slate-800 text-xs uppercase text-slate-400">
+                            <tr>
+                                <th class="py-3.5 px-4">Employee</th>
+                                <th class="py-3.5 px-4">Total Hours</th>
+                                <th class="py-3.5 px-4 text-right">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="timesheets-tbody" class="divide-y divide-slate-800/80"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- VIEW: SCHEDULES -->
+            <section id="view-schedules" class="view-section">
+                <div class="flex flex-col lg:flex-row gap-6">
+                    <div class="w-full lg:w-1/3 bg-slate-900/85 rounded-2xl shadow-xl border border-slate-800 p-6 h-fit space-y-4">
+                        <h3 class="text-base font-extrabold text-white uppercase border-b border-slate-800 pb-3">Assign Shift</h3>
+                        <div class="space-y-3">
+                            <div>
+                                <label class="block text-xs font-bold uppercase text-slate-400 mb-1">Employee</label>
+                                <select id="sched-user" class="w-full px-3 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white outline-none focus:border-blue-500"></select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold uppercase text-slate-400 mb-1">Date</label>
+                                <input type="date" id="sched-date" class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white outline-none focus:border-blue-500">
+                            </div>
+                            <div class="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-xs font-bold uppercase text-slate-400 mb-1">Start Time</label>
+                                    <input type="time" id="sched-start" class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white outline-none focus:border-blue-500">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold uppercase text-slate-400 mb-1">End Time</label>
+                                    <input type="time" id="sched-end" class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white outline-none focus:border-blue-500">
+                                </div>
+                            </div>
+                            <button onclick="saveSchedule()" class="w-full bg-blue-600 hover:bg-blue-500 text-white px-4 py-3 rounded-xl font-extrabold text-xs uppercase tracking-wider transition-colors shadow-lg mt-2">
+                                Add to Schedule
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="schedule-calendar-container" class="w-full lg:w-2/3 bg-slate-900/85 rounded-2xl shadow-xl border border-slate-800 flex flex-col h-[600px] overflow-hidden">
+                        <div class="p-4 border-b border-slate-800 flex flex-wrap justify-between items-center gap-3 bg-slate-950/70">
+                            <h3 class="text-sm font-extrabold text-white uppercase">Weekly Calendar</h3>
+                            <div class="flex items-center gap-2.5">
+                                <button onclick="window.print()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-1.5 rounded-lg font-bold text-xs border border-slate-700 flex items-center gap-1.5 no-print">
+                                    <i class="ph ph-printer text-base text-amber-400"></i> Print
+                                </button>
+                                <button onclick="changeScheduleWeek(-1)" class="p-1.5 bg-slate-800 hover:bg-slate-700 rounded-lg border border-slate-700"><i class="ph ph-caret-left text-base"></i></button>
+                                <span id="schedule-week-label" class="text-xs font-bold text-blue-300 bg-slate-900 border border-slate-700 px-3 py-1.5 rounded-lg">Week of ...</span>
+                                <button onclick="changeScheduleWeek(1)" class="p-1.5 bg-slate-800 hover:bg-slate-700 rounded-lg border border-slate-700"><i class="ph ph-caret-right text-base"></i></button>
+                            </div>
+                        </div>
+                        
+                        <div class="grid grid-cols-7 bg-slate-950 border-b border-slate-800 text-center" id="calendar-headers"></div>
+                        <div class="grid grid-cols-7 flex-1 overflow-y-auto bg-slate-950/40 divide-x divide-slate-800" id="calendar-body"></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- VIEW: DISCOUNTS -->
+            <section id="view-discounts" class="view-section">
+                <div class="flex flex-col lg:flex-row gap-6">
+                    <div class="w-full lg:w-1/3 bg-slate-900/85 rounded-2xl shadow-xl border border-slate-800 p-6 h-fit space-y-4">
+                        <h3 class="text-base font-extrabold text-white uppercase border-b border-slate-800 pb-3">Create Promo Code</h3>
+                        <div class="space-y-3">
+                            <div>
+                                <label class="block text-xs font-bold uppercase text-slate-400 mb-1">Promo Code</label>
+                                <input type="text" id="disc-code" placeholder="e.g. WELCOME10" class="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-sm text-blue-400 uppercase font-mono focus:border-blue-500 outline-none">
+                            </div>
+                            <div class="flex gap-3">
+                                <div class="flex-1">
+                                    <label class="block text-xs font-bold uppercase text-slate-400 mb-1">Type</label>
+                                    <select id="disc-type" class="w-full px-3 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white focus:border-blue-500 outline-none">
+                                        <option value="percent">Percent (%)</option>
+                                        <option value="flat">Flat ($)</option>
+                                        <option value="free_shipping">Free Shipping</option>
+                                    </select>
+                                </div>
+                                <div class="w-28">
+                                    <label class="block text-xs font-bold uppercase text-slate-400 mb-1">Value</label>
+                                    <input type="number" id="disc-value" step="0.01" placeholder="10" class="w-full px-3 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white focus:border-blue-500 outline-none">
+                                </div>
+                            </div>
+                            <div class="flex gap-3">
+                                <div class="flex-1">
+                                    <label class="block text-xs font-bold uppercase text-slate-400 mb-1">Min Subtotal ($)</label>
+                                    <input type="number" id="disc-min-sub" step="0.01" value="0" class="w-full px-3 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white focus:border-blue-500 outline-none">
+                                </div>
+                                <div class="flex-1">
+                                    <label class="block text-xs font-bold uppercase text-slate-400 mb-1">Min Items</label>
+                                    <input type="number" id="disc-min-items" value="0" class="w-full px-3 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white focus:border-blue-500 outline-none">
+                                </div>
+                            </div>
+                            <div class="flex gap-3">
+                                <div class="flex-1">
+                                    <label class="block text-xs font-bold uppercase text-slate-400 mb-1">Expires</label>
+                                    <input type="date" id="disc-expires" class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white focus:border-blue-500 outline-none">
+                                </div>
+                                <div class="w-28">
+                                    <label class="block text-xs font-bold uppercase text-slate-400 mb-1">Max Uses</label>
+                                    <input type="number" id="disc-max-uses" placeholder="∞" class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white focus:border-blue-500 outline-none">
+                                </div>
+                            </div>
+                            <button onclick="saveDiscount()" class="w-full bg-blue-600 hover:bg-blue-500 text-white py-3 rounded-xl font-extrabold text-xs uppercase tracking-wider transition-colors shadow-lg">
+                                Save Promo Code
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="flex-1 bg-slate-900/85 rounded-2xl shadow-xl border border-slate-800 overflow-hidden h-fit">
+                        <table class="w-full text-left border-collapse text-sm">
+                            <thead class="bg-slate-950/90 border-b border-slate-800 text-xs uppercase text-slate-400">
+                                <tr>
+                                    <th class="py-3.5 px-4">Code</th>
+                                    <th class="py-3.5 px-4">Offer</th>
+                                    <th class="py-3.5 px-4">Rules</th>
+                                    <th class="py-3.5 px-4 text-center">Uses</th>
+                                    <th class="py-3.5 px-4 text-right">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="discounts-tbody" class="divide-y divide-slate-800/80"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- VIEW: REPORTS -->
+            <section id="view-reports" class="view-section">
+                <div class="max-w-4xl mx-auto bg-slate-900/85 rounded-2xl shadow-xl border border-slate-800 p-6 space-y-6">
+                    <h3 class="text-base font-extrabold text-white uppercase border-b border-slate-800 pb-3">Generate Analytics & Z-Reports</h3>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+                        <div>
+                            <label class="block text-xs font-bold uppercase text-slate-400 mb-1.5">Report Type</label>
+                            <select id="report-type" class="w-full px-3 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white focus:border-blue-500 outline-none">
+                                <option value="eod">End of Day (Z-Report) & Drawer Reconcile</option>
+                                <option value="reorder">Reorder Stock Projections</option>
+                                <option value="hourly">Hourly Sales Velocity</option>
+                                <option value="inventory">Export Inventory CSV</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold uppercase text-slate-400 mb-1.5">Sales Start Date</label>
+                            <input type="date" id="report-start" class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white focus:border-blue-500 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold uppercase text-slate-400 mb-1.5">Sales End Date</label>
+                            <input type="date" id="report-end" class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white focus:border-blue-500 outline-none">
+                        </div>
+                    </div>
+
+                    <div class="flex justify-end border-t border-slate-800 pt-5">
+                        <button onclick="runReport()" class="bg-blue-600 hover:bg-blue-500 text-white px-7 py-3 rounded-xl font-extrabold text-xs uppercase tracking-wider shadow-lg transition-colors flex items-center gap-2">
+                            <i class="ph ph-printer text-lg"></i> Generate & Print / Export
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Full Page Report Print Area -->
+            <div id="print-report-area" class="hidden no-print"></div>
+
+        </div>
+
+        <!-- AUDIT WIZARD FULLSCREEN OVERLAY -->
+        <div id="audit-wizard" class="absolute inset-0 bg-[#05001F] z-30 hidden flex-col">
+            <header class="bg-slate-950 border-b border-blue-900/50 text-white p-4 flex justify-between items-center shadow-lg flex-shrink-0">
+                <div>
+                    <h2 class="text-lg font-extrabold text-blue-400 uppercase">Inventory Audit Workflow</h2>
+                    <p class="text-xs text-slate-400" id="audit-subtitle">Step 1: Sales Floor</p>
+                </div>
+                <button onclick="cancelAudit()" class="text-slate-300 hover:text-white transition-colors bg-slate-800 hover:bg-red-950 border border-slate-700 px-3.5 py-2 rounded-xl text-xs font-bold uppercase flex items-center gap-1.5">
+                    <i class="ph ph-x text-base"></i> Cancel Audit
+                </button>
+            </header>
+            
+            <div class="flex-1 overflow-hidden flex flex-col md:flex-row">
+                <div class="w-full md:w-1/3 bg-slate-900/90 border-r border-slate-800 p-6 flex flex-col" id="audit-scan-area">
+                    <h3 class="text-base font-extrabold text-white uppercase mb-1" id="audit-scan-title">Scan Floor Items</h3>
+                    <p class="text-xs text-slate-400 mb-5">Scan barcode or type SKU and press Enter.</p>
+                    <input type="text" id="audit-scanner-input" class="w-full px-4 py-3.5 text-xl bg-slate-950 border-2 border-slate-700 rounded-xl focus:outline-none focus:border-blue-500 text-emerald-400 uppercase font-mono mb-4 text-center tracking-widest" placeholder="SCAN BARCODE...">
+                    
+                    <div class="mt-auto pt-5 border-t border-slate-800">
+                        <button id="audit-next-btn" class="w-full bg-blue-600 hover:bg-blue-500 text-white py-3.5 rounded-xl font-extrabold text-xs uppercase tracking-wider shadow-lg transition-colors flex justify-center items-center gap-2">
+                            Proceed to Next Step <i class="ph ph-arrow-right text-base"></i>
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="flex-1 p-6 overflow-y-auto" id="audit-list-area">
+                    <div class="bg-slate-900/85 border border-slate-800 rounded-2xl shadow-xl overflow-hidden">
+                        <table class="w-full text-left border-collapse text-sm">
+                            <thead class="bg-slate-950 border-b border-slate-800 text-xs uppercase text-slate-400" id="audit-table-head"></thead>
+                            <tbody id="audit-tbody" class="divide-y divide-slate-800/80"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- MODALS & OVERLAYS -->
+    <div id="modal-backdrop" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-40 hidden flex items-center justify-center p-4">
+        
+        <!-- Inventory Modal -->
+        <div id="inventory-modal" class="modal-content hidden bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl w-full max-w-md overflow-hidden">
+            <div class="p-5 border-b border-slate-800 flex justify-between items-center bg-slate-950/60">
+                <h3 id="inv-modal-title" class="font-extrabold text-base text-white uppercase">Add Inventory Item</h3>
+                <button onclick="closeModals()" class="text-slate-400 hover:text-white"><i class="ph ph-x text-xl"></i></button>
+            </div>
+            <div class="p-5 space-y-3.5 max-h-[75vh] overflow-y-auto text-xs">
+                <div>
+                    <label class="block font-bold uppercase text-slate-400 mb-1">SKU / Barcode</label>
+                    <input type="text" id="inv-form-sku" class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-emerald-400 focus:border-blue-500 outline-none uppercase font-mono">
+                </div>
+                <div>
+                    <label class="block font-bold uppercase text-slate-400 mb-1">Item Name</label>
+                    <input type="text" id="inv-form-name" class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-white focus:border-blue-500 outline-none">
+                </div>
+                <div>
+                    <label class="block font-bold uppercase text-slate-400 mb-1">Image URL</label>
+                    <input type="url" id="inv-form-image" placeholder="https://..." class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-blue-300 focus:border-blue-500 outline-none">
+                </div>
+                <div>
+                    <label class="block font-bold uppercase text-slate-400 mb-1">Category</label>
+                    <input type="text" id="inv-form-category" list="category-suggestions" placeholder="e.g. Cutlery, Stickers, Apparel" class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-white focus:border-blue-500 outline-none">
+                    <datalist id="category-suggestions"></datalist>
+                </div>
+                <div>
+                    <label class="block font-bold uppercase text-slate-400 mb-1">Product Description</label>
+                    <textarea id="inv-form-description" rows="2" placeholder="Short description shown on the storefront..." class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-white focus:border-blue-500 outline-none"></textarea>
+                </div>
+                <div class="flex gap-3">
+                    <div class="flex-1">
+                        <label class="block font-bold uppercase text-slate-400 mb-1">Price ($)</label>
+                        <input type="number" step="0.01" id="inv-form-price" class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-white focus:border-blue-500 outline-none text-right">
+                    </div>
+                    <div class="flex-1">
+                        <label class="block font-bold uppercase text-slate-400 mb-1">Modular Location</label>
+                        <input type="text" id="inv-form-location" placeholder="e.g. PEG-A • P1-H01" class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-emerald-300 focus:border-blue-500 outline-none uppercase">
+                    </div>
+                </div>
+                <div class="flex gap-3">
+                    <div class="flex-1">
+                        <label class="block font-bold uppercase text-slate-400 mb-1">Floor Stock</label>
+                        <input type="number" id="inv-form-floor" class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-white focus:border-blue-500 outline-none text-right">
+                    </div>
+                    <div class="flex-1">
+                        <label class="block font-bold uppercase text-slate-400 mb-1">Backroom Stock</label>
+                        <input type="number" id="inv-form-backroom" class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-white focus:border-blue-500 outline-none text-right">
+                    </div>
+                </div>
+            </div>
+            <div class="p-4 border-t border-slate-800 bg-slate-950/60 flex justify-end gap-2">
+                <button onclick="closeModals()" class="px-4 py-2 text-slate-300 font-bold text-xs uppercase bg-slate-800 hover:bg-slate-700 rounded-xl">Cancel</button>
+                <button onclick="saveInventory()" class="px-5 py-2 bg-blue-600 text-white font-extrabold text-xs uppercase hover:bg-blue-500 rounded-xl">Save Item</button>
+            </div>
+        </div>
+
+        <!-- User Modal -->
+        <!-- Expanded Employee Personal & Access Modal -->
+        <div id="user-modal" class="modal-content hidden bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl w-full max-w-2xl overflow-hidden">
+            <div class="p-5 border-b border-slate-800 flex justify-between items-center bg-slate-950/60">
+                <h3 id="user-modal-title" class="font-extrabold text-base text-white uppercase">Employee Personal & System Record</h3>
+                <button onclick="closeModals()" class="text-slate-400 hover:text-white"><i class="ph ph-x text-xl"></i></button>
+            </div>
+            <div class="p-5 space-y-4 max-h-[78vh] overflow-y-auto text-xs">
+                <input type="hidden" id="user-form-id">
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div>
+                        <label class="block font-bold uppercase text-slate-400 mb-1">Full Legal Name *</label>
+                        <input type="text" id="user-form-legal-name" class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-white focus:border-blue-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block font-bold uppercase text-slate-400 mb-1">Preferred Name (Badge / POS)</label>
+                        <input type="text" id="user-form-preferred-name" placeholder="Leave blank to use Legal Name" class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-white focus:border-blue-500 outline-none">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                    <div>
+                        <label class="block font-bold uppercase text-slate-400 mb-1">Date of Birth</label>
+                        <input type="date" id="user-form-dob" class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-white focus:border-blue-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block font-bold uppercase text-slate-400 mb-1">Driver's License / ID #</label>
+                        <input type="text" id="user-form-dln" placeholder="e.g. NJ D1234..." class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-emerald-300 uppercase font-mono focus:border-blue-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block font-bold uppercase text-slate-400 mb-1">Hire Date</label>
+                        <input type="date" id="user-form-hire-date" class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-white focus:border-blue-500 outline-none">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div>
+                        <label class="block font-bold uppercase text-slate-400 mb-1">Phone Number</label>
+                        <input type="tel" id="user-form-phone" class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-white outline-none focus:border-blue-500">
+                    </div>
+                    <div>
+                        <label class="block font-bold uppercase text-slate-400 mb-1">Email Address</label>
+                        <input type="email" id="user-form-email" class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-white outline-none focus:border-blue-500">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block font-bold uppercase text-slate-400 mb-1">Full Residential Address</label>
+                    <input type="text" id="user-form-address" placeholder="Street, City, State, ZIP" class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-white outline-none focus:border-blue-500">
+                </div>
+
+                <div>
+                    <label class="block font-bold uppercase text-slate-400 mb-1">Emergency Contact (Name & Phone)</label>
+                    <input type="text" id="user-form-emergency" class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-white outline-none focus:border-blue-500">
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-2 border-t border-slate-800">
+                    <div>
+                        <label class="block font-bold uppercase text-slate-400 mb-1">Department / Role *</label>
+                        <select id="user-form-dept" class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-white focus:border-blue-500 outline-none">
+                            <option value="Cashier">Cashier</option>
+                            <option value="Stocker">Stocker</option>
+                            <option value="Manager">Manager</option>
+                            <option value="Admin">Admin (Full Root Access)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block font-bold uppercase text-slate-400 mb-1">System PIN *</label>
+                        <input type="text" id="user-form-pin" maxlength="8" class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-emerald-400 focus:border-blue-500 outline-none tracking-widest text-center text-base font-mono">
+                    </div>
+                </div>
+            </div>
+            <div class="p-4 border-t border-slate-800 bg-slate-950/60 flex justify-end gap-2">
+                <button onclick="closeModals()" class="px-4 py-2 text-slate-300 font-bold text-xs uppercase bg-slate-800 hover:bg-slate-700 rounded-xl">Cancel</button>
+                <button onclick="saveUser()" class="px-5 py-2 bg-blue-600 text-white font-extrabold text-xs uppercase hover:bg-blue-500 rounded-xl">Save Employee Record</button>
+            </div>
+        </div>
+
+        <!-- Time Off Review Modal -->
+        <div id="timeoff-modal" class="modal-content hidden bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl w-full max-w-md overflow-hidden">
+            <div class="p-5 border-b border-slate-800 flex justify-between items-center bg-slate-950/60">
+                <h3 class="font-extrabold text-base text-white uppercase">Review PTO Request</h3>
+                <button onclick="closeModals()" class="text-slate-400 hover:text-white"><i class="ph ph-x text-xl"></i></button>
+            </div>
+            <div class="p-5 space-y-4 text-xs">
+                <input type="hidden" id="review-request-id">
+                <input type="hidden" id="review-request-status">
+                <div id="review-request-details" class="text-slate-200 bg-slate-950 p-3.5 rounded-xl border border-slate-800 leading-relaxed"></div>
+                <div>
+                    <label class="block font-bold uppercase text-slate-400 mb-1">Manager Comment (Required if Denying)</label>
+                    <textarea id="review-comment" rows="3" placeholder="Add a note for the employee..." class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-white outline-none focus:border-blue-500"></textarea>
+                </div>
+            </div>
+            <div class="p-4 border-t border-slate-800 bg-slate-950/60 flex justify-end gap-2">
+                <button onclick="closeModals()" class="px-4 py-2 text-slate-300 font-bold text-xs uppercase bg-slate-800 rounded-xl">Cancel</button>
+                <button id="btn-submit-review" onclick="submitTimeOffReview()" class="px-5 py-2 text-white font-extrabold text-xs uppercase rounded-xl">Submit</button>
+            </div>
+        </div>
+
+        <!-- Timesheet Print Modal -->
+        <div id="timesheet-modal" class="modal-content hidden bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl w-full max-w-2xl overflow-hidden">
+            <div class="p-5 border-b border-slate-800 flex justify-between items-center bg-slate-950/60 no-print">
+                <h3 class="font-extrabold text-base text-white uppercase">Review Timesheet</h3>
+                <div class="flex gap-2">
+                    <button onclick="window.print()" class="text-blue-400 hover:bg-slate-800 p-2 rounded-lg" title="Print"><i class="ph ph-printer text-xl"></i></button>
+                    <button onclick="closeModals()" class="text-slate-400 hover:text-white p-2"><i class="ph ph-x text-xl"></i></button>
+                </div>
+            </div>
+            <div class="p-6 overflow-y-auto max-h-[65vh] bg-white text-black" id="print-timesheet-area">
+                <div class="text-center border-b border-slate-300 pb-4 mb-4">
+                    <h2 class="text-xl font-bold uppercase mb-1" id="ts-modal-name">Employee Name</h2>
+                    <p class="text-slate-600 text-xs" id="ts-modal-week">Week of ...</p>
+                </div>
+                <table class="w-full text-left border-collapse mb-4 text-xs">
+                    <thead class="bg-slate-100 border-b border-slate-300">
+                        <tr>
+                            <th class="py-2 px-3">Date</th>
+                            <th class="py-2 px-3">Clock In</th>
+                            <th class="py-2 px-3">Clock Out</th>
+                            <th class="py-2 px-3 text-right">Hours</th>
+                        </tr>
+                    </thead>
+                    <tbody id="ts-modal-tbody" class="divide-y divide-slate-200"></tbody>
+                </table>
+                <div class="flex justify-between items-center font-bold text-base border-t border-slate-300 pt-3">
+                    <span>Total Weekly Hours:</span>
+                    <span id="ts-modal-total">0.00</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Timesheet Edit Modal -->
+        <div id="timesheet-edit-modal" class="modal-content hidden bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl w-full max-w-md overflow-hidden z-[60]">
+            <div class="p-5 border-b border-slate-800 flex justify-between items-center bg-slate-950/60">
+                <h3 class="font-extrabold text-base text-white uppercase">Edit Timesheet Punch</h3>
+                <button onclick="closeEditTimesheetModal()" class="text-slate-400 hover:text-white"><i class="ph ph-x text-xl"></i></button>
+            </div>
+            <div class="p-5 space-y-3.5 text-xs">
+                <input type="hidden" id="edit-ts-id">
+                <input type="hidden" id="edit-ts-uid">
+                <input type="hidden" id="edit-ts-name">
+                <div>
+                    <label class="block font-bold uppercase text-slate-400 mb-1">Clock In Time</label>
+                    <input type="datetime-local" id="edit-ts-in" class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-white outline-none focus:border-blue-500">
+                </div>
+                <div>
+                    <label class="block font-bold uppercase text-slate-400 mb-1">Clock Out Time</label>
+                    <input type="datetime-local" id="edit-ts-out" class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-white outline-none focus:border-blue-500">
+                </div>
+                <div>
+                    <label class="block font-bold uppercase text-slate-400 mb-1">Admin Override Note (Required)</label>
+                    <textarea id="edit-ts-reason" rows="2" class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-white outline-none focus:border-blue-500" placeholder="e.g. Forgot to clock out"></textarea>
+                </div>
+                <div class="pt-3 border-t border-slate-800 flex justify-end gap-2">
+                    <button onclick="closeEditTimesheetModal()" class="px-4 py-2 text-slate-300 font-bold uppercase bg-slate-800 rounded-xl">Cancel</button>
+                    <button onclick="saveTimesheetEdit()" class="px-5 py-2 text-white font-extrabold uppercase rounded-xl bg-blue-600 hover:bg-blue-500">Save Override</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ID Print Modal -->
+        <div id="id-modal" class="modal-content hidden bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden">
+            <div class="p-4 border-b border-slate-800 flex justify-between items-center bg-slate-950/60 no-print">
+                <h3 class="font-extrabold text-base text-white uppercase">Employee ID Card</h3>
+                <div class="flex gap-2">
+                    <button onclick="window.print()" class="text-blue-400 hover:bg-slate-800 p-2 rounded-lg" title="Print"><i class="ph ph-printer text-xl"></i></button>
+                    <button onclick="closeModals()" class="text-slate-400 hover:text-white p-2"><i class="ph ph-x text-xl"></i></button>
+                </div>
+            </div>
+            <div id="print-id-area" class="p-6 bg-white text-black">
+                <div class="text-center border-b border-dashed border-slate-400 pb-4 mb-4">
+                    <h2 class="text-xl font-bold uppercase mb-1">Employee Access</h2>
+                    <p class="text-sm opacity-75">Chaotic Commissary</p>
+                </div>
+                <div class="mb-6 text-center">
+                    <div id="id-name" class="text-2xl font-bold mb-1"></div>
+                    <div id="id-dept" class="text-sm uppercase tracking-widest font-bold"></div>
+                </div>
+                <div class="text-center mb-6 flex justify-center">
+                    <svg id="id-barcode"></svg>
+                </div>
+                <div class="text-center font-mono text-xs text-slate-500 border-t border-dashed border-slate-400 pt-4">
+                    <span id="id-date"></span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Receipt Print Modal -->
+        <div id="receipt-modal" class="modal-content hidden bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden">
+            <div class="p-4 border-b border-slate-800 flex justify-between items-center bg-slate-950/60 no-print">
+                <h3 class="font-extrabold text-base text-white uppercase">Receipt Details</h3>
+                <div class="flex gap-2">
+                    <button onclick="window.print()" class="text-blue-400 hover:bg-slate-800 p-2 rounded-lg" title="Print"><i class="ph ph-printer text-xl"></i></button>
+                    <button onclick="closeModals()" class="text-slate-400 hover:text-white p-2"><i class="ph ph-x text-xl"></i></button>
+                </div>
+            </div>
+            <div id="print-area" class="p-6 bg-white text-black">
+                <div class="text-center border-b border-dashed border-slate-400 pb-4 mb-4">
+                    <img src="receiptLogo.png" alt="Logo" class="w-40 mx-auto mb-3 grayscale contrast-125">
+                    <p class="text-sm opacity-75">Thank you for your purchase!</p>
+                </div>
+                <div class="mb-4 text-xs font-mono flex flex-col gap-1">
+                    <div class="flex justify-between"><span>Date:</span> <span id="print-date"></span></div>
+                    <div class="flex justify-between"><span>Order:</span> <span id="print-id"></span></div>
+                    <div class="flex justify-between"><span>Type:</span> <span id="print-type" class="font-bold"></span></div>
+                </div>
+                <div id="print-items" class="border-y border-dashed border-slate-400 py-4 mb-4 text-xs font-mono space-y-2"></div>
+                <div class="flex flex-col gap-1 text-xs font-mono border-b border-dashed border-slate-400 pb-4 mb-4">
+                    <div class="flex justify-between font-bold text-base">
+                        <span>TOTAL:</span>
+                        <span id="print-total"></span>
+                    </div>
+                </div>
+                <div id="print-payments" class="text-xs font-mono text-slate-700 space-y-1 mb-6"></div>
+                <div class="text-center font-mono text-xs opacity-60">* * * END OF RECEIPT * * *</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Global Toast Notification -->
+    <div id="toast" class="fixed bottom-6 left-1/2 bg-slate-800 text-white px-6 py-3 rounded-xl shadow-2xl text-sm font-bold z-50 flex items-center gap-3 border border-slate-700">
+        <i id="toast-icon" class="ph ph-info text-lg"></i>
+        <span id="toast-msg">Message</span>
+    </div>
+
+    <!-- Firebase SDK Imports -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, doc, getDocs, setDoc, deleteDoc, getDoc, serverTimestamp, updateDoc, writeBatch, query, where } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-pos-app';
+        const firebaseConfig = {
+            apiKey: "AIzaSyDuFg74Dvh8FydVdnvKlhShWTHq7SZASC0",
+            authDomain: "chaotic-commissary.firebaseapp.com",
+            projectId: "chaotic-commissary",
+            storageBucket: "chaotic-commissary.firebasestorage.app",
+            messagingSenderId: "282428310882",
+            appId: "1:282428310882:web:226ebc367cc69c296cd83b",
+            measurementId: "G-9S32HHN1Y2"
+        };
+        const customAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        const inventoryRef = collection(db, 'artifacts', appId, 'public', 'data', 'inventory');
+        const accountsRef = collection(db, 'artifacts', appId, 'public', 'data', 'accounts');
+        const receiptsRef = collection(db, 'artifacts', appId, 'public', 'data', 'receipts');
+        const timeoffRef = collection(db, 'artifacts', appId, 'public', 'data', 'timeoff');
+        const timesheetsRef = collection(db, 'artifacts', appId, 'public', 'data', 'timesheets');
+        const schedulesRef = collection(db, 'artifacts', appId, 'public', 'data', 'schedules');
+        const discountsRef = collection(db, 'artifacts', appId, 'public', 'data', 'discounts');
+
+        let currentAdmin = null;
+        let state = {
+            inventory: [],
+            users: [],
+            receipts: [],
+            timeoff: [],
+            schedules: [],
+            currentReturnReceipt: null,
+            returnSelections: new Set(),
+            audit: { active: false, step: 1, floorCounts: {}, storageCounts: {} },
+            bundleDraft: [],
+            discounts: []
+        };
+
+        window.showToast = (message, type = 'info') => {
+            const toast = document.getElementById('toast');
+            const icon = document.getElementById('toast-icon');
+            document.getElementById('toast-msg').textContent = message;
+            
+            if (type === 'error') {
+                toast.className = 'fixed bottom-6 left-1/2 bg-red-600 text-white px-6 py-3 rounded-xl shadow-2xl text-sm font-bold z-50 flex items-center gap-3 border border-red-500';
+                icon.className = 'ph ph-warning-circle text-lg';
+            } else if (type === 'success') {
+                toast.className = 'fixed bottom-6 left-1/2 bg-emerald-600 text-white px-6 py-3 rounded-xl shadow-2xl text-sm font-bold z-50 flex items-center gap-3 border border-emerald-500';
+                icon.className = 'ph ph-check-circle text-lg';
+            } else {
+                toast.className = 'fixed bottom-6 left-1/2 bg-slate-800 text-white px-6 py-3 rounded-xl shadow-2xl text-sm font-bold z-50 flex items-center gap-3 border border-slate-700';
+                icon.className = 'ph ph-info text-lg';
+            }
+
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 3000);
+        };
+
+        const formatMoney = (amt) => `$${(parseFloat(amt) || 0).toFixed(2)}`;
+
+        async function initApp() {
+            try {
+                if (customAuthToken) await signInWithCustomToken(auth, customAuthToken);
+                else await signInAnonymously(auth);
+                const pinInput = document.getElementById('admin-pin-input');
+                if (pinInput) pinInput.focus();
+            } catch (error) {
+                console.error("Init Error:", error);
+                showToast("Failed to connect to database.", "error");
+            }
+        }
+
+        // STRICT ADMIN-ONLY PIN GATE
+        document.getElementById('admin-pin-input').addEventListener('keydown', async (e) => {
+            if (e.key !== 'Enter') return;
+            const pinInput = e.target;
+            const pin = pinInput.value.trim();
+            if (!pin) return;
+
+            pinInput.disabled = true;
+            showToast("Verifying Admin credentials...", "info");
+
+            try {
+                const snapshot = await getDocs(accountsRef);
+                let validAccount = null;
+
+                snapshot.forEach(d => {
+                    const data = d.data();
+                    if (data.pin === pin) validAccount = { id: d.id, ...data };
+                });
+
+                if (snapshot.empty && pin === '1234') {
+                    const newAdmin = { name: "System Admin", department: "Admin", pin: "1234" };
+                    await setDoc(doc(accountsRef, "admin-user"), newAdmin);
+                    validAccount = { id: "admin-user", ...newAdmin };
+                }
+
+                if (validAccount) {
+                    const dept = (validAccount.department || '').toLowerCase();
+                    if (dept === 'admin') {
+                        currentAdmin = validAccount;
+                        document.getElementById('admin-operator-badge').textContent = `${validAccount.name} • ADMIN`;
+
+                        const lockScreen = document.getElementById('admin-lock-screen');
+                        lockScreen.classList.add('opacity-0', 'pointer-events-none');
+                        setTimeout(() => lockScreen.style.display = 'none', 300);
+                        
+                        showToast(`Admin Unlocked: ${validAccount.name}`, "success");
+                        await fetchInventory();
+                        window.switchView('inventory');
+                    } else {
+                        showToast("Access Denied: Strict Admin role required. Use Manager portals for daily ops.", "error");
+                        pinInput.value = '';
+                    }
+                } else {
+                    showToast("Invalid PIN.", "error");
+                    pinInput.value = '';
+                }
+            } catch (err) {
+                console.error("Login Error:", err);
+                showToast("Database error during login.", "error");
+            } finally {
+                pinInput.disabled = false;
+                if (!currentAdmin) setTimeout(() => pinInput.focus(), 10);
+            }
+        });
+
+        window.lockAdmin = () => {
+            currentAdmin = null;
+            const lockScreen = document.getElementById('admin-lock-screen');
+            lockScreen.style.display = 'flex';
+            lockScreen.classList.remove('opacity-0', 'pointer-events-none');
+            const pinInput = document.getElementById('admin-pin-input');
+            pinInput.value = '';
+            pinInput.focus();
+            showToast("Admin Console Locked", "info");
+        };
+
+        window.switchView = async (viewId) => {
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.classList.remove('bg-blue-600', 'text-white');
+                btn.classList.add('hover:bg-slate-900', 'hover:text-white');
+            });
+            const activeBtn = document.getElementById(`nav-${viewId}`);
+            activeBtn.classList.remove('hover:bg-slate-900');
+            activeBtn.classList.add('bg-blue-600', 'text-white');
+
+            const titles = {
+                'inventory': 'Inventory & Audit Management',
+                'users': 'Employee Access & Role Directory',
+                'receipts': 'Transaction & Order Ledger',
+                'returns': 'Process Return / Refund',
+                'pullsheet': 'Backroom Runner Pull-Sheets',
+                'bundles': 'Virtual Bundle Builder',
+                'pricing': 'Quick-Toggle Event Pricing',
+                'reports': 'Analytics & End-of-Day Z-Reports',
+                'timeoff': 'Time Off Requests & Approvals',
+                'timesheets': 'Weekly Labor Timesheets',
+                'schedules': 'Staff Scheduling Calendar',
+                'discounts': 'Promotional Discount Codes'
+            };
+            document.getElementById('view-title').textContent = titles[viewId] || 'Admin Console';
+
+            document.querySelectorAll('.view-section').forEach(sec => sec.classList.remove('active'));
+            document.getElementById(`view-${viewId}`).classList.add('active');
+
+            if (viewId === 'inventory' && state.inventory.length === 0) await fetchInventory();
+            if (viewId === 'users' && state.users.length === 0) await fetchUsers();
+            if (viewId === 'receipts' && state.receipts.length === 0) await fetchReceipts();
+            if (viewId === 'pullsheet') {
+                if (state.inventory.length === 0) await fetchInventory();
+                renderPullSheet();
+            }
+            if (viewId === 'bundles') {
+                if (state.inventory.length === 0) await fetchInventory();
+                renderBundleInventoryPicker();
+            }
+            if (viewId === 'pricing') {
+                if (state.inventory.length === 0) await fetchInventory();
+                renderPricingList();
+            }
+            if (viewId === 'timeoff') await fetchTimeOffRequests();
+            if (viewId === 'timesheets') {
+                if (state.users.length === 0) await fetchUsers();
+                await fetchTimesheets();
+            }
+            if (viewId === 'schedules') {
+                if (state.users.length === 0) await fetchUsers();
+                await fetchSchedules();
+            }
+            if (viewId === 'discounts') await fetchDiscounts();
+        };
+
+        window.openModal = (modalId) => {
+            document.getElementById('modal-backdrop').classList.remove('hidden');
+            document.querySelectorAll('.modal-content').forEach(m => m.classList.add('hidden'));
+            document.getElementById(modalId).classList.remove('hidden');
+            const firstInput = document.getElementById(modalId).querySelector('input');
+            if (firstInput) setTimeout(() => firstInput.focus(), 50);
+        };
+
+        window.closeModals = () => {
+            document.getElementById('modal-backdrop').classList.add('hidden');
+            ['inv-form-sku', 'inv-form-name', 'inv-form-image', 'inv-form-price', 'inv-form-location', 'inv-form-floor', 'inv-form-backroom',
+            'user-form-id', 'user-form-name', 'user-form-pin', 'user-form-phone', 'user-form-email', 'inv-form-category', 'inv-form-description',
+            'user-form-legal-name', 'user-form-preferred-name', 'user-form-dob', 'user-form-dln', 'user-form-hire-date', 'user-form-address', 
+            'user-form-emergency'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.value = '';
+            });
+            document.getElementById('inv-form-sku').disabled = false;
+        };
+
+        // --- INVENTORY LOGIC ---
+        async function fetchInventory() {
+            try {
+                const snapshot = await getDocs(inventoryRef);
+                state.inventory = [];
+                snapshot.forEach(d => {
+                    const data = d.data();
+                    state.inventory.push({ id: d.id, stock: 0, ...data });
+                });
+                const searchInput = document.getElementById('search-inventory');
+                renderInventory(searchInput ? searchInput.value : '');
+            } catch (e) {
+                showToast("Failed to fetch inventory", "error");
+            }
+        }
+
+        function renderInventory(filterStr = '') {
+            const tbody = document.getElementById('inventory-tbody');
+            tbody.innerHTML = '';
+            const q = filterStr.toLowerCase();
+            
+            const filtered = state.inventory.filter(i => 
+                (i.sku && i.sku.toLowerCase().includes(q)) || 
+                (i.name && i.name.toLowerCase().includes(q)) ||
+                (i.location && i.location.toLowerCase().includes(q))
+            );
+
+            filtered.forEach(item => {
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-slate-800/40 transition-colors";
+                tr.innerHTML = `
+                    <td class="py-3 px-4 font-mono text-xs text-blue-400">${item.sku}</td>
+                    <td class="py-3 px-4 font-bold text-white">${item.name}</td>
+                    <td class="py-3 px-4 text-emerald-400 font-bold">${formatMoney(item.price)}</td>
+                    <td class="py-3 px-4 text-center font-extrabold text-white">${item.floorStock || 0}</td>
+                    <td class="py-3 px-4 text-center font-bold text-slate-300">${item.backroomStock || 0}</td>
+                    <td class="py-3 px-4 text-xs text-amber-300 font-mono uppercase">${item.location || 'UNASSIGNED'}</td>
+                    <td class="py-3 px-4 text-right space-x-1">
+                        <button onclick="editInventory('${item.sku}')" class="text-blue-400 hover:bg-slate-800 p-2 rounded-lg transition-colors" title="Edit"><i class="ph ph-pencil-simple"></i></button>
+                        <button onclick="deleteInventory('${item.sku}')" class="text-red-400 hover:bg-red-950 p-2 rounded-lg transition-colors" title="Delete"><i class="ph ph-trash"></i></button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        document.getElementById('search-inventory').addEventListener('input', (e) => renderInventory(e.target.value));
+
+        window.saveInventory = async () => {
+            if (!currentAdmin) return;
+            const sku = document.getElementById('inv-form-sku').value.trim().toUpperCase();
+            const name = document.getElementById('inv-form-name').value.trim();
+            const price = parseFloat(document.getElementById('inv-form-price').value);
+            const location = document.getElementById('inv-form-location').value.trim().toUpperCase();
+            const floorStock = parseInt(document.getElementById('inv-form-floor').value) || 0;
+            const backroomStock = parseInt(document.getElementById('inv-form-backroom').value) || 0;
+            const imageUrl = document.getElementById('inv-form-image').value.trim();
+            const category = document.getElementById('inv-form-category').value.trim();
+            const description = document.getElementById('inv-form-description').value.trim();
+
+            if (!sku || !name || isNaN(price) || !category || !description) {
+                showToast("Please fill all required fields.", "error");
+                return;
+            }
+
+            const itemData = {
+                sku, name, price, location, floorStock, backroomStock,
+                stock: floorStock + backroomStock,
+                imageUrl, category, description,
+                updatedAt: serverTimestamp()
+            };
+
+            try {
+                await setDoc(doc(inventoryRef, sku), itemData, { merge: true });
+                const idx = state.inventory.findIndex(i => i.sku === sku);
+                if (idx > -1) state.inventory[idx] = { id: sku, ...state.inventory[idx], ...itemData };
+                else state.inventory.push({ id: sku, ...itemData });
+                
+                renderInventory(document.getElementById('search-inventory').value);
+                closeModals();
+                showToast(`Saved ${name}`, "success");
+            } catch (e) {
+                showToast("Error saving item.", "error");
+            }
+        };
+
+        window.editInventory = (sku) => {
+            const item = state.inventory.find(i => i.sku === sku);
+            if (!item) return;
+            
+            document.getElementById('inv-modal-title').textContent = "Edit Inventory Item";
+            const skuInput = document.getElementById('inv-form-sku');
+            skuInput.value = item.sku;
+            skuInput.disabled = true;
+            document.getElementById('inv-form-name').value = item.name;
+            document.getElementById('inv-form-image').value = item.imageUrl || '';
+            document.getElementById('inv-form-price').value = item.price;
+            document.getElementById('inv-form-location').value = item.location || '';
+            document.getElementById('inv-form-floor').value = item.floorStock || 0;
+            document.getElementById('inv-form-backroom').value = item.backroomStock || 0;
+            document.getElementById('inv-form-category').value = item.category || '';
+            document.getElementById('inv-form-description').value = item.description || '';
+            openModal('inventory-modal');
+        };
+
+        window.deleteInventory = async (sku) => {
+            if (!currentAdmin) return;
+            if (!confirm(`Permanently delete SKU ${sku} from database?`)) return;
+            try {
+                await deleteDoc(doc(inventoryRef, sku));
+                state.inventory = state.inventory.filter(i => i.sku !== sku);
+                renderInventory(document.getElementById('search-inventory').value);
+                showToast("Item deleted", "success");
+            } catch (e) {
+                showToast("Failed to delete", "error");
+            }
+        };
+
+        // --- USERS LOGIC ---
+        async function fetchUsers() {
+            try {
+                const snapshot = await getDocs(accountsRef);
+                state.users = [];
+                snapshot.forEach(d => state.users.push({ id: d.id, ...d.data() }));
+                renderUsers();
+            } catch (e) {
+                showToast("Failed to fetch users", "error");
+            }
+        }
+
+        function renderUsers() {
+            const grid = document.getElementById('users-grid');
+            grid.innerHTML = '';
+            
+            state.users.forEach(user => {
+                const deptColor = user.department === 'Admin' ? 'bg-red-950 text-red-300 border-red-700' :
+                                  user.department === 'Manager' ? 'bg-amber-950 text-amber-300 border-amber-700' :
+                                  'bg-blue-950 text-blue-300 border-blue-700';
+
+                const displayName = user.preferredName || user.name || user.legalName || 'Staff';
+                const hasSeparateLegal = user.legalName && user.legalName !== displayName;
+                                  
+                const card = document.createElement('div');
+                card.className = "bg-slate-900/85 p-5 rounded-2xl border border-slate-800 shadow-lg flex flex-col justify-between relative group";
+                card.innerHTML = `
+                    <div class="absolute top-4 right-4 flex gap-1">
+                        <button onclick="printUserId('${user.id}')" class="text-slate-300 hover:bg-slate-800 p-1.5 rounded-lg" title="Print ID"><i class="ph ph-printer"></i></button>
+                        <button onclick="editUser('${user.id}')" class="text-blue-400 hover:bg-slate-800 p-1.5 rounded-lg" title="Edit Full Profile"><i class="ph ph-pencil-simple"></i></button>
+                        <button onclick="deleteUser('${user.id}')" class="text-red-400 hover:bg-red-950 p-1.5 rounded-lg" title="Delete"><i class="ph ph-trash"></i></button>
+                    </div>
+                    <div>
+                        <div class="w-11 h-11 rounded-xl bg-slate-950 flex items-center justify-center mb-3 border border-slate-800">
+                            <i class="ph-fill ph-user text-xl text-blue-400"></i>
+                        </div>
+                        <h4 class="font-extrabold text-white text-base pr-20">${displayName}</h4>
+                        ${hasSeparateLegal ? `<div class="text-[11px] text-slate-400">Legal: ${user.legalName}</div>` : ''}
+                        <div class="mt-2 flex flex-wrap items-center gap-2">
+                            <span class="px-2.5 py-0.5 rounded text-[10px] font-extrabold uppercase border ${deptColor}">${user.department || 'Staff'}</span>
+                            <span class="text-xs text-slate-400 font-mono flex items-center gap-1"><i class="ph-fill ph-lock-key"></i> ${user.pin ? '••••' : 'No PIN'}</span>
+                        </div>
+                    </div>
+                    <div class="mt-4 pt-3 border-t border-slate-800/80 space-y-1 text-[11px] text-slate-400">
+                        <div class="truncate"><i class="ph ph-phone text-blue-400 mr-1"></i> ${user.phone || 'No phone'}</div>
+                        <div class="truncate"><i class="ph ph-envelope text-blue-400 mr-1"></i> ${user.email || 'No email'}</div>
+                        <div class="truncate font-mono"><i class="ph ph-identification-card text-emerald-400 mr-1"></i> DLN: ${user.dln || 'Not on file'}</div>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        window.saveUser = async () => {
+            if (!currentAdmin) return;
+            const id = document.getElementById('user-form-id').value || 'user-' + Date.now();
+            const legalName = document.getElementById('user-form-legal-name').value.trim();
+            const preferredName = document.getElementById('user-form-preferred-name').value.trim();
+            const name = preferredName || legalName;
+            const dob = document.getElementById('user-form-dob').value;
+            const dln = document.getElementById('user-form-dln').value.trim().toUpperCase();
+            const hireDate = document.getElementById('user-form-hire-date').value;
+            const phone = document.getElementById('user-form-phone').value.trim();
+            const email = document.getElementById('user-form-email').value.trim();
+            const address = document.getElementById('user-form-address').value.trim();
+            const emergency = document.getElementById('user-form-emergency').value.trim();
+            const department = document.getElementById('user-form-dept').value;
+            const pin = document.getElementById('user-form-pin').value.trim();
+
+            if (!legalName || !pin) {
+                showToast("Legal Name and PIN are required.", "error");
+                return;
+            }
+
+            const userData = {
+                name, legalName, preferredName, dob, dln, hireDate,
+                phone, email, address, emergency, department, pin,
+                updatedAt: serverTimestamp()
+            };
+
+            try {
+                await setDoc(doc(accountsRef, id), userData, { merge: true });
+                const idx = state.users.findIndex(u => u.id === id);
+                if (idx > -1) state.users[idx] = { id, ...state.users[idx], ...userData };
+                else state.users.push({ id, ...userData });
+                
+                renderUsers();
+                closeModals();
+                showToast(`Saved full record for ${name}`, "success");
+            } catch (e) {
+                showToast("Error saving employee", "error");
+            }
+        };
+
+        window.editUser = (id) => {
+            const user = state.users.find(u => u.id === id);
+            if (!user) return;
+            document.getElementById('user-modal-title').textContent = `Edit Employee: ${user.preferredName || user.name}`;
+            document.getElementById('user-form-id').value = user.id;
+            document.getElementById('user-form-legal-name').value = user.legalName || user.name || '';
+            document.getElementById('user-form-preferred-name').value = user.preferredName || '';
+            document.getElementById('user-form-dob').value = user.dob || '';
+            document.getElementById('user-form-dln').value = user.dln || '';
+            document.getElementById('user-form-hire-date').value = user.hireDate || '';
+            document.getElementById('user-form-phone').value = user.phone || '';
+            document.getElementById('user-form-email').value = user.email || '';
+            document.getElementById('user-form-address').value = user.address || '';
+            document.getElementById('user-form-emergency').value = user.emergency || '';
+            document.getElementById('user-form-dept').value = user.department || 'Cashier';
+            document.getElementById('user-form-pin').value = user.pin || '';
+            openModal('user-modal');
+        };
+
+        window.deleteUser = async (id) => {
+            if (!currentAdmin) return;
+            if (!confirm("Remove this employee account?")) return;
+            try {
+                await deleteDoc(doc(accountsRef, id));
+                state.users = state.users.filter(u => u.id !== id);
+                renderUsers();
+                showToast("Employee removed", "success");
+            } catch (e) {
+                showToast("Failed to delete", "error");
+            }
+        };
+
+        window.printUserId = (id) => {
+            const user = state.users.find(u => u.id === id);
+            if (!user) return;
+            document.getElementById('id-name').textContent = user.name;
+            document.getElementById('id-dept').textContent = user.department || 'Staff';
+            document.getElementById('id-date').textContent = "Generated: " + new Date().toLocaleString();
+            JsBarcode("#id-barcode", user.pin, { format: "CODE128", width: 2.5, height: 60, displayValue: true, fontSize: 18, margin: 0 });
+            openModal('id-modal');
+        };
+
+        // --- TIME OFF LOGIC ---
+        async function fetchTimeOffRequests() {
+            try {
+                const snapshot = await getDocs(timeoffRef);
+                state.timeoff = [];
+                snapshot.forEach(d => state.timeoff.push({ id: d.id, ...d.data() }));
+                state.timeoff.sort((a, b) => {
+                    if (a.status === 'Pending' && b.status !== 'Pending') return -1;
+                    if (a.status !== 'Pending' && b.status === 'Pending') return 1;
+                    return new Date(b.submittedAt || 0) - new Date(a.submittedAt || 0);
+                });
+                renderTimeOff();
+            } catch (e) {
+                showToast("Failed to fetch time off requests", "error");
+            }
+        }
+
+        function renderTimeOff() {
+            const tbody = document.getElementById('timeoff-tbody');
+            tbody.innerHTML = '';
+            if (state.timeoff.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-slate-500">No time off requests found.</td></tr>`;
+                return;
+            }
+
+            state.timeoff.forEach(req => {
+                const statusColor = req.status === 'Approved' ? 'bg-emerald-950 text-emerald-300 border-emerald-700' : 
+                                    req.status === 'Denied' ? 'bg-red-950 text-red-300 border-red-700' : 
+                                    'bg-amber-950 text-amber-300 border-amber-700';
+                const actions = req.status === 'Pending'
+                    ? `<button onclick="openReviewModal('${req.id}', 'Approved')" class="text-emerald-400 hover:bg-slate-800 p-1.5 rounded-lg" title="Approve"><i class="ph ph-check-circle text-xl"></i></button>
+                       <button onclick="openReviewModal('${req.id}', 'Denied')" class="text-red-400 hover:bg-slate-800 p-1.5 rounded-lg" title="Deny"><i class="ph ph-x-circle text-xl"></i></button>`
+                    : `<span class="text-xs text-slate-500 italic">Reviewed</span>`;
+
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-slate-800/40";
+                tr.innerHTML = `
+                    <td class="py-3 px-4 font-bold text-white">${req.name || 'Unknown'}</td>
+                    <td class="py-3 px-4 text-xs text-slate-300">${req.startDate} to ${req.endDate}</td>
+                    <td class="py-3 px-4 text-xs text-slate-300">${req.reason}</td>
+                    <td class="py-3 px-4">
+                        <span class="px-2 py-0.5 rounded border text-[10px] font-extrabold uppercase ${statusColor}">${req.status}</span>
+                        ${req.managerComment ? `<div class="text-[11px] text-slate-400 mt-1">Note: ${req.managerComment}</div>` : ''}
+                    </td>
+                    <td class="py-3 px-4 text-right space-x-1">${actions}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        window.openReviewModal = (id, newStatus) => {
+            const req = state.timeoff.find(r => r.id === id);
+            if (!req) return;
+            document.getElementById('review-request-id').value = req.id;
+            document.getElementById('review-request-status').value = newStatus;
+            document.getElementById('review-request-details').innerHTML = `<strong>Employee:</strong> ${req.name}<br><strong>Dates:</strong> ${req.startDate} to ${req.endDate}<br><strong>Reason:</strong> ${req.reason}`;
+            const btn = document.getElementById('btn-submit-review');
+            btn.className = newStatus === 'Approved' ? "px-5 py-2 text-white font-extrabold text-xs uppercase rounded-xl bg-emerald-600 hover:bg-emerald-500" : "px-5 py-2 text-white font-extrabold text-xs uppercase rounded-xl bg-red-600 hover:bg-red-500";
+            btn.textContent = newStatus === 'Approved' ? "Approve Request" : "Deny Request";
+            openModal('timeoff-modal');
+        };
+
+        window.submitTimeOffReview = async () => {
+            const id = document.getElementById('review-request-id').value;
+            const status = document.getElementById('review-request-status').value;
+            const comment = document.getElementById('review-comment').value.trim();
+            if (status === 'Denied' && !comment) return showToast("A comment is required when denying.", "error");
+            try {
+                await updateDoc(doc(timeoffRef, id), { status, managerComment: comment, reviewedAt: new Date().toISOString() });
+                const req = state.timeoff.find(r => r.id === id);
+                if (req) { req.status = status; req.managerComment = comment; }
+                renderTimeOff();
+                closeModals();
+                showToast(`Request ${status}`, "success");
+            } catch (e) {
+                showToast("Failed to update request", "error");
+            }
+        };
+
+        // --- TIMESHEETS LOGIC ---
+        let currentTsWeekStart = new Date();
+        const currentDay = currentTsWeekStart.getDay();
+        currentTsWeekStart.setDate(currentTsWeekStart.getDate() - currentDay + (currentDay === 0 ? -6 : 1));
+        currentTsWeekStart.setHours(0, 0, 0, 0);
+        window.tempTimesheetData = {};
+
+        window.changeTimesheetWeek = (offset) => {
+            currentTsWeekStart.setDate(currentTsWeekStart.getDate() + (offset * 7));
+            fetchTimesheets();
+        };
+
+        window.fetchTimesheets = async () => {
+            const endOfWeek = new Date(currentTsWeekStart);
+            endOfWeek.setDate(endOfWeek.getDate() + 6);
+            endOfWeek.setHours(23, 59, 59, 999);
+            document.getElementById('timesheet-week-label').textContent = `${currentTsWeekStart.toLocaleDateString()} - ${endOfWeek.toLocaleDateString()}`;
+
+            try {
+                const snapshot = await getDocs(timesheetsRef);
+                const allSheets = [];
+                snapshot.forEach(d => allSheets.push({ id: d.id, ...d.data() }));
+                const weeklySheets = allSheets.filter(t => t.clockIn && new Date(t.clockIn) >= currentTsWeekStart && new Date(t.clockIn) <= endOfWeek);
+
+                const userTotals = {};
+                state.users.forEach(u => userTotals[u.id] = { name: u.name, hours: 0, shifts: [] });
+                weeklySheets.forEach(t => {
+                    if (!userTotals[t.userId]) userTotals[t.userId] = { name: t.name || 'Unknown', hours: 0, shifts: [] };
+                    const duration = ((t.clockOut ? new Date(t.clockOut) : new Date()) - new Date(t.clockIn)) / (1000 * 60 * 60);
+                    userTotals[t.userId].hours += duration;
+                    userTotals[t.userId].shifts.push({ ...t, duration });
+                });
+
+                const tbody = document.getElementById('timesheets-tbody');
+                tbody.innerHTML = '';
+                window.tempTimesheetData = {};
+                Object.keys(userTotals).forEach(uId => {
+                    const data = userTotals[uId];
+                    if (data.shifts.length === 0) return;
+                    window.tempTimesheetData[uId] = data.shifts;
+                    tbody.innerHTML += `
+                        <tr class="hover:bg-slate-800/40">
+                            <td class="py-3 px-4 font-bold text-white">${data.name}</td>
+                            <td class="py-3 px-4 text-emerald-400 font-extrabold">${data.hours.toFixed(2)} hrs</td>
+                            <td class="py-3 px-4 text-right">
+                                <button onclick="viewTimesheetDetail('${uId}', '${data.name.replace(/'/g, "\\'")}')" class="bg-blue-600/20 text-blue-300 border border-blue-500/50 hover:bg-blue-600 hover:text-white px-3 py-1.5 rounded-lg text-xs font-bold">View Details</button>
+                            </td>
+                        </tr>`;
+                });
+                if (!tbody.innerHTML) tbody.innerHTML = `<tr><td colspan="3" class="py-8 text-center text-slate-500">No labor records for this week.</td></tr>`;
+            } catch (e) {
+                showToast("Failed to fetch timesheets", "error");
+            }
+        };
+
+        window.viewTimesheetDetail = (uId, name) => {
+            const shifts = window.tempTimesheetData[uId];
+            if (!shifts) return;
+            document.getElementById('ts-modal-name').textContent = name;
+            const endOfWeek = new Date(currentTsWeekStart);
+            endOfWeek.setDate(endOfWeek.getDate() + 6);
+            document.getElementById('ts-modal-week').textContent = `Week of ${currentTsWeekStart.toLocaleDateString()} - ${endOfWeek.toLocaleDateString()}`;
+            const tbody = document.getElementById('ts-modal-tbody');
+            tbody.innerHTML = '';
+            let total = 0;
+            shifts.sort((a, b) => new Date(a.clockIn) - new Date(b.clockIn)).forEach(s => {
+                total += s.duration;
+                const inTime = new Date(s.clockIn);
+                const outTime = s.clockOut ? new Date(s.clockOut) : null;
+                tbody.innerHTML += `
+                    <tr class="group">
+                        <td class="py-2 px-3 font-medium">${inTime.toLocaleDateString()}</td>
+                        <td class="py-2 px-3">${inTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</td>
+                        <td class="py-2 px-3">${outTime ? outTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '<span class="text-emerald-600 font-bold">Active</span>'}</td>
+                        <td class="py-2 px-3 text-right font-bold flex justify-end items-center gap-2">
+                            ${s.duration.toFixed(2)}
+                            <button onclick="openEditTimesheet('${s.id}', '${uId}')" class="text-slate-400 hover:text-blue-600 no-print" title="Override"><i class="ph ph-pencil-simple"></i></button>
+                        </td>
+                    </tr>
+                    ${s.managerComment ? `<tr class="bg-amber-50 text-[11px] text-amber-900"><td colspan="4" class="px-3 py-1 italic"><strong>Override Note:</strong> ${s.managerComment}</td></tr>` : ''}`;
+            });
+            document.getElementById('ts-modal-total').textContent = total.toFixed(2) + ' hrs';
+            openModal('timesheet-modal');
+        };
+
+        window.openEditTimesheet = (shiftId, uId) => {
+            const shift = window.tempTimesheetData[uId].find(s => s.id === shiftId);
+            if (!shift) return;
+            document.getElementById('edit-ts-id').value = shift.id;
+            document.getElementById('edit-ts-uid').value = uId;
+            document.getElementById('edit-ts-name').value = document.getElementById('ts-modal-name').textContent;
+            const fmt = (iso) => { if (!iso) return ''; const d = new Date(iso); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
+            document.getElementById('edit-ts-in').value = fmt(shift.clockIn);
+            document.getElementById('edit-ts-out').value = fmt(shift.clockOut);
+            document.getElementById('edit-ts-reason').value = shift.managerComment || '';
+            document.getElementById('timesheet-modal').classList.add('hidden');
+            document.getElementById('timesheet-edit-modal').classList.remove('hidden');
+        };
+
+        window.closeEditTimesheetModal = () => {
+            document.getElementById('timesheet-edit-modal').classList.add('hidden');
+            document.getElementById('timesheet-modal').classList.remove('hidden');
+        };
+
+        window.saveTimesheetEdit = async () => {
+            const id = document.getElementById('edit-ts-id').value;
+            const uId = document.getElementById('edit-ts-uid').value;
+            const name = document.getElementById('edit-ts-name').value;
+            const inVal = document.getElementById('edit-ts-in').value;
+            const outVal = document.getElementById('edit-ts-out').value;
+            const reason = document.getElementById('edit-ts-reason').value.trim();
+            if (!inVal || !reason) return showToast("Clock-in time and override note required.", "error");
+            try {
+                await updateDoc(doc(timesheetsRef, id), { clockIn: new Date(inVal).toISOString(), clockOut: outVal ? new Date(outVal).toISOString() : null, managerComment: reason, overrideTimestamp: new Date().toISOString() });
+                showToast("Timesheet updated.", "success");
+                closeEditTimesheetModal();
+                await fetchTimesheets();
+                viewTimesheetDetail(uId, name);
+            } catch (e) {
+                showToast("Error saving timesheet.", "error");
+            }
+        };
+
+        // --- SCHEDULES LOGIC ---
+        let currentSchedWeekStart = new Date();
+        const schedDay = currentSchedWeekStart.getDay();
+        currentSchedWeekStart.setDate(currentSchedWeekStart.getDate() - schedDay + (schedDay === 0 ? -6 : 1));
+        currentSchedWeekStart.setHours(0, 0, 0, 0);
+        window.copiedShift = null;
+
+        window.changeScheduleWeek = (offset) => {
+            currentSchedWeekStart.setDate(currentSchedWeekStart.getDate() + (offset * 7));
+            renderSchedules();
+        };
+
+        window.fetchSchedules = async () => {
+            try {
+                const snapshot = await getDocs(schedulesRef);
+                state.schedules = [];
+                snapshot.forEach(d => state.schedules.push({ id: d.id, ...d.data() }));
+                const select = document.getElementById('sched-user');
+                const prev = select.value;
+                select.innerHTML = '<option value="">Select Employee...</option>' + state.users.map(u => `<option value="${u.id}">${u.name}</option>`).join('');
+                if (prev) select.value = prev;
+                renderSchedules();
+            } catch (e) {
+                showToast("Failed to load schedules", "error");
+            }
+        };
+
+        window.renderSchedules = () => {
+            const endOfWeek = new Date(currentSchedWeekStart);
+            endOfWeek.setDate(endOfWeek.getDate() + 6);
+            document.getElementById('schedule-week-label').textContent = `${currentSchedWeekStart.toLocaleDateString()} - ${endOfWeek.toLocaleDateString()}`;
+            const headers = document.getElementById('calendar-headers');
+            const body = document.getElementById('calendar-body');
+            headers.innerHTML = '';
+            body.innerHTML = '';
+
+            const fmtTime = (t24) => { if (!t24) return ''; const [h, m] = t24.split(':'); const d = new Date(); d.setHours(h, m); return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); };
+
+            for (let i = 0; i < 7; i++) {
+                const dayObj = new Date(currentSchedWeekStart);
+                dayObj.setDate(dayObj.getDate() + i);
+                const dateStr = `${dayObj.getFullYear()}-${String(dayObj.getMonth() + 1).padStart(2, '0')}-${String(dayObj.getDate()).padStart(2, '0')}`;
+
+                const th = document.createElement('div');
+                th.className = "py-2 text-xs font-bold text-slate-300 flex flex-col justify-center items-center h-16";
+                th.innerHTML = `
+                    <span>${dayObj.toLocaleDateString([], { weekday: 'short' })}</span>
+                    <span class="text-[11px] text-slate-500">${dayObj.toLocaleDateString([], { month: 'numeric', day: 'numeric' })}</span>
+                    <button onclick="pasteShift('${dateStr}')" class="text-[10px] text-blue-400 hover:bg-slate-800 px-1.5 py-0.5 rounded mt-0.5 ${window.copiedShift ? 'opacity-100' : 'opacity-0 pointer-events-none'}">Paste</button>`;
+                headers.appendChild(th);
+
+                const col = document.createElement('div');
+                col.className = "min-h-[450px] p-2 flex flex-col gap-2 hover:bg-blue-950/20";
+                col.ondragover = (e) => e.preventDefault();
+                col.ondrop = (e) => dropShift(e, dateStr);
+
+                state.schedules.filter(s => s.date === dateStr).sort((a, b) => a.shiftStart.localeCompare(b.shiftStart)).forEach(shift => {
+                    const card = document.createElement('div');
+                    card.className = "bg-slate-900 p-2 rounded-xl border border-slate-700 text-[11px] cursor-grab hover:border-blue-500 group relative";
+                    card.draggable = true;
+                    card.ondragstart = (e) => { e.dataTransfer.setData("text/plain", shift.id); };
+                    card.innerHTML = `
+                        <div class="font-extrabold text-white truncate">${shift.name}</div>
+                        <div class="text-emerald-400">${fmtTime(shift.shiftStart)}</div>
+                        <div class="text-emerald-400">${fmtTime(shift.shiftEnd)}</div>
+                        <div class="absolute top-1 right-1 opacity-0 group-hover:opacity-100 flex flex-col gap-1 bg-slate-950 p-1 rounded border border-slate-800">
+                            <button onclick="copyShift('${shift.id}')" class="text-blue-400 p-0.5" title="Copy"><i class="ph ph-copy"></i></button>
+                            <button onclick="deleteSchedule('${shift.id}')" class="text-red-400 p-0.5" title="Delete"><i class="ph ph-trash"></i></button>
+                        </div>`;
+                    col.appendChild(card);
+                });
+                body.appendChild(col);
+            }
+        };
+
+        window.dropShift = async (e, targetDateStr) => {
+            e.preventDefault();
+            const shiftId = e.dataTransfer.getData("text/plain");
+            const shift = state.schedules.find(s => s.id === shiftId);
+            if (!shift || shift.date === targetDateStr) return;
+            await updateDoc(doc(schedulesRef, shiftId), { date: targetDateStr });
+            shift.date = targetDateStr;
+            renderSchedules();
+        };
+
+        window.copyShift = (id) => { const s = state.schedules.find(x => x.id === id); if (s) { window.copiedShift = { ...s }; renderSchedules(); showToast(`Copied ${s.name}'s shift`); } };
+        window.pasteShift = async (dateStr) => {
+            if (!window.copiedShift) return;
+            const newShift = { userId: window.copiedShift.userId, name: window.copiedShift.name, date: dateStr, shiftStart: window.copiedShift.shiftStart, shiftEnd: window.copiedShift.shiftEnd, createdAt: new Date().toISOString() };
+            const newRef = doc(schedulesRef);
+            await setDoc(newRef, newShift);
+            state.schedules.push({ id: newRef.id, ...newShift });
+            renderSchedules();
+            showToast("Shift pasted", "success");
+        };
+
+        window.saveSchedule = async () => {
+            const userId = document.getElementById('sched-user').value;
+            const date = document.getElementById('sched-date').value;
+            const shiftStart = document.getElementById('sched-start').value;
+            const shiftEnd = document.getElementById('sched-end').value;
+            if (!userId || !date || !shiftStart || !shiftEnd) return showToast("All shift fields are required.", "error");
+            const user = state.users.find(u => u.id === userId);
+            if (!user) return;
+            const shiftData = { userId: user.id, name: user.name, date, shiftStart, shiftEnd, createdAt: new Date().toISOString() };
+            const newRef = doc(schedulesRef);
+            await setDoc(newRef, shiftData);
+            state.schedules.push({ id: newRef.id, ...shiftData });
+            document.getElementById('sched-date').value = '';
+            renderSchedules();
+            showToast("Shift scheduled", "success");
+        };
+
+        window.deleteSchedule = async (id) => {
+            if (!confirm("Delete this shift?")) return;
+            await deleteDoc(doc(schedulesRef, id));
+            state.schedules = state.schedules.filter(s => s.id !== id);
+            renderSchedules();
+        };
+
+        // --- PULL-SHEET LOGIC ---
+        window.renderPullSheet = () => {
+            const tbody = document.getElementById('pullsheet-tbody');
+            tbody.innerHTML = '';
+            const needsRestock = state.inventory.filter(i => (i.floorStock || 0) <= 10 && (i.backroomStock || 0) > 0);
+            needsRestock.sort((a, b) => (a.location || '').localeCompare(b.location || ''));
+
+            if (needsRestock.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-slate-500">All floor stock levels are healthy!</td></tr>`;
+                return;
+            }
+
+            needsRestock.forEach(item => {
+                tbody.innerHTML += `
+                    <tr class="hover:bg-slate-800/40">
+                        <td class="py-3 px-4 text-xs font-extrabold text-amber-300 uppercase">${item.location || 'UNASSIGNED'}</td>
+                        <td class="py-3 px-4 font-bold text-white">${item.name}<div class="font-mono text-[11px] text-slate-400">${item.sku}</div></td>
+                        <td class="py-3 px-4 text-center"><span class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-red-950 text-red-400 border border-red-700 font-extrabold">${item.floorStock || 0}</span></td>
+                        <td class="py-3 px-4 text-center font-bold text-slate-300">${item.backroomStock || 0}</td>
+                        <td class="py-3 px-4 text-right space-x-1">
+                            <button onclick="transferStock('${item.sku}', 1)" class="bg-slate-800 hover:bg-slate-700 text-slate-200 px-2.5 py-1.5 rounded-lg text-xs font-bold border border-slate-700">+1</button>
+                            <button onclick="transferStock('${item.sku}', 5)" class="bg-slate-800 hover:bg-slate-700 text-slate-200 px-2.5 py-1.5 rounded-lg text-xs font-bold border border-slate-700">+5</button>
+                            <button onclick="transferStock('${item.sku}', 'ALL')" class="bg-emerald-700 hover:bg-emerald-600 text-white px-2.5 py-1.5 rounded-lg text-xs font-bold">All</button>
+                        </td>
+                    </tr>`;
+            });
+        };
+
+        window.transferStock = async (sku, amount) => {
+            const item = state.inventory.find(i => i.sku === sku);
+            if (!item) return;
+            const qty = amount === 'ALL' ? item.backroomStock : Math.min(amount, item.backroomStock);
+            if (qty <= 0) return;
+            const newFloor = (item.floorStock || 0) + qty;
+            const newBackroom = (item.backroomStock || 0) - qty;
+            await updateDoc(doc(inventoryRef, sku), { floorStock: newFloor, backroomStock: newBackroom });
+            item.floorStock = newFloor;
+            item.backroomStock = newBackroom;
+            renderPullSheet();
+            showToast(`Moved ${qty}× ${item.name} to floor`, "success");
+        };
+
+        // --- DISCOUNTS LOGIC ---
+        async function fetchDiscounts() {
+            const snapshot = await getDocs(discountsRef);
+            state.discounts = [];
+            snapshot.forEach(d => state.discounts.push({ id: d.id, ...d.data() }));
+            renderDiscounts();
+        }
+
+        function renderDiscounts() {
+            const tbody = document.getElementById('discounts-tbody');
+            tbody.innerHTML = '';
+            if (state.discounts.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-slate-500">No promo codes created yet.</td></tr>`;
+                return;
+            }
+            state.discounts.forEach(d => {
+                const offer = d.type === 'percent' ? `${d.value}% OFF` : d.type === 'flat' ? `$${parseFloat(d.value).toFixed(2)} OFF` : 'FREE SHIPPING';
+                const rules = [];
+                if (d.minSubtotal > 0) rules.push(`Min $${d.minSubtotal}`);
+                if (d.minItems > 0) rules.push(`${d.minItems}+ items`);
+                if (d.expiresAt) rules.push(`Exp ${d.expiresAt}`);
+                tbody.innerHTML += `
+                    <tr class="hover:bg-slate-800/40">
+                        <td class="py-3 px-4"><span class="font-mono font-extrabold text-white">${d.code}</span> <span class="ml-1.5 px-2 py-0.5 rounded border text-[10px] font-bold ${d.active ? 'bg-emerald-950 text-emerald-300 border-emerald-700' : 'bg-slate-800 text-slate-400 border-slate-700'}">${d.active ? 'ACTIVE' : 'PAUSED'}</span></td>
+                        <td class="py-3 px-4 font-bold text-blue-400 text-xs">${offer}</td>
+                        <td class="py-3 px-4 text-xs text-slate-400">${rules.length ? rules.join(' • ') : 'No minimums'}</td>
+                        <td class="py-3 px-4 text-center font-mono text-xs">${d.uses || 0}${d.maxUses ? '/' + d.maxUses : ''}</td>
+                        <td class="py-3 px-4 text-right space-x-1">
+                            <button onclick="toggleDiscount('${d.code}', ${!d.active})" class="bg-slate-800 hover:bg-slate-700 text-slate-200 px-2.5 py-1 rounded-lg text-xs font-bold border border-slate-700">${d.active ? 'Pause' : 'Enable'}</button>
+                            <button onclick="deleteDiscount('${d.code}')" class="text-red-400 hover:bg-red-950 p-1.5 rounded-lg"><i class="ph ph-trash"></i></button>
+                        </td>
+                    </tr>`;
+            });
+        }
+
+        window.saveDiscount = async () => {
+            const code = document.getElementById('disc-code').value.trim().toUpperCase().replace(/\s+/g, '');
+            const type = document.getElementById('disc-type').value;
+            const value = type === 'free_shipping' ? 0 : parseFloat(document.getElementById('disc-value').value) || 0;
+            const minSubtotal = parseFloat(document.getElementById('disc-min-sub').value) || 0;
+            const minItems = parseInt(document.getElementById('disc-min-items').value) || 0;
+            const expiresAt = document.getElementById('disc-expires').value || null;
+            const maxUses = document.getElementById('disc-max-uses').value ? parseInt(document.getElementById('disc-max-uses').value) : null;
+            if (!code || (type !== 'free_shipping' && value <= 0)) return showToast("Enter a valid code and value.", "error");
+            await setDoc(doc(discountsRef, code), { code, type, value, minSubtotal, minItems, expiresAt, maxUses, active: true, uses: 0 });
+            document.getElementById('disc-code').value = '';
+            document.getElementById('disc-value').value = '';
+            await fetchDiscounts();
+            showToast(`Saved promo ${code}`, "success");
+        };
+
+        window.toggleDiscount = async (code, active) => { await updateDoc(doc(discountsRef, code), { active }); await fetchDiscounts(); };
+        window.deleteDiscount = async (code) => { if (confirm(`Delete promo ${code}?`)) { await deleteDoc(doc(discountsRef, code)); await fetchDiscounts(); } };
+
+        // --- RECEIPTS & RETURNS LOGIC ---
+        async function fetchReceipts() {
+            const snapshot = await getDocs(receiptsRef);
+            state.receipts = [];
+            snapshot.forEach(d => state.receipts.push({ id: d.id, ...d.data() }));
+            state.receipts.sort((a, b) => (b.timestamp?.seconds || 0) - (a.timestamp?.seconds || 0));
+            renderReceipts();
+        }
+
+        function renderReceipts(filterStr = '') {
+            const tbody = document.getElementById('receipts-tbody');
+            tbody.innerHTML = '';
+            state.receipts.filter(r => r.id.toLowerCase().includes(filterStr.toLowerCase())).forEach(r => {
+                const dateStr = r.timestamp ? new Date(r.timestamp.seconds * 1000).toLocaleString() : 'Unknown Date';
+                const isReturn = r.type === 'return';
+                tbody.innerHTML += `
+                    <tr class="hover:bg-slate-800/40">
+                        <td class="py-3 px-4 font-mono text-xs text-blue-400">${r.id}</td>
+                        <td class="py-3 px-4 text-xs text-slate-300">${dateStr}</td>
+                        <td class="py-3 px-4"><span class="px-2 py-0.5 rounded border text-[10px] font-extrabold uppercase ${isReturn ? 'bg-red-950 text-red-300 border-red-700' : 'bg-emerald-950 text-emerald-300 border-emerald-700'}">${(r.type || 'SALE').toUpperCase()}</span></td>
+                        <td class="py-3 px-4 font-extrabold ${isReturn ? 'text-red-400' : 'text-white'}">${isReturn ? '-' : ''}${formatMoney(r.total || 0)}</td>
+                        <td class="py-3 px-4 text-right"><button onclick="viewReceipt('${r.id}')" class="bg-slate-800 hover:bg-blue-600 text-slate-200 hover:text-white px-3 py-1.5 rounded-lg text-xs font-bold border border-slate-700">View / Print</button></td>
+                    </tr>`;
+            });
+        }
+
+        document.getElementById('search-receipts').addEventListener('input', (e) => renderReceipts(e.target.value));
+
+        window.viewReceipt = (id) => {
+            const r = state.receipts.find(x => x.id === id);
+            if (!r) return;
+            document.getElementById('print-date').textContent = r.timestamp ? new Date(r.timestamp.seconds * 1000).toLocaleString() : 'Unknown Date';
+            document.getElementById('print-id').textContent = id;
+            document.getElementById('print-type').textContent = r.type === 'return' ? 'REFUND RECEIPT' : 'SALE RECEIPT';
+            document.getElementById('print-total').textContent = (r.type === 'return' ? '-' : '') + formatMoney(r.total || 0);
+            document.getElementById('print-items').innerHTML = (r.items || []).map(item => `<div class="flex justify-between"><span>${item.name}</span><span>${r.type === 'return' ? '-' : ''}${formatMoney(item.price)}</span></div>`).join('');
+            document.getElementById('print-payments').innerHTML = (r.payments || []).map(p => `<div class="flex justify-between"><span>TENDER: ${p.method} ${p.meta || ''}</span><span>${formatMoney(p.amount)}</span></div>`).join('');
+            openModal('receipt-modal');
+        };
+
+        window.loadReceiptForReturn = async () => {
+            const inputId = document.getElementById('return-receipt-id').value.trim();
+            if (!inputId) return;
+            const docSnap = await getDoc(doc(receiptsRef, inputId));
+            if (!docSnap.exists()) return showToast("Receipt not found.", "error");
+            const rData = docSnap.data();
+            if (rData.type === 'return') return showToast("Cannot return an already processed return.", "error");
+
+            state.currentReturnReceipt = { id: docSnap.id, ...rData };
+            state.returnSelections.clear();
+            document.getElementById('return-details-area').classList.remove('hidden');
+            document.getElementById('ret-orig-id').textContent = docSnap.id;
+            document.getElementById('ret-orig-date').textContent = rData.timestamp ? new Date(rData.timestamp.seconds * 1000).toLocaleString() : '';
+            document.getElementById('ret-orig-total').textContent = formatMoney(rData.total || 0);
+
+            const tbody = document.getElementById('return-items-tbody');
+            tbody.innerHTML = (rData.items || []).map((item, idx) => {
+                const uid = `${item.sku}-${idx}`;
+                return `<tr><td class="py-3 px-6"><input type="checkbox" class="w-4 h-4 accent-blue-500" onchange="toggleReturnItem('${uid}', ${item.price}, this.checked)"></td><td class="py-3 px-6 font-mono text-xs text-slate-400">${item.sku}</td><td class="py-3 px-6 font-bold text-white">${item.name}</td><td class="py-3 px-6 text-right font-bold">${formatMoney(item.price)}</td></tr>`;
+            }).join('');
+            updateReturnTotal();
+        };
+
+        window.toggleReturnItem = (uid, price, checked) => {
+            if (checked) {
+                const idx = parseInt(uid.split('-').pop());
+                state.returnSelections.add({ uniqueId: uid, ...state.currentReturnReceipt.items[idx] });
+            } else {
+                for (const itm of state.returnSelections) if (itm.uniqueId === uid) { state.returnSelections.delete(itm); break; }
+            }
+            updateReturnTotal();
+        };
+
+        function updateReturnTotal() {
+            let total = 0;
+            state.returnSelections.forEach(i => total += i.price);
+            document.getElementById('return-refund-total').textContent = formatMoney(total);
+        }
+
+        window.processReturnTransaction = async () => {
+            if (state.returnSelections.size === 0) return showToast("Select at least one item.", "error");
+            let refundTotal = 0;
+            const returnItems = [];
+            state.returnSelections.forEach(i => { refundTotal += i.price; returnItems.push({ sku: i.sku, name: i.name, price: i.price }); });
+            const newDocRef = doc(receiptsRef);
+            await setDoc(newDocRef, { timestamp: serverTimestamp(), originalReceiptId: state.currentReturnReceipt.id, type: 'return', items: returnItems, total: refundTotal, payments: [{ method: 'REFUND', amount: refundTotal }] });
+            for (const item of returnItems) {
+                const inv = state.inventory.find(i => i.sku === item.sku);
+                if (inv) {
+                    const newFloor = (inv.floorStock || 0) + 1;
+                    await updateDoc(doc(inventoryRef, item.sku), { floorStock: newFloor, stock: (inv.stock || 0) + 1 });
+                    inv.floorStock = newFloor;
+                }
+            }
+            document.getElementById('return-details-area').classList.add('hidden');
+            document.getElementById('return-receipt-id').value = '';
+            await fetchReceipts();
+            viewReceipt(newDocRef.id);
+            showToast("Refund processed!", "success");
+        };
+
+        // --- BUNDLES & PRICING ---
+        document.getElementById('bundle-search').addEventListener('input', (e) => renderBundleInventoryPicker(e.target.value));
+        window.renderBundleInventoryPicker = (filterStr = '') => {
+            const tbody = document.getElementById('bundle-inventory-list');
+            if (!tbody) return;
+            tbody.innerHTML = state.inventory.filter(i => !i.isBundle && ((i.sku || '').toLowerCase().includes(filterStr.toLowerCase()) || (i.name || '').toLowerCase().includes(filterStr.toLowerCase())))
+                .map(item => `<tr><td class="py-2.5 px-4 font-bold text-white">${item.name}</td><td class="py-2.5 px-4 text-right"><button onclick="addToBundleDraft('${item.sku}')" class="bg-blue-600 hover:bg-blue-500 text-white w-7 h-7 rounded-lg font-extrabold">+</button></td></tr>`).join('');
+        };
+
+        window.addToBundleDraft = (sku) => {
+            const item = state.inventory.find(i => i.sku === sku);
+            if (!item) return;
+            const ex = state.bundleDraft.find(b => b.sku === sku);
+            if (ex) ex.qty++; else state.bundleDraft.push({ sku: item.sku, name: item.name, qty: 1 });
+            renderBundleDraftUI();
+        };
+
+        window.removeFromBundleDraft = (sku) => { state.bundleDraft = state.bundleDraft.filter(b => b.sku !== sku); renderBundleDraftUI(); };
+        function renderBundleDraftUI() {
+            const c = document.getElementById('bundle-draft-list');
+            c.innerHTML = state.bundleDraft.length ? state.bundleDraft.map(i => `<div class="flex justify-between items-center bg-slate-950 border border-slate-800 p-2.5 rounded-xl text-xs"><span class="font-bold text-white">${i.qty}× ${i.name}</span><button onclick="removeFromBundleDraft('${i.sku}')" class="text-red-400"><i class="ph ph-x"></i></button></div>`).join('') : '<div class="text-xs text-slate-500 italic">No items added yet.</div>';
+        }
+
+        window.saveBundle = async () => {
+            const name = document.getElementById('bundle-name').value.trim();
+            const price = parseFloat(document.getElementById('bundle-price').value);
+            if (!name || isNaN(price) || state.bundleDraft.length === 0) return showToast("Name, price, and items required.", "error");
+            const bundleSku = 'BNDL-' + Math.floor(1000 + Math.random() * 9000);
+            const bundleData = { sku: bundleSku, name, price, isBundle: true, components: state.bundleDraft, floorStock: 999, backroomStock: 0, location: 'VIRTUAL' };
+            await setDoc(doc(inventoryRef, bundleSku), bundleData);
+            state.inventory.push({ id: bundleSku, ...bundleData });
+            document.getElementById('bundle-name').value = '';
+            document.getElementById('bundle-price').value = '';
+            state.bundleDraft = [];
+            renderBundleDraftUI();
+            renderInventory();
+            showToast(`Created Bundle ${bundleSku}`, "success");
+        };
+
+        window.renderPricingList = () => {
+            const tbody = document.getElementById('pricing-tbody');
+            tbody.innerHTML = state.inventory.map(item => {
+                let regPrice = item.price;
+                let badge = '<span class="text-slate-500 text-xs italic">None</span>';
+                if (item.modifier?.active) {
+                    regPrice = item.modifier.type === 'percent' ? item.price * (1 + item.modifier.value / 100) : item.price + item.modifier.value;
+                    regPrice = Math.max(0, regPrice);
+                    badge = `<span class="px-2 py-0.5 bg-amber-950 text-amber-300 border border-amber-700 rounded text-xs font-bold">${item.modifier.value > 0 ? '+' : ''}${item.modifier.type === 'percent' ? item.modifier.value + '%' : '$' + item.modifier.value.toFixed(2)}</span>`;
+                }
+                return `<tr class="hover:bg-slate-800/40"><td class="py-3 px-4 text-center"><input type="checkbox" class="pricing-checkbox w-4 h-4 accent-blue-500" data-sku="${item.sku}"></td><td class="py-3 px-4"><div class="font-bold text-white">${item.name}</div><div class="font-mono text-xs text-slate-400">${item.sku}</div></td><td class="py-3 px-4 text-slate-300">${formatMoney(item.price)}</td><td class="py-3 px-4">${badge}</td><td class="py-3 px-4 text-right font-extrabold ${item.modifier?.active ? 'text-blue-400' : 'text-white'}">${formatMoney(regPrice)}</td></tr>`;
+            }).join('');
+        };
+
+        window.toggleAllPricing = (cb) => document.querySelectorAll('.pricing-checkbox').forEach(n => n.checked = cb.checked);
+        window.applyPricingModifiers = async () => {
+            const type = document.getElementById('price-mod-type').value;
+            const value = parseFloat(document.getElementById('price-mod-value').value);
+            const boxes = document.querySelectorAll('.pricing-checkbox:checked');
+            if (isNaN(value) || boxes.length === 0) return showToast("Select items and enter value.", "error");
+            const batch = writeBatch(db);
+            boxes.forEach(cb => {
+                const sku = cb.dataset.sku;
+                const mod = { active: true, type, value };
+                batch.update(doc(inventoryRef, sku), { modifier: mod });
+                const itm = state.inventory.find(i => i.sku === sku);
+                if (itm) itm.modifier = mod;
+            });
+            await batch.commit();
+            renderPricingList();
+            showToast(`Updated ${boxes.length} prices atomically`, "success");
+        };
+
+        window.clearPricingModifiers = async () => {
+            const boxes = document.querySelectorAll('.pricing-checkbox:checked');
+            if (boxes.length === 0) return showToast("Select items first.", "error");
+            const batch = writeBatch(db);
+            boxes.forEach(cb => {
+                const sku = cb.dataset.sku;
+                const mod = { active: false, type: 'flat', value: 0 };
+                batch.update(doc(inventoryRef, sku), { modifier: mod });
+                const itm = state.inventory.find(i => i.sku === sku);
+                if (itm) itm.modifier = mod;
+            });
+            await batch.commit();
+            renderPricingList();
+            showToast("Reset selected prices", "success");
+        };
+
+        // --- REPORTS ---
+        window.runReport = async () => {
+            const type = document.getElementById('report-type').value;
+            if (type === 'inventory') { await fetchInventory(); generateInventoryCSV(); return; }
+            const startVal = document.getElementById('report-start').value;
+            const endVal = document.getElementById('report-end').value;
+            if (!startVal || !endVal) return showToast("Select start and end dates.", "error");
+            await fetchReceipts();
+            await fetchInventory();
+            const [sY, sM, sD] = startVal.split('-');
+            const startDate = new Date(sY, sM - 1, sD, 0, 0, 0, 0);
+            const [eY, eM, eD] = endVal.split('-');
+            const endDate = new Date(eY, eM - 1, eD, 23, 59, 59, 999);
+            const diffDays = Math.max(1, Math.ceil(Math.abs(endDate - startDate) / (1000 * 60 * 60 * 24)));
+            if (type === 'reorder') generateReorderReport(startDate, endDate, diffDays);
+            else if (type === 'eod') generateEODReport(startDate, endDate);
+            else if (type === 'hourly') generateHourlyReport(startDate, endDate);
+        };
+
+        function generateReorderReport(startDate, endDate, diffDays) {
+            const salesCounts = {};
+            state.receipts.forEach(r => {
+                if (!r.timestamp || r.type === 'return') return;
+                const d = new Date(r.timestamp.seconds * 1000);
+                if (d >= startDate && d <= endDate) (r.items || []).forEach(i => salesCounts[i.sku] = (salesCounts[i.sku] || 0) + (i.qty || 1));
+            });
+            const rows = state.inventory.filter(i => ((i.floorStock || 0) + (i.backroomStock || 0)) <= 10 && !i.isBundle).map(item => {
+                const stock = (item.floorStock || 0) + (item.backroomStock || 0);
+                const rate = (salesCounts[item.sku] || 0) / diffDays;
+                const oos = rate > 0 ? new Date(Date.now() + (stock / rate) * 86400000).toLocaleDateString() : 'N/A';
+                return `<tr><td style="padding:8px;border-bottom:1px solid #ddd;">${item.sku}</td><td style="padding:8px;border-bottom:1px solid #ddd;">${item.name}</td><td style="padding:8px;border-bottom:1px solid #ddd;text-align:center;">${stock}</td><td style="padding:8px;border-bottom:1px solid #ddd;text-align:center;">${rate.toFixed(1)}/d</td><td style="padding:8px;border-bottom:1px solid #ddd;text-align:right;">${oos}</td></tr>`;
+            }).join('');
+            const pa = document.getElementById('print-report-area');
+            pa.innerHTML = `<div style="padding:30px;font-family:sans-serif;"><h1>Reorder Projections (${startDate.toLocaleDateString()} - ${endDate.toLocaleDateString()})</h1><table style="width:100%;border-collapse:collapse;"><thead><tr style="background:#eee;"><th>SKU</th><th>Item</th><th>Stock</th><th>Velocity</th><th>Est. Empty</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+            pa.classList.remove('hidden'); window.print(); pa.classList.add('hidden');
+        }
+
+        function generateEODReport(startDate, endDate) {
+            let gross = 0, returns = 0, count = 0;
+            const tenders = { CASH: 0, CREDIT: 0, CHECK: 0, PAYPAL: 0, REFUND: 0 };
+            state.receipts.forEach(r => {
+                if (!r.timestamp) return;
+                const d = new Date(r.timestamp.seconds * 1000);
+                if (d >= startDate && d <= endDate) {
+                    count++;
+                    if (r.type === 'return') returns += (r.total || 0); else gross += (r.total || 0);
+                    (r.payments || []).forEach(p => { tenders[p.method] = (tenders[p.method] || 0) + p.amount; });
+                }
+            });
+            const pa = document.getElementById('print-report-area');
+            pa.innerHTML = `<div style="padding:30px;font-family:sans-serif;"><h1>End of Day Z-Report</h1><p>${startDate.toLocaleDateString()} to ${endDate.toLocaleDateString()} • Transactions: ${count}</p><p><strong>Gross Sales:</strong> ${formatMoney(gross)} | <strong>Refunds:</strong> -${formatMoney(returns)} | <strong>Net Sales:</strong> ${formatMoney(gross - returns)}</p><p><strong>Cash:</strong> ${formatMoney(tenders.CASH)} | <strong>Card:</strong> ${formatMoney(tenders.CREDIT)} | <strong>PayPal:</strong> ${formatMoney(tenders.PAYPAL)} | <strong>Check:</strong> ${formatMoney(tenders.CHECK)}</p></div>`;
+            pa.classList.remove('hidden'); window.print(); pa.classList.add('hidden');
+        }
+
+        function generateHourlyReport(startDate, endDate) {
+            const buckets = Array.from({ length: 24 }, () => ({ count: 0, sales: 0 }));
+            state.receipts.forEach(r => {
+                if (!r.timestamp || r.type === 'return') return;
+                const d = new Date(r.timestamp.seconds * 1000);
+                if (d >= startDate && d <= endDate) { buckets[d.getHours()].count++; buckets[d.getHours()].sales += (r.total || 0); }
+            });
+            const rows = buckets.map((b, h) => b.count ? `<tr><td style="padding:8px;border-bottom:1px solid #ddd;">${h}:00</td><td style="padding:8px;border-bottom:1px solid #ddd;text-align:center;">${b.count}</td><td style="padding:8px;border-bottom:1px solid #ddd;text-align:right;">${formatMoney(b.sales)}</td></tr>` : '').join('');
+            const pa = document.getElementById('print-report-area');
+            pa.innerHTML = `<div style="padding:30px;font-family:sans-serif;"><h1>Hourly Sales Velocity</h1><table style="width:100%;border-collapse:collapse;"><thead><tr style="background:#eee;"><th>Hour</th><th>Orders</th><th>Sales</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+            pa.classList.remove('hidden'); window.print(); pa.classList.add('hidden');
+        }
+
+        function generateInventoryCSV() {
+            const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+            const headers = ["SKU", "Item Name", "Category", "Description", "Price", "Floor Stock", "Backroom Stock", "Total Stock", "Location", "Image URL"];
+            const rows = state.inventory.map(i => [esc(i.sku), esc(i.name), esc(i.category), esc(i.description), (parseFloat(i.price) || 0).toFixed(2), i.floorStock || 0, i.backroomStock || 0, (i.floorStock || 0) + (i.backroomStock || 0), esc(i.location), esc(i.imageUrl)].join(','));
+            const blob = new Blob([[headers.join(','), ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = `inventory-report-${new Date().toISOString().split('T')[0]}.csv`;
+            link.click();
+            showToast("Inventory CSV downloaded!", "success");
+        }
+
+        // --- ATOMIC BATCH AUDIT WORKFLOW ---
+        window.startAudit = () => {
+            state.audit = { active: true, step: 1, floorCounts: {}, storageCounts: {} };
+            document.getElementById('audit-wizard').classList.remove('hidden');
+            document.getElementById('audit-wizard').classList.add('flex');
+            renderAuditUI();
+        };
+
+        window.cancelAudit = () => {
+            state.audit.active = false;
+            document.getElementById('audit-wizard').classList.add('hidden');
+            document.getElementById('audit-wizard').classList.remove('flex');
+        };
+
+        function renderAuditUI() {
+            const step = state.audit.step;
+            const subtitle = document.getElementById('audit-subtitle');
+            const scanTitle = document.getElementById('audit-scan-title');
+            const scanInput = document.getElementById('audit-scanner-input');
+            const nextBtn = document.getElementById('audit-next-btn');
+            const scanArea = document.getElementById('audit-scan-area');
+            const thead = document.getElementById('audit-table-head');
+
+            if (step === 1) {
+                subtitle.textContent = "Step 1: Sales Floor";
+                scanTitle.textContent = "Scan Floor Items";
+                scanArea.classList.remove('hidden');
+                nextBtn.innerHTML = `Proceed to Storage <i class="ph ph-arrow-right"></i>`;
+                nextBtn.onclick = () => { state.audit.step = 2; renderAuditUI(); };
+                thead.innerHTML = `<tr><th class="py-3 px-4">SKU</th><th class="py-3 px-4">Item</th><th class="py-3 px-4 text-right">Floor Count</th></tr>`;
+                renderAuditList();
+                setTimeout(() => scanInput.focus(), 50);
+            } else if (step === 2) {
+                subtitle.textContent = "Step 2: Backroom Storage";
+                scanTitle.textContent = "Scan Storage Items";
+                scanArea.classList.remove('hidden');
+                nextBtn.innerHTML = `Review Discrepancies <i class="ph ph-arrow-right"></i>`;
+                nextBtn.onclick = () => { state.audit.step = 3; renderAuditUI(); };
+                thead.innerHTML = `<tr><th class="py-3 px-4">SKU</th><th class="py-3 px-4">Item</th><th class="py-3 px-4 text-right">Storage Count</th></tr>`;
+                renderAuditList();
+                setTimeout(() => scanInput.focus(), 50);
+            } else if (step === 3) {
+                subtitle.textContent = "Step 3: Review & Atomic Commit";
+                scanArea.classList.add('hidden');
+                thead.innerHTML = `<tr><th class="py-3 px-4">SKU / Item</th><th class="py-3 px-4 text-center">Floor</th><th class="py-3 px-4 text-center">Storage</th><th class="py-3 px-4 text-center">Scanned Total</th><th class="py-3 px-4 text-center">Expected</th><th class="py-3 px-4 text-right">Diff</th></tr>`;
+                renderAuditReviewList();
+            }
+        }
+
+        document.getElementById('audit-scanner-input').addEventListener('keydown', (e) => {
+            if (e.key !== 'Enter') return;
+            const sku = e.target.value.trim().toUpperCase();
+            e.target.value = '';
+            if (!sku) return;
+            const item = state.inventory.find(i => i.sku === sku);
+            if (!item) return showToast(`SKU ${sku} not found!`, "error");
+            if (state.audit.step === 1) state.audit.floorCounts[sku] = (state.audit.floorCounts[sku] || 0) + 1;
+            else if (state.audit.step === 2) state.audit.storageCounts[sku] = (state.audit.storageCounts[sku] || 0) + 1;
+            renderAuditList();
+        });
+
+        function renderAuditList() {
+            const tbody = document.getElementById('audit-tbody');
+            const counts = state.audit.step === 1 ? state.audit.floorCounts : state.audit.storageCounts;
+            tbody.innerHTML = Object.entries(counts).reverse().map(([sku, count]) => {
+                const item = state.inventory.find(i => i.sku === sku);
+                return `<tr><td class="py-3 px-4 font-mono text-xs text-blue-400">${sku}</td><td class="py-3 px-4 font-bold text-white">${item ? item.name : 'Unknown'}</td><td class="py-3 px-4 text-right font-extrabold text-emerald-400 text-lg">${count}</td></tr>`;
+            }).join('');
+        }
+
+        function renderAuditReviewList() {
+            const tbody = document.getElementById('audit-tbody');
+            const physicalItems = state.inventory.filter(i => !i.isBundle);
+            tbody.innerHTML = physicalItems.map(item => {
+                const floor = state.audit.floorCounts[item.sku] || 0;
+                const storage = state.audit.storageCounts[item.sku] || 0;
+                const scanned = floor + storage;
+                const expected = (item.floorStock || 0) + (item.backroomStock || 0) || item.stock || 0;
+                const diff = scanned - expected;
+                const diffClass = diff > 0 ? 'text-emerald-400 font-extrabold' : diff < 0 ? 'text-red-400 font-extrabold' : 'text-slate-500';
+                return `<tr><td class="py-3 px-4"><div class="font-bold text-white">${item.name}</div><div class="font-mono text-xs text-slate-400">${item.sku}</div></td><td class="py-3 px-4 text-center text-slate-300">${floor}</td><td class="py-3 px-4 text-center text-slate-300">${storage}</td><td class="py-3 px-4 text-center font-extrabold text-white bg-slate-950/60">${scanned}</td><td class="py-3 px-4 text-center text-slate-400">${expected}</td><td class="py-3 px-4 text-right ${diffClass}">${diff > 0 ? '+' + diff : diff}</td></tr>`;
+            }).join('') + `<tr><td colspan="6" class="p-6 text-right bg-slate-950/70"><button onclick="commitAudit()" class="bg-red-600 hover:bg-red-500 text-white px-7 py-3.5 rounded-xl font-extrabold text-xs uppercase tracking-wider shadow-lg inline-flex items-center gap-2"><i class="ph ph-warning-circle text-lg"></i> Commit Atomic Audit (${physicalItems.length} SKUs)</button></td></tr>`;
+        }
+
+        window.commitAudit = async () => {
+            if (!currentAdmin) return;
+            const physicalItems = state.inventory.filter(i => !i.isBundle);
+            if (!confirm(`WARNING: This will overwrite floorStock, backroomStock, and total stock for all ${physicalItems.length} physical SKUs based on your scan (un-scanned items become 0). Proceed?`)) return;
+
+            showToast("Committing atomic batch audit...", "info");
+            try {
+                // Firestore writeBatch supports up to 500 writes per atomic commit
+                const chunkSize = 450;
+                for (let i = 0; i < physicalItems.length; i += chunkSize) {
+                    const batch = writeBatch(db);
+                    const slice = physicalItems.slice(i, i + chunkSize);
+                    slice.forEach(item => {
+                        const floor = state.audit.floorCounts[item.sku] || 0;
+                        const storage = state.audit.storageCounts[item.sku] || 0;
+                        const total = floor + storage;
+                        batch.update(doc(inventoryRef, item.sku), {
+                            floorStock: floor,
+                            backroomStock: storage,
+                            stock: total,
+                            quantity: total,
+                            lastAuditedBy: currentAdmin.name,
+                            lastAuditedAt: new Date().toISOString()
+                        });
+                    });
+                    await batch.commit();
+                }
+
+                showToast("Audit committed atomically!", "success");
+                cancelAudit();
+                await fetchInventory();
+            } catch (err) {
+                console.error("Audit Commit Error:", err);
+                showToast("Atomic audit failed — no partial changes were saved.", "error");
+            }
+        };
+
+        window.addEventListener('DOMContentLoaded', initApp);
+    </script>
+</body>
+</html>

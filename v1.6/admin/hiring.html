@@ -1,0 +1,1204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hiring & Onboarding | Chaotic Commissary</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <link rel="icon" type="image/png" href="logo.png">
+    <link rel="apple-touch-icon" href="logo.png">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700;800&display=swap');
+
+        body {
+            font-family: 'JetBrains Mono', monospace;
+            background-color: #05001F;
+            color: #e2e8f0;
+            overflow-x: hidden;
+        }
+
+        .bg-logo {
+            position: fixed;
+            bottom: -5%;
+            right: -5%;
+            width: 900px;
+            height: 900px;
+            background-image: url('logo.png');
+            background-size: contain;
+            background-repeat: no-repeat;
+            background-position: bottom right;
+            opacity: 0.12;
+            z-index: -1;
+            pointer-events: none;
+        }
+
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.5); }
+        ::-webkit-scrollbar-thumb { background: #3b82f6; border-radius: 4px; }
+
+        @media print {
+            body > *:not(#print-area) { display: none !important; }
+            body, html { background: white !important; margin: 0 !important; padding: 0 !important; }
+            #print-area { display: block !important; color: black; font-family: 'JetBrains Mono', monospace; padding: 28px; }
+        }
+        #print-area { display: none; }
+    </style>
+</head>
+<body class="relative min-h-screen w-full flex flex-col">
+    <div class="bg-logo"></div>
+
+    <!-- ADMIN / MANAGER PIN LOCK SCREEN -->
+    <div id="hiring-lock-screen" class="fixed inset-0 bg-[#05001F]/95 backdrop-blur-md z-50 flex flex-col justify-center items-center p-4 transition-opacity duration-300">
+        <div class="text-center bg-slate-900/95 p-8 md:p-10 rounded-2xl shadow-2xl border border-blue-900/60 w-full max-w-sm">
+            <div class="w-16 h-16 rounded-2xl bg-purple-600/20 border border-purple-500/50 flex items-center justify-center mx-auto mb-4">
+                <i class="ph-fill ph-user-plus text-4xl text-blue-400"></i>
+            </div>
+            <h1 class="text-2xl font-extrabold text-white tracking-tight uppercase mb-1">Hiring & Onboarding</h1>
+            <p class="text-slate-400 mb-6 text-xs uppercase tracking-wider">Manager or Admin PIN Required</p>
+
+            <input type="password" id="hiring-pin-input" maxlength="8"
+                class="w-full text-center text-3xl p-4 rounded-xl tracking-[0.5em] mb-4 bg-slate-950 text-blue-400 border-2 border-slate-700 focus:border-blue-500 outline-none font-mono"
+                placeholder="••••">
+
+            <div class="text-xs text-slate-500 space-y-3 mt-2">
+                <div>Press <kbd class="bg-slate-800 text-slate-300 px-1.5 py-0.5 rounded border border-slate-700">ENTER</kbd> to Unlock</div>
+                <button type="button" onclick="window.location.href='dash.html'"
+                    class="w-full py-2.5 px-4 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white rounded-xl font-bold border border-slate-700 transition-colors">
+                    Return to Gateway
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Header -->
+    <header class="w-full px-6 py-4 flex flex-wrap justify-between items-center gap-4 bg-slate-900/85 backdrop-blur-md sticky top-0 z-20 border-b border-blue-900/50 shadow-lg">
+        <div class="flex items-center gap-4">
+            <button onclick="window.location.href='dash.html'" class="bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white px-3.5 py-2.5 rounded-xl border border-slate-700 transition-all flex items-center gap-2 text-sm font-bold">
+                <i class="ph ph-arrow-left text-lg"></i> Gateway
+            </button>
+            <div>
+                <h1 class="text-2xl md:text-3xl font-extrabold text-blue-400 tracking-tight uppercase">
+                    Hiring & Onboarding
+                </h1>
+                <p class="text-slate-400 text-xs tracking-widest uppercase">
+                    Job Postings • Application Parser • I-9 / Background • Portal Conversion
+                </p>
+            </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+            <span class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs font-bold text-slate-300">
+                <i class="ph-fill ph-shield-check text-emerald-400 text-base"></i> <span id="active-manager-name">Manager</span>
+            </span>
+            <a href="../careers.html" target="_blank" class="bg-slate-800 hover:bg-slate-700 text-blue-300 px-3.5 py-2.5 rounded-xl border border-slate-700 text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 transition-colors">
+                <i class="ph ph-arrow-square-out text-base"></i> Public Careers Page
+            </a>
+            <button onclick="lockHiring()" class="bg-slate-800 hover:bg-red-950 text-slate-300 hover:text-red-300 px-3 py-2.5 rounded-xl border border-slate-700 text-xs font-bold uppercase flex items-center gap-1.5 transition-colors">
+                <i class="ph ph-lock text-base"></i> Lock
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Workspace (Hidden until PIN verified) -->
+    <main id="hiring-workspace" class="hidden flex-1 max-w-7xl w-full mx-auto p-6 space-y-6">
+
+        <!-- KPI Strip -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="bg-slate-900/85 border border-slate-800 rounded-2xl p-4 shadow-lg">
+                <div class="text-xs text-slate-400 uppercase tracking-wider mb-1">Active Job Postings</div>
+                <div id="kpi-jobs" class="text-2xl font-extrabold text-blue-400">0</div>
+            </div>
+            <div class="bg-slate-900/85 border border-slate-800 rounded-2xl p-4 shadow-lg">
+                <div class="text-xs text-slate-400 uppercase tracking-wider mb-1">New / Unreviewed</div>
+                <div id="kpi-new-apps" class="text-2xl font-extrabold text-amber-400">0</div>
+            </div>
+            <div class="bg-slate-900/85 border border-slate-800 rounded-2xl p-4 shadow-lg">
+                <div class="text-xs text-slate-400 uppercase tracking-wider mb-1">In I-9 & Background</div>
+                <div id="kpi-compliance" class="text-2xl font-extrabold text-purple-400">0</div>
+            </div>
+            <div class="bg-slate-900/85 border border-slate-800 rounded-2xl p-4 shadow-lg">
+                <div class="text-xs text-slate-400 uppercase tracking-wider mb-1">Converted Employees</div>
+                <div id="kpi-hired" class="text-2xl font-extrabold text-emerald-400">0</div>
+            </div>
+        </div>
+
+        <!-- Primary Navigation Tabs -->
+        <div class="flex flex-wrap gap-2 bg-slate-900/90 p-1.5 rounded-2xl border border-slate-800 w-fit">
+            <button type="button" id="tab-applicants" onclick="switchMainTab('applicants')"
+                class="px-5 py-2.5 rounded-xl text-xs font-extrabold uppercase tracking-wider bg-blue-600 text-white shadow flex items-center gap-2 transition-all">
+                <i class="ph-fill ph-users-three text-base"></i> Applicants & Parser
+            </button>
+            <button type="button" id="tab-jobs" onclick="switchMainTab('jobs')"
+                class="px-5 py-2.5 rounded-xl text-xs font-extrabold uppercase tracking-wider text-slate-400 hover:text-white flex items-center gap-2 transition-all">
+                <i class="ph-fill ph-briefcase text-base"></i> Job Postings Manager
+            </button>
+        </div>
+
+        <!-- TAB 1: APPLICANTS PIPELINE, PARSER & ONBOARDING -->
+        <section id="section-applicants" class="space-y-4">
+            <div class="bg-slate-900/85 border border-slate-800 rounded-2xl p-4 shadow-xl flex flex-col md:flex-row justify-between items-stretch md:items-center gap-3">
+                <div class="relative flex-1 max-w-md">
+                    <i class="ph ph-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-lg"></i>
+                    <input type="text" id="app-search" oninput="renderApplicants()" placeholder="Search candidate name, email, role, or parsed skill..."
+                        class="w-full pl-10 pr-4 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500">
+                </div>
+
+                <div class="flex flex-wrap gap-1.5">
+                    <button type="button" onclick="setStatusFilter('ALL')" id="st-ALL" class="st-btn px-3 py-2 rounded-lg text-xs font-bold bg-blue-600 text-white">All</button>
+                    <button type="button" onclick="setStatusFilter('NEW')" id="st-NEW" class="st-btn px-3 py-2 rounded-lg text-xs font-bold bg-slate-950 text-slate-400 hover:text-white border border-slate-800">New</button>
+                    <button type="button" onclick="setStatusFilter('I9_BACKGROUND')" id="st-I9_BACKGROUND" class="st-btn px-3 py-2 rounded-lg text-xs font-bold bg-slate-950 text-slate-400 hover:text-white border border-slate-800">I-9 / Background</button>
+                    <button type="button" onclick="setStatusFilter('HIRED')" id="st-HIRED" class="st-btn px-3 py-2 rounded-lg text-xs font-bold bg-slate-950 text-slate-400 hover:text-white border border-slate-800">Hired</button>
+                    <button type="button" onclick="setStatusFilter('REJECTED')" id="st-REJECTED" class="st-btn px-3 py-2 rounded-lg text-xs font-bold bg-slate-950 text-slate-400 hover:text-white border border-slate-800">Rejected</button>
+                </div>
+            </div>
+
+            <div id="applicants-grid" class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                <div class="col-span-full text-center text-slate-500 py-12 animate-pulse">Loading applications...</div>
+            </div>
+        </section>
+
+        <!-- TAB 2: JOB POSTINGS MANAGER -->
+        <section id="section-jobs" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <!-- Create / Edit Job Form (5 cols) -->
+            <div class="lg:col-span-5 bg-slate-900/85 border border-slate-800 rounded-2xl p-6 shadow-xl h-fit space-y-4">
+                <div class="flex justify-between items-center border-b border-slate-800 pb-3">
+                    <h2 id="job-form-title" class="text-base font-extrabold text-white uppercase">Create Job Posting</h2>
+                    <button type="button" onclick="resetJobForm()" class="text-xs text-slate-400 hover:text-white">Reset</button>
+                </div>
+
+                <form id="job-form" onsubmit="saveJobPosting(event)" class="space-y-3.5">
+                    <input type="hidden" id="job-edit-id">
+
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">Position Title *</label>
+                        <input type="text" id="job-title" required placeholder="e.g. Pop-Up Van Cashier & Merchandiser"
+                            class="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-sm text-white focus:outline-none focus:border-blue-500">
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">Department *</label>
+                            <select id="job-dept" class="w-full px-3 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-xs font-bold text-white focus:outline-none focus:border-blue-500">
+                                <option value="Cashier">Cashier</option>
+                                <option value="Stocker">Stocker</option>
+                                <option value="Manager">Manager</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">Schedule Type *</label>
+                            <select id="job-type" class="w-full px-3 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-xs font-bold text-white focus:outline-none focus:border-blue-500">
+                                <option value="Part-Time / Events">Part-Time / Events</option>
+                                <option value="Part-Time">Part-Time</option>
+                                <option value="Full-Time">Full-Time</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">Pay Rate *</label>
+                            <input type="text" id="job-pay" required placeholder="e.g. $16.50/hr + Tips"
+                                class="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-xs text-emerald-400 font-bold focus:outline-none focus:border-blue-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">Work Location *</label>
+                            <input type="text" id="job-loc" required value="South Jersey / Mobile Van"
+                                class="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-blue-500">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">Role Description *</label>
+                        <textarea id="job-desc" rows="3" required placeholder="Describe daily duties, POS register operation, modular restocking, and pop-up setup..."
+                            class="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-blue-500"></textarea>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">Requirements (Optional)</label>
+                        <textarea id="job-reqs" rows="2" placeholder="e.g. Reliable transportation, weekend availability, ability to lift 35 lbs..."
+                            class="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-blue-500"></textarea>
+                    </div>
+
+                    <button type="submit" class="w-full py-3.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-extrabold text-xs uppercase tracking-wider shadow-lg transition-all">
+                        Publish / Save Job Posting
+                    </button>
+                </form>
+            </div>
+
+            <!-- Active & Closed Jobs List (7 cols) -->
+            <div class="lg:col-span-7 space-y-3" id="admin-jobs-list">
+                <div class="text-center text-slate-500 py-10">Loading job postings...</div>
+            </div>
+        </section>
+    </main>
+
+    <!-- APPLICANT REVIEW, PARSER, COMPLIANCE & CONVERSION MODAL -->
+    <div id="applicant-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden">
+            
+            <!-- Modal Header -->
+            <div class="p-5 border-b border-slate-800 flex justify-between items-start bg-slate-950/80">
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span id="mod-app-ref" class="text-xs font-mono bg-blue-950 text-blue-300 border border-blue-800 px-2 py-0.5 rounded">APP-000000</span>
+                        <span id="mod-app-status-badge" class="text-xs font-extrabold uppercase px-2.5 py-0.5 rounded bg-amber-950 text-amber-300 border border-amber-700">NEW</span>
+                    </div>
+                    <h2 id="mod-app-name" class="text-2xl font-extrabold text-white mt-1">Candidate Name</h2>
+                    <p id="mod-app-role" class="text-xs text-slate-400">Role • Contact Info</p>
+                </div>
+                <button onclick="closeApplicantModal()" class="text-slate-400 hover:text-white p-1">
+                    <i class="ph ph-x text-2xl"></i>
+                </button>
+            </div>
+
+            <!-- Modal Body -->
+            <div class="flex-1 overflow-y-auto p-6 space-y-6">
+
+                <!-- 1. Automated Application & Resume Parser Output -->
+                <div class="bg-slate-950/90 border border-blue-900/50 rounded-2xl p-4 space-y-3">
+                    <div class="flex flex-wrap justify-between items-center gap-2">
+                        <h3 class="text-xs font-extrabold uppercase tracking-wider text-blue-400 flex items-center gap-1.5">
+                            <i class="ph-fill ph-cpu text-base"></i> Parsed Candidate Profile & Fit Score
+                        </h3>
+                        <span id="mod-parse-score" class="text-xs font-extrabold px-2.5 py-1 rounded-lg bg-emerald-950 text-emerald-300 border border-emerald-700">
+                            Fit Score: 0%
+                        </span>
+                    </div>
+
+                    <div id="mod-parsed-signals" class="flex flex-wrap gap-1.5"></div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs bg-slate-900/80 p-3 rounded-xl border border-slate-800">
+                        <div><span class="text-slate-400 block">Availability:</span> <strong id="mod-app-avail" class="text-white">--</strong></div>
+                        <div><span class="text-slate-400 block">Hours / Start:</span> <strong id="mod-app-hours" class="text-white">--</strong></div>
+                        <div><span class="text-slate-400 block">Location:</span> <strong id="mod-app-city" class="text-white">--</strong></div>
+                    </div>
+
+                    <div>
+                        <div class="flex justify-between items-center mb-1">
+                            <label class="text-[11px] font-bold uppercase text-slate-400">Submitted Work History / Resume Text (Editable for Re-Parsing)</label>
+                            <button type="button" onclick="reparseApplicantText()" class="text-[11px] font-bold text-blue-400 hover:underline">
+                                Re-Run Parser
+                            </button>
+                        </div>
+                        <textarea id="mod-app-resume" rows="4"
+                            class="w-full px-3 py-2 bg-slate-900 border border-slate-800 rounded-xl text-xs text-slate-200 leading-relaxed focus:outline-none focus:border-blue-500"></textarea>
+                    </div>
+                </div>
+
+                <!-- 1B. Editable Candidate Personal File (Populates Employee Account) -->
+                <div class="bg-slate-950/90 border border-slate-800 rounded-2xl p-4 space-y-3">
+                    <h3 class="text-xs font-extrabold uppercase tracking-wider text-blue-400 flex items-center gap-1.5 border-b border-slate-800 pb-2">
+                        <i class="ph-fill ph-identification-badge text-base"></i> Employee Personal File (Verify Before Conversion)
+                    </h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 text-xs">
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-400 mb-1">Full Legal Name *</label>
+                            <input type="text" id="mod-legal-name" class="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-white">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-400 mb-1">Preferred Name</label>
+                            <input type="text" id="mod-preferred-name" placeholder="Optional" class="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-white">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-400 mb-1">Date of Birth *</label>
+                            <input type="date" id="mod-dob" class="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-white">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-400 mb-1">Driver's License / State ID #</label>
+                            <input type="text" id="mod-dln" class="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-emerald-300 uppercase font-mono">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-400 mb-1">Phone Number *</label>
+                            <input type="tel" id="mod-phone" class="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-white">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-400 mb-1">Email Address *</label>
+                            <input type="email" id="mod-email" class="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-white">
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label class="block text-[11px] font-bold text-slate-400 mb-1">Full Residential Address *</label>
+                            <input type="text" id="mod-address" class="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-white">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-400 mb-1">Emergency Contact</label>
+                            <input type="text" id="mod-emergency" class="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-white">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 2. Form I-9 & Background Check Compliance Tracker -->
+                <div class="bg-slate-950/90 border border-purple-900/50 rounded-2xl p-4 space-y-4">
+                    <div class="flex justify-between items-center border-b border-slate-800 pb-2">
+                        <h3 class="text-xs font-extrabold uppercase tracking-wider text-purple-300 flex items-center gap-1.5">
+                            <i class="ph-fill ph-identification-card text-base"></i> Form I-9 & Background Screening Compliance
+                        </h3>
+                        <button type="button" onclick="saveComplianceProgress()" class="px-3 py-1 rounded-lg bg-purple-700 hover:bg-purple-600 text-white text-[11px] font-bold uppercase">
+                            Save Compliance Status
+                        </button>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-400 mb-1">Form I-9 Section 1 (Employee)</label>
+                            <select id="comp-i9-s1" onchange="evaluateHireReadiness()" class="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-xs font-bold text-white">
+                                <option value="Pending">Pending</option>
+                                <option value="Completed">Completed</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-400 mb-1">Form I-9 Section 2 (Employer ID Check)</label>
+                            <select id="comp-i9-s2" onchange="evaluateHireReadiness()" class="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-xs font-bold text-white">
+                                <option value="Pending">Pending</option>
+                                <option value="Verified">Verified (Docs Checked)</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-400 mb-1">Background Check Status</label>
+                            <select id="comp-bg-status" onchange="evaluateHireReadiness()" class="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-xs font-bold text-white">
+                                <option value="Not Started">Not Started</option>
+                                <option value="Submitted">Submitted / In Progress</option>
+                                <option value="Clear">Clear / Approved</option>
+                                <option value="Flagged">Flagged / Review Needed</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-[11px] text-slate-400 mb-1">I-9 Document Verification Notes (List A or List B + C)</label>
+                            <input type="text" id="comp-i9-notes" placeholder="e.g. US Passport verified, or Driver License + SSN Card"
+                                class="w-full px-3 py-2 bg-slate-900 border border-slate-800 rounded-xl text-xs text-white">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] text-slate-400 mb-1">Background Screening Reference / Notes</label>
+                            <input type="text" id="comp-bg-notes" placeholder="e.g. Checkr Clear #88412"
+                                class="w-full px-3 py-2 bg-slate-900 border border-slate-800 rounded-xl text-xs text-white">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 3. Orientation Assignment & Employee Portal Conversion -->
+                <div id="conversion-box" class="bg-emerald-950/20 border border-emerald-800/60 rounded-2xl p-4 space-y-4">
+                    <div class="flex flex-wrap justify-between items-center gap-2 border-b border-emerald-900/50 pb-2">
+                        <h3 class="text-xs font-extrabold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
+                            <i class="ph-fill ph-calendar-check text-base"></i> Orientation Date & Employee Portal Conversion
+                        </h3>
+                        <label class="flex items-center gap-1.5 text-[11px] text-slate-300 cursor-pointer">
+                            <input type="checkbox" id="override-compliance-check" onchange="evaluateHireReadiness()" class="accent-amber-500">
+                            <span>Manager Override (Allow pre-clearance scheduling)</span>
+                        </label>
+                    </div>
+
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-400 mb-1">Orientation Date *</label>
+                            <input type="date" id="orient-date"
+                                class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-400 mb-1">Start Time *</label>
+                            <input type="time" id="orient-start" value="10:00"
+                                class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-400 mb-1">End Time *</label>
+                            <input type="time" id="orient-end" value="14:00"
+                                class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-400 mb-1">Assign Staff PIN *</label>
+                            <input type="text" id="orient-pin" maxlength="6" placeholder="4-digit PIN"
+                                class="w-full px-3 py-2 bg-slate-950 border border-emerald-700 rounded-xl text-sm font-extrabold text-emerald-400 text-center tracking-widest">
+                        </div>
+                    </div>
+
+                    <div id="hired-banner" class="hidden bg-emerald-900/40 border border-emerald-500/50 rounded-xl p-3 text-xs text-emerald-200 flex justify-between items-center">
+                        <span id="hired-banner-text">Converted to active employee!</span>
+                        <button type="button" onclick="printWelcomePacket()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold flex items-center gap-1">
+                            <i class="ph ph-printer"></i> Print Orientation Slip
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Modal Footer Actions -->
+            <div class="p-4 border-t border-slate-800 bg-slate-950/90 flex flex-wrap justify-between items-center gap-3">
+                <button type="button" onclick="rejectApplicant()" id="btn-reject-app"
+                    class="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-red-950 text-red-400 border border-red-900/60 text-xs font-bold uppercase">
+                    Reject Application
+                </button>
+
+                <div class="flex items-center gap-2.5">
+                    <button type="button" onclick="closeApplicantModal()" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold uppercase">
+                        Close
+                    </button>
+                    <button type="button" onclick="approveAndConvertEmployee()" id="btn-convert-hire"
+                        class="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-800 disabled:text-slate-500 disabled:cursor-not-allowed text-white font-extrabold text-xs uppercase tracking-wider shadow-lg flex items-center gap-2 transition-all">
+                        <i class="ph ph-user-check text-lg"></i> Approve & Convert to Employee
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Print Area for Orientation & PIN Welcome Slip -->
+    <div id="print-area"></div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 translate-y-24 opacity-0 bg-slate-800 text-white px-5 py-3 rounded-xl shadow-2xl text-sm font-bold z-[70] flex items-center gap-2.5 border border-slate-700 transition-all duration-300">
+        <i id="toast-icon" class="ph ph-info text-lg"></i>
+        <span id="toast-msg">Ready</span>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, doc, getDocs, setDoc, updateDoc, deleteDoc, serverTimestamp, query, where } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-pos-app';
+        const firebaseConfig = {
+            apiKey: "AIzaSyDuFg74Dvh8FydVdnvKlhShWTHq7SZASC0",
+            authDomain: "chaotic-commissary.firebaseapp.com",
+            projectId: "chaotic-commissary",
+            storageBucket: "chaotic-commissary.firebasestorage.app",
+            messagingSenderId: "282428310882",
+            appId: "1:282428310882:web:226ebc367cc69c296cd83b",
+            measurementId: "G-9S32HHN1Y2"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        const accountsRef = collection(db, 'artifacts', appId, 'public', 'data', 'accounts');
+        const schedulesRef = collection(db, 'artifacts', appId, 'public', 'data', 'schedules');
+        const jobsRef = collection(db, 'artifacts', appId, 'public', 'data', 'jobs');
+        const applicantsRef = collection(db, 'artifacts', appId, 'public', 'data', 'applicants');
+
+        let currentManager = null;
+        let jobs = [];
+        let applicants = [];
+        let existingPins = new Set();
+        let statusFilter = 'ALL';
+        let activeApplicantId = null;
+
+        window.showToast = (msg, type = 'info') => {
+            const toast = document.getElementById('toast');
+            const icon = document.getElementById('toast-icon');
+            document.getElementById('toast-msg').textContent = msg;
+            const colors = type === 'error'
+                ? 'bg-red-600 border-red-500'
+                : type === 'success'
+                ? 'bg-emerald-600 border-emerald-500'
+                : 'bg-slate-800 border-slate-700';
+            icon.className = type === 'error' ? 'ph ph-warning-circle text-lg' : 'ph ph-check-circle text-lg';
+            toast.className = `fixed bottom-6 left-1/2 -translate-x-1/2 translate-y-0 opacity-100 text-white px-5 py-3 rounded-xl shadow-2xl text-sm font-bold z-[70] flex items-center gap-2.5 border transition-all duration-300 ${colors}`;
+            setTimeout(() => {
+                toast.classList.replace('translate-y-0', 'translate-y-24');
+                toast.classList.replace('opacity-100', 'opacity-0');
+            }, 2800);
+        };
+
+        async function isUserClockedIn(db, appId, userId) {
+            // Allow bootstrap fallback admin account if database was empty
+            if (userId === 'admin-user') return true;
+
+            const timesheetsRef = collection(db, 'artifacts', appId, 'public', 'data', 'timesheets');
+            const activePunchQuery = query(
+                timesheetsRef,
+                where('userId', '==', userId),
+                where('clockOut', '==', null)
+            );
+            const punchSnap = await getDocs(activePunchQuery);
+            return !punchSnap.empty;
+        }
+
+        function enforceClockInRedirect(employeeName) {
+            showToast(`${employeeName}: You are CLOCKED OUT. Redirecting to Timeclock...`, 'error');
+            setTimeout(() => {
+                window.location.href = 'myprofile.html?clockin_required=1';
+            }, 1400);
+        }
+
+        // Manager / Admin PIN Gate
+        document.getElementById('hiring-pin-input').addEventListener('keydown', async (e) => {
+            if (e.key !== 'Enter') return;
+            const pinInput = e.target;
+            const pin = pinInput.value.trim();
+            if (!pin) return;
+
+            pinInput.disabled = true;
+            showToast('Verifying Manager PIN...', 'info');
+
+            try {
+                const snap = await getDocs(accountsRef);
+                let validManager = null;
+                existingPins.clear();
+
+                snap.forEach(d => {
+                    const data = d.data();
+                    if (data.pin) existingPins.add(String(data.pin));
+                    if (data.pin === pin) validManager = { id: d.id, ...data };
+                });
+
+                if (snap.empty && pin === '1234') {
+                    validManager = { id: 'admin-user', name: 'System Admin', department: 'Admin' };
+                    existingPins.add('1234');
+                }
+
+                if (validManager) {
+                    const dept = (validManager.department || '').toLowerCase();
+                    if (dept !== 'admin' && dept !== 'manager') {
+                        showToast('Access Denied: Admin or Manager PIN required.', 'error');
+                        pinInput.value = '';
+                        return;
+                    }
+
+                    currentManager = validManager;
+                    document.getElementById('active-manager-name').textContent = `${validManager.name} (${validManager.department})`;
+
+                    const lock = document.getElementById('hiring-lock-screen');
+                    lock.classList.add('opacity-0', 'pointer-events-none');
+                    setTimeout(() => lock.classList.add('hidden'), 300);
+
+                    document.getElementById('hiring-workspace').classList.remove('hidden');
+                    showToast(`Welcome, ${validManager.name}`, 'success');
+                    await loadHiringData();
+                } else {
+                    showToast('Invalid PIN.', 'error');
+                    pinInput.value = '';
+                }
+            } catch (err) {
+                console.error(err);
+                showToast('Error verifying PIN', 'error');
+            } finally {
+                pinInput.disabled = false;
+                if (!currentManager) setTimeout(() => pinInput.focus(), 10);
+            }
+        });
+
+        window.lockHiring = () => {
+            currentManager = null;
+            document.getElementById('hiring-workspace').classList.add('hidden');
+            const lock = document.getElementById('hiring-lock-screen');
+            lock.classList.remove('hidden', 'opacity-0', 'pointer-events-none');
+            const pinInput = document.getElementById('hiring-pin-input');
+            pinInput.value = '';
+            pinInput.focus();
+            showToast('Hiring Portal Locked', 'info');
+        };
+
+        async function loadHiringData() {
+            const [jobSnap, appSnap, accSnap] = await Promise.all([
+                getDocs(jobsRef),
+                getDocs(applicantsRef),
+                getDocs(accountsRef)
+            ]);
+
+            jobs = [];
+            jobSnap.forEach(d => jobs.push({ id: d.id, ...d.data() }));
+            jobs.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+
+            applicants = [];
+            appSnap.forEach(d => applicants.push({ id: d.id, ...d.data() }));
+            applicants.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+
+            existingPins.clear();
+            accSnap.forEach(d => {
+                if (d.data().pin) existingPins.add(String(d.data().pin));
+            });
+
+            updateKpis();
+            renderApplicants();
+            renderAdminJobs();
+        }
+
+        function updateKpis() {
+            document.getElementById('kpi-jobs').textContent = jobs.filter(j => j.active !== false).length;
+            document.getElementById('kpi-new-apps').textContent = applicants.filter(a => a.status === 'NEW').length;
+            document.getElementById('kpi-compliance').textContent = applicants.filter(a => a.status === 'I9_BACKGROUND').length;
+            document.getElementById('kpi-hired').textContent = applicants.filter(a => a.status === 'HIRED').length;
+        }
+
+        window.switchMainTab = (tab) => {
+            const btnApp = document.getElementById('tab-applicants');
+            const btnJobs = document.getElementById('tab-jobs');
+            const secApp = document.getElementById('section-applicants');
+            const secJobs = document.getElementById('section-jobs');
+
+            if (tab === 'applicants') {
+                btnApp.className = 'px-5 py-2.5 rounded-xl text-xs font-extrabold uppercase tracking-wider bg-blue-600 text-white shadow flex items-center gap-2 transition-all';
+                btnJobs.className = 'px-5 py-2.5 rounded-xl text-xs font-extrabold uppercase tracking-wider text-slate-400 hover:text-white flex items-center gap-2 transition-all';
+                secApp.classList.remove('hidden');
+                secJobs.classList.add('hidden');
+            } else {
+                btnJobs.className = 'px-5 py-2.5 rounded-xl text-xs font-extrabold uppercase tracking-wider bg-blue-600 text-white shadow flex items-center gap-2 transition-all';
+                btnApp.className = 'px-5 py-2.5 rounded-xl text-xs font-extrabold uppercase tracking-wider text-slate-400 hover:text-white flex items-center gap-2 transition-all';
+                secJobs.classList.remove('hidden');
+                secApp.classList.add('hidden');
+            }
+        };
+
+        // --- APPLICATION & RESUME PARSER ---
+        function parseCandidateProfile(appObj, customResumeOverride = null) {
+            const text = `${customResumeOverride ?? appObj.resumeText ?? ''} ${(appObj.selectedSkills || []).join(' ')} ${(appObj.availabilityDays || []).join(' ')}`.toLowerCase();
+
+            const rules = [
+                { label: 'POS / Cash Register', keywords: ['pos', 'cashier', 'register', 'cash handling', 'checkout', 'square', 'paypal', 'retail'], weight: 22 },
+                { label: 'Inventory & Stocking', keywords: ['inventory', 'stock', 'stocker', 'merchandising', 'planogram', 'shelf', 'warehouse', 'receiving'], weight: 20 },
+                { label: 'Customer Service', keywords: ['customer', 'service', 'hospitality', 'sales', 'associate', 'front end', 'support'], weight: 20 },
+                { label: 'Driver / Van Operations', keywords: ['driver', 'driving', 'license', 'delivery', 'van', 'doordash', 'spark', 'amazon'], weight: 18 },
+                { label: 'Events & Pop-Up Setup', keywords: ['event', 'booth', 'vendor', 'pop-up', 'setup', 'market', 'festival'], weight: 10 },
+                { label: 'Weekend Availability', keywords: ['weekend', 'saturday', 'sunday', 'flexible'], weight: 10 }
+            ];
+
+            const matchedSignals = [];
+            let score = 0;
+
+            rules.forEach(rule => {
+                if (rule.keywords.some(kw => text.includes(kw))) {
+                    matchedSignals.push(rule.label);
+                    score += rule.weight;
+                }
+            });
+
+            // Extract years of experience if mentioned (e.g. "3 years", "2+ yrs")
+            const yrsMatch = text.match(/(\d+)\+?\s*(years?|yrs?)/);
+            if (yrsMatch) {
+                matchedSignals.unshift(`${yrsMatch[1]}+ Yrs Experience`);
+                score = Math.min(100, score + 10);
+            }
+
+            return {
+                score: Math.min(100, Math.max(15, score)),
+                signals: matchedSignals.length ? matchedSignals : ['Entry-Level / General Applicant']
+            };
+        }
+
+        window.setStatusFilter = (st) => {
+            statusFilter = st;
+            document.querySelectorAll('.st-btn').forEach(b => {
+                b.className = 'st-btn px-3 py-2 rounded-lg text-xs font-bold bg-slate-950 text-slate-400 hover:text-white border border-slate-800';
+            });
+            document.getElementById(`st-${st}`).className = 'st-btn px-3 py-2 rounded-lg text-xs font-bold bg-blue-600 text-white';
+            renderApplicants();
+        };
+
+        window.renderApplicants = () => {
+            const grid = document.getElementById('applicants-grid');
+            const q = document.getElementById('app-search').value.trim().toLowerCase();
+
+            const filtered = applicants.filter(a => {
+                const parsed = parseCandidateProfile(a);
+                const matchesSt = statusFilter === 'ALL' || a.status === statusFilter;
+                const matchesQ = !q ||
+                    (a.fullName && a.fullName.toLowerCase().includes(q)) ||
+                    (a.email && a.email.toLowerCase().includes(q)) ||
+                    (a.jobTitle && a.jobTitle.toLowerCase().includes(q)) ||
+                    parsed.signals.some(s => s.toLowerCase().includes(q));
+                return matchesSt && matchesQ;
+            });
+
+            if (filtered.length === 0) {
+                grid.innerHTML = `<div class="col-span-full bg-slate-900/70 border border-slate-800 rounded-2xl p-10 text-center text-xs text-slate-400">No applications match your current filter.</div>`;
+                return;
+            }
+
+            grid.innerHTML = filtered.map(a => {
+                const parsed = parseCandidateProfile(a);
+                const comp = a.compliance || {};
+                const statusBadge = a.status === 'HIRED'
+                    ? 'bg-emerald-950 text-emerald-300 border-emerald-700'
+                    : a.status === 'I9_BACKGROUND'
+                    ? 'bg-purple-950 text-purple-300 border-purple-700'
+                    : a.status === 'REJECTED'
+                    ? 'bg-red-950 text-red-300 border-red-700'
+                    : 'bg-amber-950 text-amber-300 border-amber-700';
+
+                return `
+                    <div class="bg-slate-900/85 border border-slate-800 hover:border-blue-500/60 rounded-2xl p-5 shadow-xl flex flex-col justify-between gap-4 transition-all">
+                        <div>
+                            <div class="flex justify-between items-start gap-2 mb-2">
+                                <div>
+                                    <span class="text-[10px] font-mono text-slate-400">${a.referenceCode || a.id}</span>
+                                    <h3 class="text-lg font-extrabold text-white">${a.fullName}</h3>
+                                    <p class="text-xs text-blue-400 font-bold">${a.jobTitle} (${a.department || 'Staff'})</p>
+                                </div>
+                                <div class="text-right space-y-1">
+                                    <span class="inline-block text-[10px] font-extrabold uppercase px-2.5 py-0.5 rounded border ${statusBadge}">${a.status.replace('_', ' / ')}</span>
+                                    <div class="text-xs font-extrabold text-emerald-400">Fit: ${parsed.score}%</div>
+                                </div>
+                            </div>
+
+                            <div class="flex flex-wrap gap-1.5 my-3">
+                                ${parsed.signals.map(sig => `<span class="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-950 border border-slate-700 text-slate-200">${sig}</span>`).join('')}
+                            </div>
+
+                            <div class="grid grid-cols-3 gap-2 text-[11px] bg-slate-950/80 border border-slate-800 rounded-xl p-2.5">
+                                <div>
+                                    <span class="text-slate-500 block">I-9 Sec 1</span>
+                                    <strong class="${comp.i9Section1 === 'Completed' ? 'text-emerald-400' : 'text-amber-400'}">${comp.i9Section1 || 'Pending'}</strong>
+                                </div>
+                                <div>
+                                    <span class="text-slate-500 block">I-9 Sec 2</span>
+                                    <strong class="${comp.i9Section2 === 'Verified' ? 'text-emerald-400' : 'text-amber-400'}">${comp.i9Section2 || 'Pending'}</strong>
+                                </div>
+                                <div>
+                                    <span class="text-slate-500 block">Background</span>
+                                    <strong class="${comp.backgroundCheck === 'Clear' ? 'text-emerald-400' : 'text-slate-300'}">${comp.backgroundCheck || 'Not Started'}</strong>
+                                </div>
+                            </div>
+                        </div>
+
+                        <button type="button" onclick="openApplicantModal('${a.id}')"
+                            class="w-full py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-extrabold text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-colors">
+                            <i class="ph ph-sliders-horizontal text-base"></i> Parse, Verify I-9 & Onboard
+                        </button>
+                    </div>
+                `;
+            }).join('');
+        };
+
+        window.openApplicantModal = (appId) => {
+            const a = applicants.find(x => x.id === appId);
+            if (!a) return;
+            activeApplicantId = appId;
+
+            document.getElementById('mod-legal-name').value = a.legalName || a.fullName || '';
+            document.getElementById('mod-preferred-name').value = a.preferredName || '';
+            document.getElementById('mod-dob').value = a.dob || '';
+            document.getElementById('mod-dln').value = a.dln || '';
+            document.getElementById('mod-phone').value = a.phone || '';
+            document.getElementById('mod-email').value = a.email || '';
+            document.getElementById('mod-address').value = a.address || a.cityState || '';
+            document.getElementById('mod-emergency').value = a.emergency || '';
+
+            document.getElementById('mod-app-ref').textContent = a.referenceCode || a.id;
+            document.getElementById('mod-app-status-badge').textContent = a.status.replace('_', ' / ');
+            document.getElementById('mod-app-name').textContent = a.fullName;
+            document.getElementById('mod-app-role').textContent = `${a.jobTitle} (${a.department || 'Staff'}) • ${a.phone} • ${a.email}`;
+            document.getElementById('mod-app-avail').textContent = (a.availabilityDays || []).join(', ') || 'Flexible';
+            document.getElementById('mod-app-hours').textContent = `${a.desiredHours || 'Part-Time'} • Start: ${a.earliestStart || 'ASAP'}`;
+            document.getElementById('mod-app-city').textContent = a.cityState || 'Not listed';
+            document.getElementById('mod-app-resume').value = a.resumeText || '';
+
+            renderParsedOutput(a, a.resumeText || '');
+
+            const comp = a.compliance || {};
+            document.getElementById('comp-i9-s1').value = comp.i9Section1 || 'Pending';
+            document.getElementById('comp-i9-s2').value = comp.i9Section2 || 'Pending';
+            document.getElementById('comp-bg-status').value = comp.backgroundCheck || 'Not Started';
+            document.getElementById('comp-i9-notes').value = comp.i9DocNotes || '';
+            document.getElementById('comp-bg-notes').value = comp.backgroundNotes || '';
+
+            const orient = a.orientation || {};
+            document.getElementById('orient-date').value = orient.date || a.earliestStart || new Date().toISOString().split('T')[0];
+            document.getElementById('orient-start').value = orient.startTime || '10:00';
+            document.getElementById('orient-end').value = orient.endTime || '14:00';
+            document.getElementById('orient-pin').value = orient.assignedPin || generateUniquePin();
+
+            document.getElementById('override-compliance-check').checked = false;
+
+            const hiredBanner = document.getElementById('hired-banner');
+            const convertBtn = document.getElementById('btn-convert-hire');
+            if (a.status === 'HIRED') {
+                hiredBanner.classList.remove('hidden');
+                document.getElementById('hired-banner-text').textContent = `Converted to Employee (${a.department}) • Orientation: ${orient.date} • PIN: ${orient.assignedPin}`;
+                convertBtn.disabled = true;
+                convertBtn.innerHTML = `<i class="ph ph-check-circle text-lg"></i> Already Converted`;
+            } else {
+                hiredBanner.classList.add('hidden');
+                convertBtn.innerHTML = `<i class="ph ph-user-check text-lg"></i> Approve & Convert to Employee`;
+                evaluateHireReadiness();
+            }
+
+            const modal = document.getElementById('applicant-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        };
+
+        window.closeApplicantModal = () => {
+            const modal = document.getElementById('applicant-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            activeApplicantId = null;
+        };
+
+        function renderParsedOutput(appObj, text) {
+            const parsed = parseCandidateProfile(appObj, text);
+            document.getElementById('mod-parse-score').textContent = `Fit Score: ${parsed.score}%`;
+            document.getElementById('mod-parsed-signals').innerHTML = parsed.signals
+                .map(s => `<span class="text-xs font-bold px-2.5 py-1 rounded-lg bg-blue-950/70 border border-blue-800 text-blue-200">${s}</span>`)
+                .join('');
+        }
+
+        window.reparseApplicantText = () => {
+            const a = applicants.find(x => x.id === activeApplicantId);
+            if (!a) return;
+            const updatedText = document.getElementById('mod-app-resume').value;
+            renderParsedOutput(a, updatedText);
+            showToast('Candidate resume re-parsed!', 'info');
+        };
+
+        function generateUniquePin() {
+            let candidate = '';
+            do {
+                candidate = String(Math.floor(1000 + Math.random() * 9000));
+            } while (existingPins.has(candidate));
+            return candidate;
+        }
+
+        window.evaluateHireReadiness = () => {
+            const a = applicants.find(x => x.id === activeApplicantId);
+            if (!a || a.status === 'HIRED') return;
+
+            const s1 = document.getElementById('comp-i9-s1').value;
+            const s2 = document.getElementById('comp-i9-s2').value;
+            const bg = document.getElementById('comp-bg-status').value;
+            const override = document.getElementById('override-compliance-check').checked;
+
+            const ready = (s1 === 'Completed' && s2 === 'Verified' && bg === 'Clear') || override;
+            document.getElementById('btn-convert-hire').disabled = !ready;
+        };
+
+        window.saveComplianceProgress = async () => {
+            if (!currentManager || !activeApplicantId) return;
+            const a = applicants.find(x => x.id === activeApplicantId);
+            if (!a) return;
+
+            const compliance = {
+                i9Section1: document.getElementById('comp-i9-s1').value,
+                i9Section2: document.getElementById('comp-i9-s2').value,
+                i9DocNotes: document.getElementById('comp-i9-notes').value.trim(),
+                backgroundCheck: document.getElementById('comp-bg-status').value,
+                backgroundNotes: document.getElementById('comp-bg-notes').value.trim(),
+                updatedBy: currentManager.name,
+                updatedAt: new Date().toISOString()
+            };
+
+            const nextStatus = a.status === 'HIRED' ? 'HIRED' : 'I9_BACKGROUND';
+            const updatedResume = document.getElementById('mod-app-resume').value.trim();
+
+            try {
+                await updateDoc(doc(applicantsRef, a.id), {
+                    compliance,
+                    resumeText: updatedResume,
+                    status: nextStatus
+                });
+
+                a.compliance = compliance;
+                a.resumeText = updatedResume;
+                a.status = nextStatus;
+
+                document.getElementById('mod-app-status-badge').textContent = nextStatus.replace('_', ' / ');
+                updateKpis();
+                renderApplicants();
+                evaluateHireReadiness();
+                showToast('Compliance & parser updates saved!', 'success');
+            } catch (err) {
+                console.error(err);
+                showToast('Failed to save compliance status', 'error');
+            }
+        };
+
+        // --- 1-CLICK EMPLOYEE CONVERSION (ACCOUNTS + ORIENTATION SCHEDULE) ---
+        window.approveAndConvertEmployee = async () => {
+            if (!currentManager || !activeApplicantId) return;
+            const a = applicants.find(x => x.id === activeApplicantId);
+            if (!a) return;
+
+            const orientDate = document.getElementById('orient-date').value;
+            const orientStart = document.getElementById('orient-start').value;
+            const orientEnd = document.getElementById('orient-end').value;
+            const pin = document.getElementById('orient-pin').value.trim();
+
+            if (!orientDate || !orientStart || !orientEnd || !pin) {
+                return showToast('Enter Orientation Date, Times, and a Staff PIN.', 'error');
+            }
+            if (existingPins.has(pin)) {
+                return showToast(`PIN ${pin} is already in use by another employee.`, 'error');
+            }
+
+            const newAccountId = `user-${Date.now()}`;
+            const legalName = document.getElementById('mod-legal-name').value.trim() || a.fullName;
+            const preferredName = document.getElementById('mod-preferred-name').value.trim();
+            const displayName = preferredName || legalName;
+
+            const newAccount = {
+                name: displayName,
+                legalName,
+                preferredName,
+                dob: document.getElementById('mod-dob').value,
+                dln: document.getElementById('mod-dln').value.trim().toUpperCase(),
+                phone: document.getElementById('mod-phone').value.trim(),
+                email: document.getElementById('mod-email').value.trim(),
+                address: document.getElementById('mod-address').value.trim(),
+                emergency: document.getElementById('mod-emergency').value.trim(),
+                department: a.department || 'Cashier',
+                pin,
+                hireDate: orientDate,
+                hiredBy: currentManager.name,
+                applicantRef: a.referenceCode || a.id
+            };
+
+            const orientShiftRef = doc(schedulesRef);
+            const orientShift = {
+                userId: newAccountId,
+                name: a.fullName,
+                date: orientDate,
+                shiftStart: orientStart,
+                shiftEnd: orientEnd,
+                shiftNote: 'New Hire Orientation',
+                createdAt: new Date().toISOString()
+            };
+
+            const compliance = {
+                i9Section1: document.getElementById('comp-i9-s1').value,
+                i9Section2: document.getElementById('comp-i9-s2').value,
+                i9DocNotes: document.getElementById('comp-i9-notes').value.trim(),
+                backgroundCheck: document.getElementById('comp-bg-status').value,
+                backgroundNotes: document.getElementById('comp-bg-notes').value.trim(),
+                verifiedBy: currentManager.name
+            };
+
+            const orientation = {
+                date: orientDate,
+                startTime: orientStart,
+                endTime: orientEnd,
+                assignedPin: pin,
+                scheduledBy: currentManager.name
+            };
+
+            try {
+                // 1. Create active employee in 'accounts'
+                await setDoc(doc(accountsRef, newAccountId), newAccount);
+                existingPins.add(pin);
+
+                // 2. Schedule Orientation shift in 'schedules'
+                await setDoc(orientShiftRef, orientShift);
+
+                // 3. Mark applicant HIRED and link account ID
+                await updateDoc(doc(applicantsRef, a.id), {
+                    status: 'HIRED',
+                    compliance,
+                    orientation,
+                    convertedAccountId: newAccountId,
+                    hiredAt: new Date().toISOString(),
+                    hiredBy: currentManager.name
+                });
+
+                a.status = 'HIRED';
+                a.compliance = compliance;
+                a.orientation = orientation;
+                a.convertedAccountId = newAccountId;
+
+                document.getElementById('mod-app-status-badge').textContent = 'HIRED';
+                document.getElementById('hired-banner').classList.remove('hidden');
+                document.getElementById('hired-banner-text').textContent = `Converted to Employee (${a.department}) • Orientation: ${orientDate} • PIN: ${pin}`;
+                document.getElementById('btn-convert-hire').disabled = true;
+                document.getElementById('btn-convert-hire').innerHTML = `<i class="ph ph-check-circle text-lg"></i> Already Converted`;
+
+                updateKpis();
+                renderApplicants();
+                showToast(`${a.fullName} converted to Employee & scheduled for Orientation!`, 'success');
+            } catch (err) {
+                console.error(err);
+                showToast('Error converting applicant to employee', 'error');
+            }
+        };
+
+        window.rejectApplicant = async () => {
+            if (!currentManager || !activeApplicantId) return;
+            const a = applicants.find(x => x.id === activeApplicantId);
+            if (!a || !confirm(`Reject application for ${a.fullName}?`)) return;
+
+            try {
+                await updateDoc(doc(applicantsRef, a.id), {
+                    status: 'REJECTED',
+                    reviewedBy: currentManager.name,
+                    reviewedAt: new Date().toISOString()
+                });
+                a.status = 'REJECTED';
+                updateKpis();
+                renderApplicants();
+                closeApplicantModal();
+                showToast('Application marked Rejected', 'info');
+            } catch (err) {
+                console.error(err);
+                showToast('Error updating application', 'error');
+            }
+        };
+
+        window.printWelcomePacket = () => {
+            const a = applicants.find(x => x.id === activeApplicantId);
+            if (!a) return;
+            const orient = a.orientation || {};
+
+            document.getElementById('print-area').innerHTML = `
+                <div style="border-bottom: 3px solid #000; padding-bottom: 14px; margin-bottom: 20px;">
+                    <h1 style="margin: 0; font-size: 22px; text-transform: uppercase;">Chaotic Commissary — New Hire Orientation</h1>
+                    <p style="margin: 4px 0 0 0; font-size: 12px;">Welcome to the Crew! Authorized by ${currentManager?.name || 'Management'}</p>
+                </div>
+
+                <div style="font-size: 14px; line-height: 1.8; margin-bottom: 24px;">
+                    <div><strong>Employee Name:</strong> ${a.fullName}</div>
+                    <div><strong>Department / Role:</strong> ${a.jobTitle} (${a.department})</div>
+                    <div><strong>Orientation Date:</strong> ${orient.date || 'TBD'}</div>
+                    <div><strong>Shift Hours:</strong> ${orient.startTime || ''} – ${orient.endTime || ''}</div>
+                    <div style="margin-top: 12px; padding: 12px; border: 2px dashed #000; font-size: 16px;">
+                        <strong>Portal & Register Access PIN:</strong> ${orient.assignedPin || 'See Manager'}
+                    </div>
+                </div>
+
+                <div style="font-size: 12px; border-top: 1px solid #ccc; padding-top: 14px;">
+                    <strong>Day 1 Checklist:</strong>
+                    <ul style="margin: 8px 0 0 18px; line-height: 1.8;">
+                        <li>[ ] Clock in on Staff Portal (myprofile.html) using your PIN</li>
+                        <li>[ ] Verify Form I-9 original identification documents</li>
+                        <li>[ ] Van safety, modular planogram & POS register walkthrough</li>
+                    </ul>
+                </div>
+            `;
+            window.print();
+        };
+
+        // --- JOB POSTINGS CRUD ---
+        window.saveJobPosting = async (e) => {
+            e.preventDefault();
+            if (!currentManager) return;
+
+            const editId = document.getElementById('job-edit-id').value;
+            const docId = editId || `job_${Date.now()}`;
+
+            const payload = {
+                title: document.getElementById('job-title').value.trim(),
+                department: document.getElementById('job-dept').value,
+                type: document.getElementById('job-type').value,
+                payRate: document.getElementById('job-pay').value.trim(),
+                location: document.getElementById('job-loc').value.trim(),
+                description: document.getElementById('job-desc').value.trim(),
+                requirements: document.getElementById('job-reqs').value.trim(),
+                active: true,
+                updatedBy: currentManager.name,
+                createdAt: editId ? (jobs.find(j => j.id === editId)?.createdAt || new Date().toISOString()) : new Date().toISOString(),
+                timestamp: serverTimestamp()
+            };
+
+            try {
+                await setDoc(doc(jobsRef, docId), payload, { merge: true });
+                const idx = jobs.findIndex(j => j.id === docId);
+                if (idx > -1) jobs[idx] = { id: docId, ...payload };
+                else jobs.unshift({ id: docId, ...payload });
+
+                resetJobForm();
+                updateKpis();
+                renderAdminJobs();
+                showToast(`Published "${payload.title}" to Careers page!`, 'success');
+            } catch (err) {
+                console.error(err);
+                showToast('Failed to save job posting', 'error');
+            }
+        };
+
+        window.resetJobForm = () => {
+            document.getElementById('job-form').reset();
+            document.getElementById('job-edit-id').value = '';
+            document.getElementById('job-form-title').textContent = 'Create Job Posting';
+        };
+
+        window.editJobPosting = (id) => {
+            const j = jobs.find(x => x.id === id);
+            if (!j) return;
+            document.getElementById('job-edit-id').value = j.id;
+            document.getElementById('job-form-title').textContent = 'Edit Job Posting';
+            document.getElementById('job-title').value = j.title || '';
+            document.getElementById('job-dept').value = j.department || 'Cashier';
+            document.getElementById('job-type').value = j.type || 'Part-Time / Events';
+            document.getElementById('job-pay').value = j.payRate || '';
+            document.getElementById('job-loc').value = j.location || '';
+            document.getElementById('job-desc').value = j.description || '';
+            document.getElementById('job-reqs').value = j.requirements || '';
+        };
+
+        window.toggleJobActive = async (id, nextActive) => {
+            const j = jobs.find(x => x.id === id);
+            if (!j) return;
+            try {
+                await updateDoc(doc(jobsRef, id), { active: nextActive });
+                j.active = nextActive;
+                updateKpis();
+                renderAdminJobs();
+                showToast(`${j.title} is now ${nextActive ? 'LIVE' : 'PAUSED'}`, 'info');
+            } catch (err) {
+                console.error(err);
+                showToast('Error updating posting status', 'error');
+            }
+        };
+
+        window.deleteJobPosting = async (id) => {
+            const j = jobs.find(x => x.id === id);
+            if (!j || !confirm(`Delete job posting "${j.title}"?`)) return;
+            try {
+                await deleteDoc(doc(jobsRef, id));
+                jobs = jobs.filter(x => x.id !== id);
+                updateKpis();
+                renderAdminJobs();
+                showToast('Job posting deleted', 'info');
+            } catch (err) {
+                console.error(err);
+                showToast('Error deleting job posting', 'error');
+            }
+        };
+
+        function renderAdminJobs() {
+            const list = document.getElementById('admin-jobs-list');
+            if (jobs.length === 0) {
+                list.innerHTML = `<div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-10 text-center text-xs text-slate-400">No job postings created yet. Use the form on the left to publish your first role!</div>`;
+                return;
+            }
+
+            list.innerHTML = jobs.map(j => {
+                const isLive = j.active !== false;
+                return `
+                    <div class="bg-slate-900/85 border border-slate-800 rounded-2xl p-5 shadow-lg flex flex-col sm:flex-row justify-between items-start gap-4">
+                        <div class="space-y-1.5">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded border ${isLive ? 'bg-emerald-950 text-emerald-300 border-emerald-700' : 'bg-slate-800 text-slate-400 border-slate-700'}">
+                                    ${isLive ? 'LIVE ON CAREERS' : 'PAUSED'}
+                                </span>
+                                <span class="text-xs text-blue-400 font-bold">${j.department}</span>
+                                <span class="text-xs text-emerald-400 font-bold">• ${j.payRate}</span>
+                            </div>
+                            <h3 class="text-base font-extrabold text-white">${j.title}</h3>
+                            <p class="text-xs text-slate-400">${j.type} • ${j.location}</p>
+                        </div>
+
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <button type="button" onclick="toggleJobActive('${j.id}', ${!isLive})"
+                                class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 border border-slate-700">
+                                ${isLive ? 'Pause' : 'Reopen'}
+                            </button>
+                            <button type="button" onclick="editJobPosting('${j.id}')"
+                                class="p-2 rounded-lg bg-slate-800 hover:bg-blue-700 text-blue-300 hover:text-white border border-slate-700" title="Edit">
+                                <i class="ph ph-pencil-simple"></i>
+                            </button>
+                            <button type="button" onclick="deleteJobPosting('${j.id}')"
+                                class="p-2 rounded-lg bg-slate-800 hover:bg-red-950 text-slate-400 hover:text-red-400 border border-slate-700" title="Delete">
+                                <i class="ph ph-trash"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        window.addEventListener('DOMContentLoaded', async () => {
+            await signInAnonymously(auth).catch(err => console.error('Auth error:', err));
+            document.getElementById('hiring-pin-input').focus();
+        });
+    </script>
+</body>
+</html>
