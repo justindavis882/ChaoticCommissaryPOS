@@ -305,6 +305,25 @@
         let queueFilter = 'ALL'; // 'ALL' | 'online_order' | 'print_order'
         let clockInterval = null;
 
+        // Track already-seen orders so initial load & status updates don't re-trigger alerts
+        let isInitialSnapshot = true;
+        const knownOrderIds = new Set();
+
+        async function pushToSignage({ title, body = '', type = 'info', duration = 30, sound = 'none' }) {
+            const ENDPOINT = 'https://script.google.com/macros/s/AKfycbxgICWJSt7e0oLHFA4e3PtKNqEy5iZ_miF65NiBK8R0SCukni80csVezRK9kuvofIkuEw/exec';
+
+            try {
+                await fetch(ENDPOINT, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify({ title, body, type, duration, sound })
+                });
+            } catch (err) {
+                console.warn('Signage push failed:', err);
+            }
+        }
+
         window.showToast = (message, type = 'info') => {
             const toast = document.getElementById('toast');
             const icon = document.getElementById('toast-icon');
@@ -431,6 +450,9 @@
 
         // Real-time Order Sync (Store Online Orders + PrintShop Orders)
         function startOrderListener() {
+            isInitialSnapshot = true;
+            knownOrderIds.clear();
+
             onSnapshot(receiptsRef, (snapshot) => {
                 const allReceipts = [];
                 snapshot.forEach(d => allReceipts.push({ id: d.id, ...d.data() }));
@@ -439,6 +461,32 @@
                     (r.type === 'online_order' || r.type === 'print_order') &&
                     r.status === 'pending_pickup'
                 );
+
+                // Detect brand-new incoming orders after initial page load
+                pendingOrders.forEach(order => {
+                    if (!knownOrderIds.has(order.id)) {
+                        knownOrderIds.add(order.id);
+
+                        if (!isInitialSnapshot) {
+                            const sourceLabel = order.type === 'print_order' ? 'PrintShop' : 'Store';
+                            const custName = order.customer?.name || 'Customer';
+
+                            // 1. Push to Universal Display / Signage + Email alert
+                            pushToSignage({
+                                title: `Order# ${order.id}`,
+                                body: `New ${sourceLabel} order from ${custName} — Please check Order Fulfillment`,
+                                type: 'info',
+                                duration: 30,
+                                sound: 'alert_03'
+                            });
+
+                            // 2. Local toast & chime on the Fulfillment terminal
+                            showToast(`New ${sourceLabel} Order #${order.id} received!`, 'success');
+                        }
+                    }
+                });
+
+                isInitialSnapshot = false;
                 
                 pendingOrders.sort((a, b) => new Date(a.pickupTime || 0) - new Date(b.pickupTime || 0));
                 renderOrdersList();

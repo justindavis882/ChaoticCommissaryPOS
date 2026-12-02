@@ -3,6 +3,7 @@
   "short_name": "Commissary OS",
   "description": "Chaotic Commissary POS, Fulfillment, Planogram, Claims, GNFR & Staff Suite",
   "start_url": "./dash.html",
+  "version": "1.6.0",
   "scope": "./",
   "display": "fullscreen",
   "orientation": "landscape",

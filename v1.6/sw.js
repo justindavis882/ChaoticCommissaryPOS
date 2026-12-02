@@ -1,4 +1,4 @@
-const CACHE_NAME = 'chaotic-commissary-os-v1.6';
+const CACHE_NAME = 'chaotic-commissary-os-v1.6.0';
 
 const APP_SHELL_ASSETS = [
   './',
