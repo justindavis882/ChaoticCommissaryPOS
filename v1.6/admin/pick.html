@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pick Path Station | Chaotic Commissary</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <link rel="icon" type="image/png" href="logo.png">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700;800&display=swap');
+        body { font-family: 'JetBrains Mono', monospace; background-color: #05001F; color: #e2e8f0; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+    <!-- Minimalist Top Status Bar -->
+    <header class="px-6 py-3.5 bg-slate-950 border-b border-blue-900/60 flex justify-between items-center">
+        <div class="flex items-center gap-3">
+            <button onclick="window.location.href='fulfillment-hub.html'" class="bg-slate-900 hover:bg-slate-800 px-3 py-2 rounded-xl border border-slate-700 text-xs font-bold uppercase flex items-center gap-1.5">
+                <i class="ph ph-arrow-left"></i> Hub
+            </button>
+            <span class="px-3 py-1 rounded-lg bg-blue-600 text-white text-xs font-extrabold uppercase tracking-wider">PICK TERMINAL</span>
+            <span id="pick-queue-badge" class="text-xs text-slate-400 font-bold">0 Orders Waiting</span>
+        </div>
+        <div id="picker-name" class="text-xs font-bold text-blue-300">Picker</div>
+    </header>
+
+    <!-- Single-Focus Pick Canvas -->
+    <main id="pick-canvas" class="flex-1 max-w-4xl w-full mx-auto p-6 flex flex-col justify-center">
+        <div class="text-center text-slate-500 text-sm">Loading pick queue...</div>
+    </main>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, doc, getDocs, updateDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-pos-app';
+        const firebaseConfig = {
+            apiKey: "AIzaSyDuFg74Dvh8FydVdnvKlhShWTHq7SZASC0",
+            authDomain: "chaotic-commissary.firebaseapp.com",
+            projectId: "chaotic-commissary",
+            storageBucket: "chaotic-commissary.firebasestorage.app",
+            messagingSenderId: "282428310882",
+            appId: "1:282428310882:web:226ebc367cc69c296cd83b",
+            measurementId: "G-9S32HHN1Y2"
+        };
+
+        const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxgICWJSt7e0oLHFA4e3PtKNqEy5iZ_miF65NiBK8R0SCukni80csVezRK9kuvofIkuEw/exec';
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        const receiptsRef = collection(db, 'artifacts', appId, 'public', 'data', 'receipts');
+        const inventoryRef = collection(db, 'artifacts', appId, 'public', 'data', 'inventory');
+
+        const currentUser = JSON.parse(sessionStorage.getItem('cc_fulfill_user') || 'null');
+        if (!currentUser) window.location.href = 'fulfillment-hub.html';
+        document.getElementById('picker-name').textContent = currentUser.name;
+
+        let invMap = {};
+        let pickOrders = [];
+        let activeOrder = null;
+        let pickSteps = []; // [{ sku, name, location, imageUrl, required, scanned }]
+        let currentStepIdx = 0;
+        let phase = 'SCAN_ITEMS'; // 'SCAN_ITEMS' | 'SCAN_TOTE'
+        let scanLock = false;
+
+        function playScanTone(ok) {
+            try {
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = ok ? 'sine' : 'sawtooth';
+                osc.frequency.value = ok ? 920 : 180;
+                gain.gain.value = 0.15;
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start();
+                osc.stop(ctx.currentTime + (ok ? 0.12 : 0.35));
+            } catch (_) {}
+        }
+
+        async function init() {
+            await signInAnonymously(auth);
+            const invSnap = await getDocs(inventoryRef);
+            invSnap.forEach(d => {
+                const itm = d.data();
+                invMap[(itm.sku || '').toUpperCase()] = itm;
+            });
+
+            onSnapshot(receiptsRef, (snap) => {
+                const list = [];
+                snap.forEach(d => {
+                    const o = { id: d.id, ...d.data() };
+                    if ((o.type !== 'online_order' && o.type !== 'print_order') || o.status !== 'pending_pickup') return;
+                    const st = o.fulfillmentStage || 'pending_pick';
+                    if (st === 'pending_pick' || (st === 'picked_tote' && !o.holdingTote)) list.push(o);
+                });
+                list.sort((a, b) => new Date(a.pickupTime || 0) - new Date(b.pickupTime || 0));
+                pickOrders = list;
+                document.getElementById('pick-queue-badge').textContent = `${pickOrders.length} Order${pickOrders.length !== 1 ? 's' : ''} in Pick Queue`;
+
+                if (!activeOrder || !pickOrders.some(o => o.id === activeOrder.id)) {
+                    loadNextOrder();
+                } else {
+                    // Sync live updates (e.g., after Manager NIL resolution or multi-device scan)
+                    const refreshed = pickOrders.find(o => o.id === activeOrder.id);
+                    syncActiveOrderState(refreshed);
+                }
+            });
+        }
+
+        function buildPickSteps(order) {
+            const savedCounts = order.pickedCounts || {};
+            const grouped = {};
+
+            (order.items || []).forEach(i => {
+                const sku = (i.sku || i.name).toUpperCase();
+                const inv = invMap[sku] || {};
+                if (!grouped[sku]) {
+                    grouped[sku] = {
+                        sku,
+                        name: i.name,
+                        location: (inv.location || 'UNASSIGNED').toUpperCase(),
+                        imageUrl: inv.imageUrl || '',
+                        required: 0,
+                        scanned: 0
+                    };
+                }
+                grouped[sku].required += (i.qty || 1);
+            });
+
+            // Hydrate already-scanned units from Firestore (clamped to required qty)
+            Object.values(grouped).forEach(step => {
+                step.scanned = Math.min(step.required, Number(savedCounts[step.sku]) || 0);
+            });
+
+            return Object.values(grouped).sort((a, b) => a.location.localeCompare(b.location));
+        }
+
+        function syncActiveOrderState(order) {
+            activeOrder = order;
+            const st = activeOrder.fulfillmentStage || 'pending_pick';
+
+            if (st === 'picked_tote' && !activeOrder.holdingTote) {
+                phase = 'SCAN_TOTE';
+                renderStation();
+                return;
+            }
+
+            pickSteps = buildPickSteps(activeOrder);
+            const firstIncompleteIdx = pickSteps.findIndex(s => s.scanned < s.required);
+
+            if (firstIncompleteIdx === -1) {
+                // Every line item is already 100% scanned (e.g. NIL item was refunded/removed by Manager)
+                phase = 'SCAN_TOTE';
+                updateDoc(doc(receiptsRef, activeOrder.id), {
+                    fulfillmentStage: 'picked_tote',
+                    pickedBy: currentUser.name
+                }).catch(console.warn);
+            } else {
+                currentStepIdx = firstIncompleteIdx;
+                phase = 'SCAN_ITEMS';
+            }
+            renderStation();
+        }
+
+        function loadNextOrder() {
+            if (pickOrders.length === 0) {
+                activeOrder = null;
+                renderEmpty();
+                return;
+            }
+            syncActiveOrderState(pickOrders[0]);
+        }
+
+        function renderEmpty() {
+            document.getElementById('pick-canvas').innerHTML = `
+                <div class="bg-slate-900/90 border-2 border-emerald-700/50 rounded-3xl p-12 text-center shadow-2xl">
+                    <i class="ph-fill ph-check-circle text-6xl text-emerald-400 mb-4"></i>
+                    <h2 class="text-2xl font-extrabold text-white uppercase mb-2">Pick Queue Clear</h2>
+                    <p class="text-xs text-slate-400">All incoming orders have been picked and assigned to holding totes.</p>
+                </div>`;
+        }
+
+        function renderStation() {
+            const canvas = document.getElementById('pick-canvas');
+            const isShip = Boolean(activeOrder.shippingAddress) || activeOrder.fulfillmentMethod === 'shipping';
+            const modeTag = isShip
+                ? `<span class="px-3 py-1 rounded-lg bg-purple-950 text-purple-300 border border-purple-700 text-xs font-extrabold uppercase">SHIPPING ORDER</span>`
+                : `<span class="px-3 py-1 rounded-lg bg-emerald-950 text-emerald-300 border border-emerald-700 text-xs font-extrabold uppercase">LOCAL PICKUP</span>`;
+
+            if (phase === 'SCAN_TOTE') {
+                canvas.innerHTML = `
+                    <div class="bg-slate-900 border-2 border-cyan-400 rounded-3xl p-8 md:p-10 shadow-2xl space-y-6">
+                        <div class="flex justify-between items-center">
+                            <div>
+                                <div class="text-xs font-extrabold uppercase text-cyan-400 tracking-widest">FINAL PICK GATE • CONTAINERIZE</div>
+                                <h2 class="text-3xl font-extrabold text-white mt-1">Scan Into Holding Tote</h2>
+                            </div>
+                            ${modeTag}
+                        </div>
+                        <div class="p-4 rounded-2xl bg-slate-950 border border-slate-800 text-xs text-slate-300">
+                            Order <strong>${activeOrder.id}</strong> for <strong>${activeOrder.customer?.name}</strong> — All units verified. Place items in a tote and scan the tote barcode now.
+                        </div>
+                        <input type="text" id="tote-scan-box" autofocus placeholder="SCAN HOLDING TOTE BARCODE (e.g. TOTE-04)..."
+                            class="w-full text-center text-2xl p-5 rounded-2xl bg-slate-950 border-2 border-cyan-500 text-cyan-300 font-extrabold uppercase tracking-widest outline-none">
+                    </div>`;
+                const box = document.getElementById('tote-scan-box');
+                box.focus();
+                box.addEventListener('keydown', async (e) => {
+                    if (e.key !== 'Enter') return;
+                    const tote = box.value.trim().toUpperCase();
+                    if (!tote) return;
+                    playScanTone(true);
+                    await updateDoc(doc(receiptsRef, activeOrder.id), {
+                        fulfillmentStage: 'picked_tote',
+                        holdingTote: tote,
+                        pickedBy: currentUser.name,
+                        pickedAt: new Date().toISOString()
+                    });
+                });
+                return;
+            }
+
+            const step = pickSteps[currentStepIdx];
+            const remaining = step.required - step.scanned;
+            const totalUnits = pickSteps.reduce((s, x) => s + x.required, 0);
+            const doneUnits = pickSteps.reduce((s, x) => s + x.scanned, 0);
+
+            const resumedBanner = activeOrder.nilResolution
+                ? `<div class="p-3 rounded-xl bg-amber-950/50 border border-amber-600/70 text-xs text-amber-200 flex items-center gap-2">
+                    <i class="ph-fill ph-info text-base text-amber-400 shrink-0"></i>
+                    <span><strong>Resumed After Manager Review:</strong> ${activeOrder.nilResolution.summaryText} (${doneUnits}/${totalUnits} units already scanned)</span>
+                   </div>`
+                : '';
+
+            canvas.innerHTML = `
+                <div class="bg-slate-900 border-2 border-blue-500 rounded-3xl p-8 shadow-2xl space-y-6">
+                    ${resumedBanner}
+
+                    <!-- Order Progress Bar -->
+                    <div class="flex flex-wrap justify-between items-center gap-3 border-b border-slate-800 pb-4">
+                        <div>
+                            <div class="text-[11px] font-bold text-slate-400 uppercase">Order ${activeOrder.id} • ${activeOrder.customer?.name}</div>
+                            <div class="text-xs font-extrabold text-blue-400 mt-0.5">Line ${currentStepIdx + 1} of ${pickSteps.length} • Total Units Verified: ${doneUnits}/${totalUnits}</div>
+                        </div>
+                        ${modeTag}
+                    </div>
+
+                    <!-- Giant Bin Location & Quantity Callout -->
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <div class="sm:col-span-2 bg-slate-950 border-2 border-amber-500/70 rounded-2xl p-5">
+                            <div class="text-[11px] font-extrabold uppercase text-amber-400 tracking-widest">GO TO BIN LOCATION</div>
+                            <div class="text-3xl md:text-4xl font-extrabold text-white mt-1 tracking-tight">${step.location}</div>
+                            <div class="text-xs font-mono text-slate-400 mt-2">Expected SKU: <span class="text-blue-400 font-bold">${step.sku}</span></div>
+                        </div>
+                        <div class="bg-slate-950 border-2 border-emerald-500/70 rounded-2xl p-5 flex flex-col justify-center items-center text-center">
+                            <div class="text-[11px] font-extrabold uppercase text-emerald-400 tracking-widest">PICK QTY</div>
+                            <div class="text-5xl font-extrabold text-white mt-1">${remaining}</div>
+                            <div class="text-[11px] text-slate-400 mt-1">(${step.scanned}/${step.required} scanned)</div>
+                        </div>
+                    </div>
+
+                    <!-- Item Card -->
+                    <div class="flex items-center gap-4 bg-slate-950/90 border border-slate-800 p-4 rounded-2xl">
+                        ${step.imageUrl ? `<img src="${step.imageUrl}" class="w-20 h-20 object-cover rounded-xl border border-slate-700 bg-slate-900">` : `<div class="w-20 h-20 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-center text-slate-600"><i class="ph ph-package text-3xl"></i></div>`}
+                        <div class="min-w-0 flex-1">
+                            <div class="text-xl font-extrabold text-white truncate">${step.name}</div>
+                            <div class="text-xs text-slate-400 mt-1">Scan item barcode <strong>${remaining}</strong> more time${remaining !== 1 ? 's' : ''} to confirm.</div>
+                        </div>
+                    </div>
+
+                    <!-- Locked Scanner Input -->
+                    <div class="space-y-2">
+                        <input type="text" id="item-scan-box" autofocus placeholder="SCAN ITEM BARCODE (${step.sku})..."
+                            class="w-full text-center text-2xl p-5 rounded-2xl bg-slate-950 border-2 border-blue-500 text-emerald-400 font-extrabold uppercase tracking-widest outline-none">
+                        <div id="scan-feedback" class="text-center text-xs font-bold h-4 text-slate-400">Scanner locked & ready • Progress auto-saved</div>
+                    </div>
+
+                    <!-- NIL Pick Exception Trigger -->
+                    <div class="pt-4 border-t border-slate-800 flex justify-between items-center">
+                        <span class="text-[11px] text-slate-500">Item missing from bin & backroom?</span>
+                        <button type="button" onclick="triggerNilPick()"
+                            class="px-4 py-2.5 rounded-xl bg-red-950/90 hover:bg-red-700 text-red-300 hover:text-white border border-red-700 text-xs font-extrabold uppercase tracking-wider flex items-center gap-2 transition-colors">
+                            <i class="ph-fill ph-warning-octagon text-base"></i> NIL Pick (Not In Location)
+                        </button>
+                    </div>
+                </div>`;
+
+            const box = document.getElementById('item-scan-box');
+            box.focus();
+            box.addEventListener('keydown', async (e) => {
+                if (e.key !== 'Enter' || scanLock) return;
+                const scanned = box.value.trim().toUpperCase();
+                box.value = '';
+                if (!scanned) return;
+
+                if (scanned !== step.sku) {
+                    playScanTone(false);
+                    const fb = document.getElementById('scan-feedback');
+                    fb.className = 'text-center text-xs font-extrabold h-4 text-red-400';
+                    fb.textContent = `WRONG ITEM! Scanned "${scanned}" — Expected "${step.sku}"`;
+                    return;
+                }
+
+                scanLock = true;
+                playScanTone(true);
+                step.scanned += 1;
+
+                // Persist scanned count map to Firestore immediately
+                const updatedCounts = { ...(activeOrder.pickedCounts || {}) };
+                updatedCounts[step.sku] = step.scanned;
+                activeOrder.pickedCounts = updatedCounts;
+
+                const allComplete = pickSteps.every(s => s.scanned >= s.required);
+
+                try {
+                    await updateDoc(doc(receiptsRef, activeOrder.id), {
+                        pickedCounts: updatedCounts,
+                        ...(allComplete ? { fulfillmentStage: 'picked_tote', pickedBy: currentUser.name } : {})
+                    });
+                } finally {
+                    scanLock = false;
+                }
+            });
+        }
+
+        window.triggerNilPick = async () => {
+            if (!activeOrder || phase !== 'SCAN_ITEMS') return;
+            const step = pickSteps[currentStepIdx];
+            const missingQty = step.required - step.scanned;
+
+            if (!confirm(`Report NIL PICK for ${missingQty}× ${step.name} (${step.sku}) at ${step.location}?\n\nAlready-scanned units stay saved. Order #${activeOrder.id} will PAUSE for Manager resolution.`)) {
+                return;
+            }
+
+            playScanTone(false);
+
+            await updateDoc(doc(receiptsRef, activeOrder.id), {
+                status: 'nil_paused',
+                fulfillmentStage: 'nil_paused',
+                pickedCounts: activeOrder.pickedCounts || {},
+                nilPick: {
+                    sku: step.sku,
+                    name: step.name,
+                    location: step.location,
+                    requiredQty: step.required,
+                    scannedQty: step.scanned,
+                    missingQty,
+                    reportedBy: currentUser.name,
+                    reportedAt: new Date().toISOString()
+                }
+            });
+
+            fetch(APPS_SCRIPT_URL, {
+                method: 'POST',
+                mode: 'no-cors',
+                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                body: JSON.stringify({
+                    title: `NIL PICK • ${activeOrder.id}`,
+                    body: `${missingQty}× ${step.name} missing at ${step.location}. Manager review required.`,
+                    type: 'warning',
+                    duration: 30,
+                    sound: 'alert_04'
+                })
+            }).catch(() => {});
+
+            activeOrder = null;
+        };
+
+        init();
+    </script>
+</body>
+</html>

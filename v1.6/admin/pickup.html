@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Customer Pickup Staging | Chaotic Commissary</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <link rel="icon" type="image/png" href="logo.png">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700;800&display=swap');
+        body { font-family: 'JetBrains Mono', monospace; background-color: #05001F; color: #e2e8f0; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+    <header class="px-6 py-3.5 bg-slate-950 border-b border-emerald-900/60 flex justify-between items-center">
+        <div class="flex items-center gap-3">
+            <button onclick="window.location.href='fulfillment-hub.html'" class="bg-slate-900 hover:bg-slate-800 px-3 py-2 rounded-xl border border-slate-700 text-xs font-bold uppercase flex items-center gap-1.5">
+                <i class="ph ph-arrow-left"></i> Hub
+            </button>
+            <span class="px-3 py-1 rounded-lg bg-emerald-600 text-white text-xs font-extrabold uppercase tracking-wider">PICKUP STAGING</span>
+        </div>
+        <div id="desk-user" class="text-xs font-bold text-emerald-300">Counter</div>
+    </header>
+
+    <main class="flex-1 max-w-5xl w-full mx-auto p-6 space-y-6">
+        <div class="bg-slate-900 border-2 border-emerald-500/70 rounded-2xl p-5 flex flex-col sm:flex-row gap-3 items-center">
+            <i class="ph-fill ph-barcode text-3xl text-emerald-400"></i>
+            <input type="text" id="pickup-tote-scan" autofocus placeholder="SCAN HOLDING TOTE TO HAND OFF PICKUP ORDER..."
+                class="flex-1 w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-700 focus:border-emerald-400 text-base text-emerald-300 font-extrabold uppercase outline-none">
+        </div>
+
+        <div id="pickup-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+    </main>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, doc, updateDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-pos-app';
+        const firebaseConfig = {
+            apiKey: "AIzaSyDuFg74Dvh8FydVdnvKlhShWTHq7SZASC0",
+            authDomain: "chaotic-commissary.firebaseapp.com",
+            projectId: "chaotic-commissary",
+            storageBucket: "chaotic-commissary.firebasestorage.app",
+            messagingSenderId: "282428310882",
+            appId: "1:282428310882:web:226ebc367cc69c296cd83b",
+            measurementId: "G-9S32HHN1Y2"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        const receiptsRef = collection(db, 'artifacts', appId, 'public', 'data', 'receipts');
+
+        const currentUser = JSON.parse(sessionStorage.getItem('cc_fulfill_user') || 'null');
+        if (!currentUser) window.location.href = 'fulfillment-hub.html';
+        document.getElementById('desk-user').textContent = currentUser.name;
+
+        let pickupOrders = [];
+        const isShip = (o) => Boolean(o?.shippingAddress) || o?.fulfillmentMethod === 'shipping';
+
+        async function init() {
+            await signInAnonymously(auth);
+            onSnapshot(receiptsRef, (snap) => {
+                pickupOrders = [];
+                snap.forEach(d => {
+                    const o = { id: d.id, ...d.data() };
+                    if ((o.type !== 'online_order' && o.type !== 'print_order') || o.status !== 'pending_pickup') return;
+                    if (!isShip(o) && (o.fulfillmentStage || 'pending_pick') === 'picked_tote' && o.holdingTote) {
+                        pickupOrders.push(o);
+                    }
+                });
+                renderGrid();
+            });
+        }
+
+        function renderGrid() {
+            const grid = document.getElementById('pickup-grid');
+            if (!pickupOrders.length) {
+                grid.innerHTML = `<div class="md:col-span-2 text-center p-12 bg-slate-900/70 rounded-2xl border border-slate-800 text-slate-500 text-xs">No pickup orders currently staged in holding totes.</div>`;
+                return;
+            }
+            grid.innerHTML = pickupOrders.map(o => {
+                const unpaid = o.paymentStatus === 'PAY_AT_PICKUP';
+                return `
+                    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 flex flex-col justify-between gap-4 shadow-xl">
+                        <div>
+                            <div class="flex justify-between items-center mb-2">
+                                <span class="px-3 py-1 rounded-lg bg-cyan-950 text-cyan-300 border border-cyan-700 font-mono text-sm font-extrabold">${o.holdingTote}</span>
+                                <span class="px-2.5 py-0.5 rounded text-[10px] font-extrabold uppercase ${unpaid ? 'bg-amber-950 text-amber-300 border border-amber-700' : 'bg-emerald-950 text-emerald-300 border border-emerald-700'}">
+                                    ${unpaid ? 'COLLECT PAYMENT' : 'PAID'}
+                                </span>
+                            </div>
+                            <h3 class="text-xl font-extrabold text-white">${o.customer?.name}</h3>
+                            <div class="text-xs text-slate-400 font-mono">${o.id} • ${(o.items || []).reduce((s, i) => s + (i.qty || 1), 0)} units • $${(parseFloat(o.total) || 0).toFixed(2)}</div>
+                        </div>
+                        <button onclick="handoffOrder('${o.id}')" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs uppercase tracking-wider">
+                            Confirm Customer Pickup
+                        </button>
+                    </div>`;
+            }).join('');
+        }
+
+        window.handoffOrder = async (id) => {
+            const o = pickupOrders.find(x => x.id === id);
+            if (!o) return;
+            if (!confirm(`Confirm handoff of ${o.holdingTote} (${o.customer?.name})?`)) return;
+            await updateDoc(doc(receiptsRef, id), {
+                fulfillmentStage: 'completed',
+                status: 'completed',
+                fulfilledBy: currentUser.name,
+                fulfilledAt: new Date().toISOString()
+            });
+        };
+
+        document.getElementById('pickup-tote-scan').addEventListener('keydown', (e) => {
+            if (e.key !== 'Enter') return;
+            const code = e.target.value.trim().toUpperCase();
+            e.target.value = '';
+            const match = pickupOrders.find(o => (o.holdingTote || '').toUpperCase() === code);
+            if (match) window.handoffOrder(match.id);
+            else alert(`No pickup order found in tote "${code}".`);
+        });
+
+        init();
+    </script>
+</body>
+</html>

@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NIL Pick Exceptions | Chaotic Commissary</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <link rel="icon" type="image/png" href="logo.png">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700;800&display=swap');
+        body { font-family: 'JetBrains Mono', monospace; background-color: #05001F; color: #e2e8f0; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- STRICT MANAGER / ADMIN LOCK SCREEN -->
+    <div id="mgr-lock-screen" class="fixed inset-0 bg-[#05001F]/95 backdrop-blur-md z-50 flex flex-col justify-center items-center p-4">
+        <div class="text-center bg-slate-900/95 p-8 rounded-2xl shadow-2xl border border-red-800/70 w-full max-w-sm">
+            <div class="w-16 h-16 rounded-2xl bg-red-600/20 border border-red-500/50 flex items-center justify-center mx-auto mb-4">
+                <i class="ph-fill ph-shield-warning text-4xl text-red-400"></i>
+            </div>
+            <h1 class="text-2xl font-extrabold text-white uppercase mb-1">NIL Pick Exceptions</h1>
+            <p class="text-red-300 mb-6 text-xs uppercase tracking-wider font-bold">Manager or Admin PIN Required</p>
+            <input type="password" id="mgr-pin-input" maxlength="8" placeholder="••••"
+                class="w-full text-center text-3xl p-4 rounded-xl tracking-[0.5em] mb-4 bg-slate-950 text-red-400 border-2 border-slate-700 focus:border-red-500 outline-none">
+            <button onclick="window.location.href='fulfillment-hub.html'"
+                class="w-full py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-xs font-bold uppercase border border-slate-700">
+                Back to Fulfillment Hub
+            </button>
+        </div>
+    </div>
+
+    <!-- MAIN EXCEPTION WORKSPACE -->
+    <div id="exception-app" class="hidden flex-1 flex flex-col">
+        <header class="px-6 py-4 bg-slate-950 border-b border-red-900/60 flex flex-wrap justify-between items-center gap-4">
+            <div class="flex items-center gap-3">
+                <button onclick="window.location.href='fulfillment-hub.html'" class="bg-slate-900 hover:bg-slate-800 px-3.5 py-2 rounded-xl border border-slate-700 text-xs font-bold uppercase flex items-center gap-1.5">
+                    <i class="ph ph-arrow-left"></i> Hub
+                </button>
+                <div>
+                    <h1 class="text-xl font-extrabold text-red-400 uppercase">NIL Pick Resolution Desk</h1>
+                    <p class="text-[11px] text-slate-400 uppercase">Verify Missing Stock • Substitute or Refund • Trigger PayPal & Customer Emails</p>
+                </div>
+            </div>
+            <span id="mgr-badge" class="text-xs font-bold bg-slate-900 px-3 py-2 rounded-xl border border-slate-800 text-amber-300">Manager</span>
+        </header>
+
+        <main class="flex-1 max-w-6xl w-full mx-auto p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <!-- Paused Orders List (4 cols) -->
+            <div class="lg:col-span-4 bg-slate-900/90 border border-slate-800 rounded-2xl p-4 space-y-3 h-fit">
+                <div class="flex justify-between items-center border-b border-slate-800 pb-2.5">
+                    <h2 class="text-xs font-extrabold uppercase text-red-400">Paused NIL Orders</h2>
+                    <span id="nil-count" class="px-2.5 py-0.5 rounded-full bg-red-600 text-white text-xs font-extrabold">0</span>
+                </div>
+                <div id="nil-list" class="space-y-2.5"></div>
+            </div>
+
+            <!-- Resolution Workstation (8 cols) -->
+            <div id="nil-detail-panel" class="lg:col-span-8 bg-slate-900/90 border border-slate-800 rounded-2xl p-6 min-h-[480px] flex flex-col justify-center">
+                <div class="text-center text-slate-500 text-xs">Select a paused order on the left to inspect and resolve.</div>
+            </div>
+        </main>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, doc, getDocs, updateDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-pos-app';
+        const firebaseConfig = {
+            apiKey: "AIzaSyDuFg74Dvh8FydVdnvKlhShWTHq7SZASC0",
+            authDomain: "chaotic-commissary.firebaseapp.com",
+            projectId: "chaotic-commissary",
+            storageBucket: "chaotic-commissary.firebasestorage.app",
+            messagingSenderId: "282428310882",
+            appId: "1:282428310882:web:226ebc367cc69c296cd83b",
+            measurementId: "G-9S32HHN1Y2"
+        };
+
+        const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxgICWJSt7e0oLHFA4e3PtKNqEy5iZ_miF65NiBK8R0SCukni80csVezRK9kuvofIkuEw/exec';
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        const accountsRef = collection(db, 'artifacts', appId, 'public', 'data', 'accounts');
+        const receiptsRef = collection(db, 'artifacts', appId, 'public', 'data', 'receipts');
+        const inventoryRef = collection(db, 'artifacts', appId, 'public', 'data', 'inventory');
+
+        let currentMgr = null;
+        let pausedOrders = [];
+        let inventory = [];
+        let selectedOrderId = null;
+
+        const isLeadership = (u) => ['admin', 'manager'].includes((u?.department || '').toLowerCase());
+
+        async function init() {
+            await signInAnonymously(auth);
+            const saved = JSON.parse(sessionStorage.getItem('cc_fulfill_user') || 'null');
+            if (saved && isLeadership(saved)) {
+                unlockManager(saved);
+            } else {
+                document.getElementById('mgr-pin-input').focus();
+            }
+        }
+
+        document.getElementById('mgr-pin-input').addEventListener('keydown', async (e) => {
+            if (e.key !== 'Enter') return;
+            const pin = e.target.value.trim();
+            if (!pin) return;
+            const snap = await getDocs(accountsRef);
+            let found = null;
+            snap.forEach(d => {
+                if (d.data().pin === pin) found = { id: d.id, ...d.data() };
+            });
+            if (snap.empty && pin === '1234') found = { id: 'admin-user', name: 'System Admin', department: 'Admin' };
+
+            if (found && isLeadership(found)) {
+                unlockManager(found);
+            } else {
+                alert('Access Denied: Manager or Admin role required.');
+                e.target.value = '';
+            }
+        });
+
+        async function unlockManager(user) {
+            currentMgr = user;
+            document.getElementById('mgr-lock-screen').classList.add('hidden');
+            document.getElementById('exception-app').classList.remove('hidden');
+            document.getElementById('mgr-badge').textContent = `${user.name} (${user.department})`;
+
+            const invSnap = await getDocs(inventoryRef);
+            inventory = [];
+            invSnap.forEach(d => inventory.push({ id: d.id, ...d.data() }));
+
+            onSnapshot(receiptsRef, (snap) => {
+                pausedOrders = [];
+                snap.forEach(d => {
+                    const o = { id: d.id, ...d.data() };
+                    if (o.status === 'nil_paused') pausedOrders.push(o);
+                });
+                document.getElementById('nil-count').textContent = pausedOrders.length;
+                renderPausedList();
+                if (selectedOrderId) {
+                    const still = pausedOrders.find(x => x.id === selectedOrderId);
+                    if (still) selectNilOrder(selectedOrderId);
+                    else {
+                        selectedOrderId = null;
+                        document.getElementById('nil-detail-panel').innerHTML = `<div class="text-center text-slate-500 text-xs">Order resolved! Select another paused order if available.</div>`;
+                    }
+                }
+            });
+        }
+
+        function renderPausedList() {
+            const list = document.getElementById('nil-list');
+            if (!pausedOrders.length) {
+                list.innerHTML = `<div class="text-center p-6 text-slate-500 text-xs italic">No NIL Pick exceptions pending!</div>`;
+                return;
+            }
+            list.innerHTML = pausedOrders.map(o => `
+                <div onclick="selectNilOrder('${o.id}')" class="p-3.5 rounded-xl border cursor-pointer transition-all ${selectedOrderId === o.id ? 'bg-red-950/40 border-red-400' : 'bg-slate-950 border-slate-800 hover:border-slate-600'}">
+                    <div class="flex justify-between items-center text-[11px] font-mono mb-1">
+                        <span class="text-red-400 font-extrabold">${o.id}</span>
+                        <span class="text-slate-400">${o.nilPick?.location || 'UNKNOWN'}</span>
+                    </div>
+                    <div class="font-bold text-sm text-white">${o.customer?.name || 'Customer'}</div>
+                    <div class="text-xs text-amber-300 mt-1">Missing: ${o.nilPick?.missingQty || 1}× ${o.nilPick?.name || o.nilPick?.sku}</div>
+                </div>
+            `).join('');
+        }
+
+        window.selectNilOrder = (id) => {
+            selectedOrderId = id;
+            renderPausedList();
+            const o = pausedOrders.find(x => x.id === id);
+            if (!o) return;
+            const nil = o.nilPick || {};
+            const invMatch = inventory.find(i => (i.sku || '').toUpperCase() === (nil.sku || '').toUpperCase());
+            const subOptions = inventory
+                .filter(i => !i.isBundle && ((i.floorStock || 0) + (i.backroomStock || 0)) >= (nil.missingQty || 1))
+                .map(i => `<option value="${i.sku}">${i.name} (${i.sku}) — $${(parseFloat(i.price)||0).toFixed(2)} • ${i.location || 'No Loc'}</option>`)
+                .join('');
+
+            document.getElementById('nil-detail-panel').innerHTML = `
+                <div class="space-y-5 text-xs">
+                    <div class="border-b border-slate-800 pb-4 flex flex-wrap justify-between items-start gap-3">
+                        <div>
+                            <span class="px-2.5 py-0.5 rounded bg-red-950 text-red-300 border border-red-700 font-extrabold uppercase text-[10px]">PAUSED • NIL PICK</span>
+                            <h2 class="text-2xl font-extrabold text-white mt-1">${o.customer?.name} — ${o.id}</h2>
+                            <p class="text-slate-400 mt-0.5">${o.customer?.email || 'No email'} • ${o.customer?.phone || 'No phone'}</p>
+                        </div>
+                        <div class="text-right bg-slate-950 p-3 rounded-xl border border-slate-800">
+                            <div class="text-[10px] text-slate-400 uppercase">Current Order Total</div>
+                            <div class="text-xl font-extrabold text-emerald-400">$${(parseFloat(o.total) || 0).toFixed(2)}</div>
+                        </div>
+                    </div>
+
+                    <!-- Reported Missing Item Box -->
+                    <div class="p-4 rounded-2xl bg-red-950/30 border border-red-700/70 space-y-2">
+                        <div class="font-extrabold uppercase text-red-300">Reported Missing By ${nil.reportedBy || 'Picker'}</div>
+                        <div class="text-base font-extrabold text-white">${nil.missingQty}× ${nil.name} (${nil.sku})</div>
+                        <div class="text-slate-300">Bin Location: <strong class="text-amber-300">${nil.location}</strong> • System Stock Shown: <strong>${invMatch ? ((invMatch.floorStock||0)+(invMatch.backroomStock||0)) : 0}</strong></div>
+                        <label class="flex items-center gap-2 pt-2 text-slate-200 font-bold cursor-pointer">
+                            <input type="checkbox" id="confirm-truly-missing" checked class="w-4 h-4 accent-red-500">
+                            Confirm item is truly missing (sets system stock for ${nil.sku} to 0)
+                        </label>
+                    </div>
+
+                    <!-- Resolution Action Selector -->
+                    <div class="space-y-3 bg-slate-950 p-4 rounded-2xl border border-slate-800">
+                        <label class="block font-extrabold uppercase text-slate-300">Choose Resolution Action</label>
+                        <div class="grid grid-cols-3 gap-2.5">
+                            <button type="button" id="act-refund" onclick="setResAction('REFUND')"
+                                class="py-3 px-2 rounded-xl font-extrabold uppercase text-[11px] bg-red-600 text-white border border-red-400">
+                                Refund Item
+                            </button>
+                            <button type="button" id="act-sub" onclick="setResAction('SUBSTITUTE')"
+                                class="py-3 px-2 rounded-xl font-extrabold uppercase text-[11px] bg-slate-900 text-slate-400 border border-slate-700">
+                                Substitute Item
+                            </button>
+                            <button type="button" id="act-found" onclick="setResAction('FOUND')"
+                                class="py-3 px-2 rounded-xl font-extrabold uppercase text-[11px] bg-slate-900 text-slate-400 border border-slate-700">
+                                Item Found
+                            </button>
+                        </div>
+
+                        <div id="sub-picker-box" class="hidden pt-2 space-y-2">
+                            <label class="block font-bold uppercase text-blue-400">Select Replacement In-Stock Item</label>
+                            <select id="sub-sku-select" class="w-full px-3 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-white outline-none">
+                                <option value="">-- Choose Replacement SKU --</option>
+                                ${subOptions}
+                            </select>
+                            <p class="text-[11px] text-slate-400">If the substitute costs less than the missing item, the price difference is automatically queued for a PayPal refund email.</p>
+                        </div>
+
+                        <div id="found-box" class="hidden pt-2 space-y-2">
+                            <label class="block font-bold uppercase text-emerald-400">Confirmed Floor Stock Count Found</label>
+                            <input type="number" id="found-floor-qty" min="0" value="${Math.max(invMatch?.floorStock || 0, nil.missingQty || 1)}"
+                                class="w-full px-3 py-2.5 bg-slate-900 border border-emerald-700 rounded-xl text-emerald-300 font-mono font-bold outline-none">
+                            <p class="text-[11px] text-slate-400">Restores inventory stock, skips PayPal & customer emails, and sends the order straight back to the Pick Queue.</p>
+                        </div>
+                    </div>
+
+                    <button type="button" onclick="executeNilResolution('${o.id}')"
+                        class="w-full py-4 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-sm uppercase tracking-wider shadow-lg flex items-center justify-center gap-2">
+                        <i class="ph-fill ph-check-circle text-xl"></i> Apply Resolution, Send Emails & Resume Pick
+                    </button>
+                </div>`;
+        };
+
+        let currentResAction = 'REFUND';
+        window.setResAction = (act) => {
+            currentResAction = act;
+            document.getElementById('act-refund').className = act === 'REFUND'
+                ? 'py-3 px-2 rounded-xl font-extrabold uppercase text-[11px] bg-red-600 text-white border border-red-400'
+                : 'py-3 px-2 rounded-xl font-extrabold uppercase text-[11px] bg-slate-900 text-slate-400 border border-slate-700';
+            document.getElementById('act-sub').className = act === 'SUBSTITUTE'
+                ? 'py-3 px-2 rounded-xl font-extrabold uppercase text-[11px] bg-blue-600 text-white border border-blue-400'
+                : 'py-3 px-2 rounded-xl font-extrabold uppercase text-[11px] bg-slate-900 text-slate-400 border border-slate-700';
+            document.getElementById('act-found').className = act === 'FOUND'
+                ? 'py-3 px-2 rounded-xl font-extrabold uppercase text-[11px] bg-emerald-600 text-white border border-emerald-400'
+                : 'py-3 px-2 rounded-xl font-extrabold uppercase text-[11px] bg-slate-900 text-slate-400 border border-slate-700';
+
+            document.getElementById('sub-picker-box').classList.toggle('hidden', act !== 'SUBSTITUTE');
+            document.getElementById('found-box').classList.toggle('hidden', act !== 'FOUND');
+            const zeroCb = document.getElementById('confirm-truly-missing');
+            if (zeroCb) zeroCb.checked = (act !== 'FOUND');
+
+            const submitBtn = document.querySelector('button[onclick^="executeNilResolution"]');
+            if (submitBtn) {
+                submitBtn.innerHTML = act === 'FOUND'
+                    ? '<i class="ph-fill ph-check-circle text-xl"></i> Restore Stock & Resume Pick (No Emails)'
+                    : '<i class="ph-fill ph-check-circle text-xl"></i> Apply Resolution, Send Emails & Resume Pick';
+            }
+        };
+
+        window.executeNilResolution = async (orderId) => {
+            const o = pausedOrders.find(x => x.id === orderId);
+            if (!o || !o.nilPick) return;
+
+            const nil = o.nilPick;
+            const missingQty = Number(nil.missingQty) || 1;
+
+            // BRANCH 1: ITEM FOUND (FALSE NIL PICK) — Restores stock, skips emails, resumes pick
+            if (currentResAction === 'FOUND') {
+                const confirmedFloor = Math.max(0, parseInt(document.getElementById('found-floor-qty')?.value, 10) || 0);
+                const invMatch = inventory.find(i => (i.sku || '').toUpperCase() === (nil.sku || '').toUpperCase());
+
+                if (invMatch) {
+                    const backroom = invMatch.backroomStock || 0;
+                    const total = confirmedFloor + backroom;
+                    await updateDoc(doc(inventoryRef, invMatch.id || invMatch.sku), {
+                        floorStock: confirmedFloor,
+                        stock: total,
+                        quantity: total
+                    });
+                    invMatch.floorStock = confirmedFloor;
+                    invMatch.stock = total;
+                }
+
+                await updateDoc(doc(receiptsRef, orderId), {
+                    status: 'pending_pickup',
+                    fulfillmentStage: 'pending_pick',
+                    nilPick: null,
+                    nilResolution: {
+                        action: 'FOUND',
+                        summaryText: `Item located at ${nil.location} (${confirmedFloor} floor stock confirmed); returned to Pick Queue.`,
+                        refundAmount: 0,
+                        resolvedBy: currentMgr.name,
+                        resolvedAt: new Date().toISOString()
+                    }
+                });
+
+                alert(`Marked ${nil.sku} as FOUND (${confirmedFloor} floor stock). Order #${orderId} returned to the Pick Queue.`);
+                return;
+            }
+
+            // BRANCH 2 & 3: REFUND OR SUBSTITUTE
+            const zeroStock = document.getElementById('confirm-truly-missing')?.checked;
+            if (zeroStock) {
+                const invMatch = inventory.find(i => (i.sku || '').toUpperCase() === (nil.sku || '').toUpperCase());
+                if (invMatch) {
+                    await updateDoc(doc(inventoryRef, invMatch.id || invMatch.sku), {
+                        floorStock: 0,
+                        backroomStock: 0,
+                        stock: 0,
+                        quantity: 0
+                    });
+                }
+            }
+
+            let updatedItems = [];
+            let originalUnitPrice = 0;
+
+            (o.items || []).forEach(itm => {
+                if ((itm.sku || '').toUpperCase() === (nil.sku || '').toUpperCase()) {
+                    originalUnitPrice = parseFloat(itm.price) || 0;
+                    const keptQty = (itm.qty || 1) - missingQty;
+                    if (keptQty > 0) updatedItems.push({ ...itm, qty: keptQty });
+                } else {
+                    updatedItems.push({ ...itm });
+                }
+            });
+
+            const removedValue = originalUnitPrice * missingQty;
+            let refundAmount = 0;
+            let summaryText = '';
+
+            if (currentResAction === 'REFUND') {
+                refundAmount = removedValue;
+                summaryText = `• Removed & Refunded: ${missingQty}× ${nil.name} (${nil.sku}) — $${refundAmount.toFixed(2)}`;
+            } else if (currentResAction === 'SUBSTITUTE') {
+                const subSku = document.getElementById('sub-sku-select').value;
+                if (!subSku) return alert('Please select a replacement item first.');
+                const subInv = inventory.find(i => i.sku === subSku);
+                if (!subInv) return alert('Replacement SKU not found.');
+
+                const subPrice = parseFloat(subInv.price) || 0;
+                const subTotalValue = subPrice * missingQty;
+                refundAmount = Math.max(0, removedValue - subTotalValue);
+
+                const nf = Math.max(0, (subInv.floorStock || 0) - missingQty);
+                const nt = Math.max(0, ((subInv.floorStock || 0) + (subInv.backroomStock || 0)) - missingQty);
+                await updateDoc(doc(inventoryRef, subInv.id || subInv.sku), { floorStock: nf, stock: nt, quantity: nt });
+
+                updatedItems.push({
+                    sku: subInv.sku,
+                    name: subInv.name,
+                    price: subPrice,
+                    qty: missingQty
+                });
+
+                summaryText = `• Unavailable: ${missingQty}× ${nil.name} (${nil.sku})\n• Substituted With: ${missingQty}× ${subInv.name} (${subInv.sku})`;
+                if (refundAmount > 0) summaryText += `\n• Price Difference Refund: $${refundAmount.toFixed(2)}`;
+            }
+
+            const originalTotal = parseFloat(o.total) || 0;
+            const newTotal = Math.max(0, originalTotal - refundAmount);
+            const hasRemainingItems = updatedItems.length > 0;
+
+            await updateDoc(doc(receiptsRef, orderId), {
+                items: updatedItems,
+                total: newTotal,
+                refundDue: refundAmount,
+                status: hasRemainingItems ? 'pending_pickup' : 'cancelled_refunded',
+                fulfillmentStage: hasRemainingItems ? 'pending_pick' : 'cancelled_refunded',
+                nilResolution: {
+                    action: currentResAction,
+                    summaryText,
+                    refundAmount,
+                    resolvedBy: currentMgr.name,
+                    resolvedAt: new Date().toISOString()
+                }
+            });
+
+            await fetch(APPS_SCRIPT_URL, {
+                method: 'POST',
+                mode: 'no-cors',
+                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                body: JSON.stringify({
+                    emailOnly: true,
+                    emailAction: 'NIL_PICK_RESOLUTION',
+                    sendAdminRefundEmail: refundAmount > 0,
+                    orderId,
+                    customerName: o.customer?.name || 'Customer',
+                    customerEmail: o.customer?.email || '',
+                    customerPhone: o.customer?.phone || '',
+                    originalTotal,
+                    refundAmount,
+                    newTotal,
+                    resolvedBy: currentMgr.name,
+                    summaryText
+                })
+            }).catch(console.warn);
+
+            alert(`Resolution applied!\n${refundAmount > 0 ? `PayPal refund alert ($${refundAmount.toFixed(2)}) emailed to ollyd@ollyisafish.com.` : 'No refund needed.'}\n${o.customer?.email ? `Customer update emailed to ${o.customer.email}.` : 'No customer email on file.'}`);
+        };
+
+        init();
+    </script>
+</body>
+</html>

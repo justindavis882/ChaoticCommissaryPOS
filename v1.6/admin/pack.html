@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pack & PirateShip Station | Chaotic Commissary</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <link rel="icon" type="image/png" href="logo.png">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700;800&display=swap');
+        body { font-family: 'JetBrains Mono', monospace; background-color: #05001F; color: #e2e8f0; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+    <header class="px-6 py-3.5 bg-slate-950 border-b border-purple-900/60 flex justify-between items-center">
+        <div class="flex items-center gap-3">
+            <button onclick="window.location.href='fulfillment-hub.html'" class="bg-slate-900 hover:bg-slate-800 px-3 py-2 rounded-xl border border-slate-700 text-xs font-bold uppercase flex items-center gap-1.5">
+                <i class="ph ph-arrow-left"></i> Hub
+            </button>
+            <span class="px-3 py-1 rounded-lg bg-purple-600 text-white text-xs font-extrabold uppercase tracking-wider">PACK TERMINAL</span>
+            <span id="pack-queue-badge" class="text-xs text-slate-400 font-bold">0 Totes Ready to Pack</span>
+        </div>
+        <div id="packer-name" class="text-xs font-bold text-purple-300">Packer</div>
+    </header>
+
+    <main id="pack-canvas" class="flex-1 max-w-4xl w-full mx-auto p-6 flex flex-col justify-center"></main>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, doc, getDocs, updateDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-pos-app';
+        const firebaseConfig = {
+            apiKey: "AIzaSyDuFg74Dvh8FydVdnvKlhShWTHq7SZASC0",
+            authDomain: "chaotic-commissary.firebaseapp.com",
+            projectId: "chaotic-commissary",
+            storageBucket: "chaotic-commissary.firebasestorage.app",
+            messagingSenderId: "282428310882",
+            appId: "1:282428310882:web:226ebc367cc69c296cd83b",
+            measurementId: "G-9S32HHN1Y2"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        const receiptsRef = collection(db, 'artifacts', appId, 'public', 'data', 'receipts');
+        const inventoryRef = collection(db, 'artifacts', appId, 'public', 'data', 'inventory');
+
+        const currentUser = JSON.parse(sessionStorage.getItem('cc_fulfill_user') || 'null');
+        if (!currentUser) window.location.href = 'fulfillment-hub.html';
+        document.getElementById('packer-name').textContent = currentUser.name;
+
+        let shipOrders = [];
+        let inventory = [];
+        let activeOrder = null;
+        let gate = 'INDUCT_TOTE'; // 'INDUCT_TOTE' | 'VERIFY_ITEMS' | 'SCAN_PACKAGING' | 'SCAN_PS_TOTE'
+        let packCounts = {}; // { sku: { name, required, verified } }
+
+        const isShip = (o) => Boolean(o?.shippingAddress) || o?.fulfillmentMethod === 'shipping';
+
+        function playTone(ok) {
+            try {
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = ok ? 'sine' : 'sawtooth';
+                osc.frequency.value = ok ? 920 : 180;
+                gain.gain.value = 0.15;
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start();
+                osc.stop(ctx.currentTime + (ok ? 0.12 : 0.35));
+            } catch (_) {}
+        }
+
+        async function init() {
+            await signInAnonymously(auth);
+            const invSnap = await getDocs(inventoryRef);
+            inventory = [];
+            invSnap.forEach(d => inventory.push({ id: d.id, ...d.data() }));
+
+            onSnapshot(receiptsRef, (snap) => {
+                const list = [];
+                snap.forEach(d => {
+                    const o = { id: d.id, ...d.data() };
+                    if ((o.type !== 'online_order' && o.type !== 'print_order') || o.status !== 'pending_pickup') return;
+                    if (!isShip(o)) return;
+                    const st = o.fulfillmentStage || 'pending_pick';
+                    if ((st === 'picked_tote' && o.holdingTote) || st === 'packed_awaiting_tote') list.push(o);
+                });
+                shipOrders = list;
+                document.getElementById('pack-queue-badge').textContent = `${shipOrders.length} Shipping Tote${shipOrders.length !== 1 ? 's' : ''} Ready`;
+
+                if (!activeOrder) renderInductScreen();
+            });
+        }
+
+        function renderInductScreen() {
+            const canvas = document.getElementById('pack-canvas');
+            const toteChips = shipOrders.map(o =>
+                `<span class="px-3 py-1.5 rounded-xl bg-slate-950 border border-cyan-700/60 text-cyan-300 font-mono text-xs font-extrabold">${o.holdingTote} (${o.customer?.name})</span>`
+            ).join('');
+
+            canvas.innerHTML = `
+                <div class="bg-slate-900 border-2 border-purple-500 rounded-3xl p-8 md:p-10 shadow-2xl space-y-6">
+                    <div class="text-xs font-extrabold uppercase text-purple-400 tracking-widest">GATE 1 • INDUCT HOLDING TOTE</div>
+                    <h2 class="text-3xl font-extrabold text-white">Scan Holding Tote to Start Packing</h2>
+                    <p class="text-xs text-slate-400">Pull a picked shipping tote onto the pack bench and scan its barcode.</p>
+                    <input type="text" id="induct-tote-input" autofocus placeholder="SCAN HOLDING TOTE (e.g. TOTE-04)..."
+                        class="w-full text-center text-2xl p-5 rounded-2xl bg-slate-950 border-2 border-purple-500 text-purple-300 font-extrabold uppercase tracking-widest outline-none">
+                    <div class="pt-4 border-t border-slate-800">
+                        <div class="text-[11px] font-bold uppercase text-slate-400 mb-2">Staged Shipping Totes:</div>
+                        <div class="flex flex-wrap gap-2">${toteChips || '<span class="text-xs text-slate-500 italic">No shipping totes waiting.</span>'}</div>
+                    </div>
+                </div>`;
+
+            const box = document.getElementById('induct-tote-input');
+            box.focus();
+            box.addEventListener('keydown', (e) => {
+                if (e.key !== 'Enter') return;
+                const code = box.value.trim().toUpperCase();
+                box.value = '';
+                const found = shipOrders.find(o => (o.holdingTote || '').toUpperCase() === code);
+                if (!found) {
+                    playTone(false);
+                    alert(`No shipping order found in tote "${code}".`);
+                    return;
+                }
+                playTone(true);
+                activeOrder = found;
+                if (found.fulfillmentStage === 'packed_awaiting_tote') {
+                    gate = 'SCAN_PS_TOTE';
+                } else {
+                    packCounts = {};
+                    (found.items || []).forEach(i => {
+                        const sku = (i.sku || i.name).toUpperCase();
+                        if (!packCounts[sku]) packCounts[sku] = { sku, name: i.name, required: 0, verified: 0 };
+                        packCounts[sku].required += (i.qty || 1);
+                    });
+                    gate = 'VERIFY_ITEMS';
+                }
+                renderActiveGate();
+            });
+        }
+
+        function renderActiveGate() {
+            const canvas = document.getElementById('pack-canvas');
+            const addr = activeOrder.shippingAddress;
+            const addrStr = addr ? `${addr.street}${addr.apt ? ' ' + addr.apt : ''}, ${addr.city}, ${addr.state} ${addr.zip}` : '';
+
+            if (gate === 'VERIFY_ITEMS') {
+                const rows = Object.values(packCounts).map(p => {
+                    const done = p.verified >= p.required;
+                    return `
+                        <div class="flex justify-between items-center p-3.5 rounded-xl border ${done ? 'bg-emerald-950/30 border-emerald-700' : 'bg-slate-950 border-slate-800'}">
+                            <div>
+                                <div class="font-bold text-white text-sm">${p.name}</div>
+                                <div class="text-xs font-mono text-slate-400">${p.sku}</div>
+                            </div>
+                            <div class="text-lg font-extrabold ${done ? 'text-emerald-400' : 'text-blue-400'}">${p.verified} / ${p.required}</div>
+                        </div>`;
+                }).join('');
+
+                canvas.innerHTML = `
+                    <div class="bg-slate-900 border-2 border-blue-500 rounded-3xl p-8 shadow-2xl space-y-5">
+                        <div class="flex justify-between items-start border-b border-slate-800 pb-4">
+                            <div>
+                                <div class="text-xs font-extrabold uppercase text-blue-400">GATE 2 • PACK TABLE ITEM VERIFICATION</div>
+                                <h2 class="text-2xl font-extrabold text-white mt-1">${activeOrder.customer?.name} (${activeOrder.holdingTote})</h2>
+                                <p class="text-xs text-slate-400 mt-0.5">${addrStr}</p>
+                            </div>
+                            <button onclick="activeOrder=null;renderInductScreen()" class="text-xs text-slate-400 hover:text-white underline">Exit Tote</button>
+                        </div>
+                        <div class="space-y-2">${rows}</div>
+                        <input type="text" id="pack-item-scan" autofocus placeholder="SCAN EACH ITEM INTO BOX..."
+                            class="w-full text-center text-2xl p-5 rounded-2xl bg-slate-950 border-2 border-blue-500 text-emerald-400 font-extrabold uppercase tracking-widest outline-none">
+                    </div>`;
+
+                const box = document.getElementById('pack-item-scan');
+                box.focus();
+                box.addEventListener('keydown', (e) => {
+                    if (e.key !== 'Enter') return;
+                    const code = box.value.trim().toUpperCase();
+                    box.value = '';
+                    const entry = packCounts[code];
+                    if (!entry || entry.verified >= entry.required) {
+                        playTone(false);
+                        return;
+                    }
+                    playTone(true);
+                    entry.verified += 1;
+                    const allDone = Object.values(packCounts).every(x => x.verified >= x.required);
+                    if (allDone) gate = 'SCAN_PACKAGING';
+                    renderActiveGate();
+                });
+                return;
+            }
+
+            if (gate === 'SCAN_PACKAGING') {
+                const pkgList = inventory.filter(i =>
+                    ['packaging', 'shipping', 'boxes', 'envelopes', 'supplies'].some(t =>
+                        (i.category || '').toLowerCase().includes(t) ||
+                        (i.name || '').toLowerCase().includes('box') ||
+                        (i.name || '').toLowerCase().includes('mailer') ||
+                        (i.name || '').toLowerCase().includes('envelope')
+                    )
+                );
+                const opts = pkgList.map(p => `<option value="${p.sku}">${p.name} (${p.floorStock || 0} left)</option>`).join('');
+
+                canvas.innerHTML = `
+                    <div class="bg-slate-900 border-2 border-purple-500 rounded-3xl p-8 shadow-2xl space-y-6">
+                        <div class="text-xs font-extrabold uppercase text-purple-400 tracking-widest">GATE 3 • PACKAGING INVENTORY DEDUCTION</div>
+                        <h2 class="text-3xl font-extrabold text-white">Scan Box or Mailer Barcode</h2>
+                        <p class="text-xs text-slate-300">All items verified for <strong>${activeOrder.customer?.name}</strong>. Scan the box or envelope SKU used to deduct 1 unit from inventory.</p>
+                        <input type="text" id="pkg-scan-box" list="pkg-opts" autofocus placeholder="SCAN BOX / ENVELOPE SKU..."
+                            class="w-full text-center text-2xl p-5 rounded-2xl bg-slate-950 border-2 border-purple-500 text-purple-300 font-extrabold uppercase tracking-widest outline-none">
+                        <datalist id="pkg-opts">${opts}</datalist>
+                    </div>`;
+
+                const box = document.getElementById('pkg-scan-box');
+                box.focus();
+                box.addEventListener('keydown', async (e) => {
+                    if (e.key !== 'Enter') return;
+                    const pkgSku = box.value.trim().toUpperCase();
+                    box.value = '';
+                    const invItem = inventory.find(i => (i.sku || '').toUpperCase() === pkgSku);
+                    if (!invItem) {
+                        playTone(false);
+                        alert(`Packaging SKU "${pkgSku}" not found in Inventory.`);
+                        return;
+                    }
+                    const total = invItem.stock ?? ((invItem.floorStock || 0) + (invItem.backroomStock || 0));
+                    if (total <= 0) {
+                        playTone(false);
+                        alert(`Out of stock on packaging SKU "${pkgSku}"!`);
+                        return;
+                    }
+                    playTone(true);
+                    const nf = (invItem.floorStock || 0) > 0 ? invItem.floorStock - 1 : (invItem.floorStock || 0);
+                    const nb = (invItem.floorStock || 0) === 0 && (invItem.backroomStock || 0) > 0 ? invItem.backroomStock - 1 : (invItem.backroomStock || 0);
+                    const nt = Math.max(0, total - 1);
+
+                    await updateDoc(doc(inventoryRef, invItem.id || invItem.sku), { floorStock: nf, backroomStock: nb, stock: nt, quantity: nt });
+                    invItem.floorStock = nf; invItem.backroomStock = nb; invItem.stock = nt;
+
+                    await updateDoc(doc(receiptsRef, activeOrder.id), {
+                        fulfillmentStage: 'packed_awaiting_tote',
+                        packagingSku: pkgSku,
+                        packagingName: invItem.name,
+                        packedBy: currentUser.name,
+                        packedAt: new Date().toISOString()
+                    });
+
+                    activeOrder.packagingSku = pkgSku;
+                    gate = 'SCAN_PS_TOTE';
+                    renderActiveGate();
+                });
+                return;
+            }
+
+            if (gate === 'SCAN_PS_TOTE') {
+                canvas.innerHTML = `
+                    <div class="bg-slate-900 border-2 border-amber-400 rounded-3xl p-8 shadow-2xl space-y-6">
+                        <div class="text-xs font-extrabold uppercase text-amber-400 tracking-widest">GATE 4 • PIRATESHIP STAGING</div>
+                        <h2 class="text-3xl font-extrabold text-white">Scan Into PirateShip Tote</h2>
+                        <p class="text-xs text-slate-300">Sealed in <strong class="text-purple-300">${activeOrder.packagingSku}</strong>. Drop package into the PirateShip tote and scan the tote barcode to finish.</p>
+                        <input type="text" id="ps-tote-box" autofocus placeholder="SCAN PIRATESHIP TOTE (e.g. PS-TOTE-01)..."
+                            class="w-full text-center text-2xl p-5 rounded-2xl bg-slate-950 border-2 border-amber-400 text-amber-300 font-extrabold uppercase tracking-widest outline-none">
+                    </div>`;
+
+                const box = document.getElementById('ps-tote-box');
+                box.focus();
+                box.addEventListener('keydown', async (e) => {
+                    if (e.key !== 'Enter') return;
+                    const psTote = box.value.trim().toUpperCase();
+                    if (!psTote) return;
+                    playTone(true);
+                    await updateDoc(doc(receiptsRef, activeOrder.id), {
+                        fulfillmentStage: 'completed',
+                        status: 'completed',
+                        pirateShipTote: psTote,
+                        pirateShipAssignedAt: new Date().toISOString(),
+                        fulfilledBy: currentUser.name,
+                        fulfilledAt: new Date().toISOString()
+                    });
+                    activeOrder = null;
+                    renderInductScreen();
+                });
+            }
+        }
+
+        init();
+    </script>
+</body>
+</html>

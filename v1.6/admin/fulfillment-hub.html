@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fulfillment Hub | Chaotic Commissary</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <link rel="icon" type="image/png" href="logo.png">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700;800&display=swap');
+        body { font-family: 'JetBrains Mono', monospace; background-color: #05001F; color: #e2e8f0; }
+        .bg-logo {
+            position: fixed; bottom: -5%; right: -5%; width: 900px; height: 900px;
+            background-image: url('logo.png'); background-size: contain; background-repeat: no-repeat;
+            background-position: bottom right; opacity: 0.12; z-index: -1; pointer-events: none;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col relative">
+    <div class="bg-logo"></div>
+
+    <!-- PIN GATE -->
+    <div id="login-screen" class="fixed inset-0 bg-[#05001F]/95 backdrop-blur-md z-50 flex flex-col justify-center items-center p-4">
+        <div class="text-center bg-slate-900/95 p-8 rounded-2xl shadow-2xl border border-blue-900/60 w-full max-w-sm">
+            <div class="w-16 h-16 rounded-2xl bg-orange-600/20 border border-orange-500/50 flex items-center justify-center mx-auto mb-4">
+                <i class="ph-fill ph-warehouse text-4xl text-orange-400"></i>
+            </div>
+            <h1 class="text-2xl font-extrabold text-white uppercase mb-1">Fulfillment Hub</h1>
+            <p class="text-slate-400 mb-6 text-xs uppercase tracking-wider">Scan Badge / Enter PIN</p>
+            <input type="password" id="pin-input" maxlength="8" placeholder="••••"
+                class="w-full text-center text-3xl p-4 rounded-xl tracking-[0.5em] mb-4 bg-slate-950 text-blue-400 border-2 border-slate-700 focus:border-blue-500 outline-none">
+            <button onclick="window.location.href='dash.html'" class="w-full py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-xs font-bold uppercase border border-slate-700">
+                Return to Gateway
+            </button>
+        </div>
+    </div>
+
+    <!-- HUB WORKSPACE -->
+    <div id="hub-main" class="hidden flex-1 flex flex-col">
+        <header class="px-6 py-4 bg-slate-900/90 border-b border-blue-900/50 flex flex-wrap justify-between items-center gap-4">
+            <div class="flex items-center gap-3">
+                <button onclick="window.location.href='dash.html'" class="bg-slate-800 hover:bg-slate-700 px-3.5 py-2 rounded-xl border border-slate-700 text-xs font-bold uppercase flex items-center gap-2">
+                    <i class="ph ph-arrow-left text-base"></i> Gateway
+                </button>
+                <div>
+                    <h1 class="text-xl md:text-2xl font-extrabold text-blue-400 uppercase">Fulfillment Operations</h1>
+                    <p class="text-[11px] text-slate-400 uppercase tracking-wider">Select Single-Focus Terminal</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-3">
+                <button onclick="openManualModal()" class="bg-orange-600 hover:bg-orange-500 text-white px-4 py-2.5 rounded-xl border border-orange-400 text-xs font-extrabold uppercase flex items-center gap-2 shadow-lg">
+                    <i class="ph ph-plus-circle text-lg"></i> Manual Order
+                </button>
+                <span id="user-badge" class="text-xs font-bold bg-slate-950 px-3 py-2 rounded-xl border border-slate-800 text-blue-300">Staff</span>
+                <button onclick="signOutStation()" class="bg-slate-800 hover:bg-red-950 text-slate-300 hover:text-red-300 px-3 py-2 rounded-xl border border-slate-700 text-xs font-bold uppercase">
+                    Lock
+                </button>
+            </div>
+        </header>
+
+        <main class="flex-1 max-w-6xl w-full mx-auto p-6 md:p-10 flex flex-col justify-center">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <!-- TERMINAL 1: PICK -->
+                <button onclick="window.location.href='pick.html'"
+                    class="group text-left bg-slate-900/90 hover:bg-slate-900 border-2 border-blue-700/70 hover:border-blue-400 rounded-2xl p-7 shadow-2xl transition-all flex flex-col justify-between min-h-[260px]">
+                    <div>
+                        <div class="flex justify-between items-start mb-4">
+                            <div class="w-14 h-14 rounded-2xl bg-blue-600/20 border border-blue-500/50 flex items-center justify-center text-blue-400">
+                                <i class="ph-fill ph-barcode text-3xl"></i>
+                            </div>
+                            <span id="count-pick" class="text-3xl font-extrabold text-blue-400">0</span>
+                        </div>
+                        <div class="text-[11px] font-extrabold uppercase tracking-widest text-blue-400 mb-1">Terminal 01</div>
+                        <h2 class="text-2xl font-extrabold text-white uppercase mb-2">Pick Station</h2>
+                        <p class="text-xs text-slate-400 leading-relaxed">Tunnel-vision bin-by-bin item scanner. Forces 100% SKU scan verification and Holding Tote assignment.</p>
+                    </div>
+                    <div class="pt-4 mt-4 border-t border-slate-800 flex justify-between items-center text-xs font-extrabold uppercase text-blue-300">
+                        <span>Launch Pick Path</span>
+                        <span class="group-hover:translate-x-1 transition-transform">→</span>
+                    </div>
+                </button>
+
+                <!-- TERMINAL 2: PACK -->
+                <button onclick="window.location.href='pack.html'"
+                    class="group text-left bg-slate-900/90 hover:bg-slate-900 border-2 border-purple-700/70 hover:border-purple-400 rounded-2xl p-7 shadow-2xl transition-all flex flex-col justify-between min-h-[260px]">
+                    <div>
+                        <div class="flex justify-between items-start mb-4">
+                            <div class="w-14 h-14 rounded-2xl bg-purple-600/20 border border-purple-500/50 flex items-center justify-center text-purple-400">
+                                <i class="ph-fill ph-cube text-3xl"></i>
+                            </div>
+                            <span id="count-pack" class="text-3xl font-extrabold text-purple-400">0</span>
+                        </div>
+                        <div class="text-[11px] font-extrabold uppercase tracking-widest text-purple-400 mb-1">Terminal 02 • Shipping</div>
+                        <h2 class="text-2xl font-extrabold text-white uppercase mb-2">Pack & Tote</h2>
+                        <p class="text-xs text-slate-400 leading-relaxed">Scan Holding Tote → Re-verify items → Scan Box/Envelope SKU (-1 inventory) → Scan into PirateShip Tote.</p>
+                    </div>
+                    <div class="pt-4 mt-4 border-t border-slate-800 flex justify-between items-center text-xs font-extrabold uppercase text-purple-300">
+                        <span>Launch Pack Bench</span>
+                        <span class="group-hover:translate-x-1 transition-transform">→</span>
+                    </div>
+                </button>
+
+                <!-- TERMINAL 3: PICKUP COUNTER -->
+                <button onclick="window.location.href='pickup.html'"
+                    class="group text-left bg-slate-900/90 hover:bg-slate-900 border-2 border-emerald-700/70 hover:border-emerald-400 rounded-2xl p-7 shadow-2xl transition-all flex flex-col justify-between min-h-[260px]">
+                    <div>
+                        <div class="flex justify-between items-start mb-4">
+                            <div class="w-14 h-14 rounded-2xl bg-emerald-600/20 border border-emerald-500/50 flex items-center justify-center text-emerald-400">
+                                <i class="ph-fill ph-hand-grabbing text-3xl"></i>
+                            </div>
+                            <span id="count-pickup" class="text-3xl font-extrabold text-emerald-400">0</span>
+                        </div>
+                        <div class="text-[11px] font-extrabold uppercase tracking-widest text-emerald-400 mb-1">Terminal 03 • Local</div>
+                        <h2 class="text-2xl font-extrabold text-white uppercase mb-2">Pickup Staging</h2>
+                        <p class="text-xs text-slate-400 leading-relaxed">Scan Holding Tote at customer arrival, verify payment status, and complete handoff.</p>
+                    </div>
+                    <div class="pt-4 mt-4 border-t border-slate-800 flex justify-between items-center text-xs font-extrabold uppercase text-emerald-300">
+                        <span>Launch Pickup Desk</span>
+                        <span class="group-hover:translate-x-1 transition-transform">→</span>
+                    </div>
+                </button>
+
+                <!-- TERMINAL 4: NIL PICK EXCEPTIONS (MANAGERS / ADMINS ONLY) -->
+                <button onclick="window.location.href='nil-exceptions.html'"
+                    class="group text-left bg-slate-900/90 hover:bg-slate-900 border-2 border-red-700/70 hover:border-red-400 rounded-2xl p-7 shadow-2xl transition-all flex flex-col justify-between min-h-[260px]">
+                    <div>
+                        <div class="flex justify-between items-start mb-4">
+                            <div class="w-14 h-14 rounded-2xl bg-red-600/20 border border-red-500/50 flex items-center justify-center text-red-400">
+                                <i class="ph-fill ph-warning-octagon text-3xl"></i>
+                            </div>
+                            <span id="count-nil" class="text-3xl font-extrabold text-red-400">0</span>
+                        </div>
+                        <div class="text-[11px] font-extrabold uppercase tracking-widest text-red-400 mb-1">Managers & Admins Only</div>
+                        <h2 class="text-2xl font-extrabold text-white uppercase mb-2">NIL Exceptions</h2>
+                        <p class="text-xs text-slate-400 leading-relaxed">Resolve missing shelf items, zero out bad counts, substitute or refund via PayPal email trigger.</p>
+                    </div>
+                    <div class="pt-4 mt-4 border-t border-slate-800 flex justify-between items-center text-xs font-extrabold uppercase text-red-300">
+                        <span>Open Exception Desk</span>
+                        <span class="group-hover:translate-x-1 transition-transform">→</span>
+                    </div>
+                </button>
+            </div>
+        </main>
+    </div>
+
+    <!-- MANUAL ORDER MODAL -->
+    <div id="manual-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-40 hidden flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl w-full max-w-4xl overflow-hidden flex flex-col max-h-[90vh]">
+            <div class="p-5 border-b border-slate-800 flex justify-between items-center bg-slate-950/70">
+                <h3 class="font-extrabold text-base text-white uppercase">Create Manual Order (Enters Pick Queue)</h3>
+                <button onclick="closeManualModal()" class="text-slate-400 hover:text-white"><i class="ph ph-x text-xl"></i></button>
+            </div>
+            <div class="p-5 overflow-y-auto grid grid-cols-1 lg:grid-cols-12 gap-5 text-xs">
+                <div class="lg:col-span-6 space-y-3">
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block font-bold uppercase text-slate-400 mb-1">Customer Name *</label>
+                            <input type="text" id="mo-name" class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-white outline-none">
+                        </div>
+                        <div>
+                            <label class="block font-bold uppercase text-slate-400 mb-1">Phone</label>
+                            <input type="tel" id="mo-phone" class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-white outline-none">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block font-bold uppercase text-slate-400 mb-1">Email</label>
+                            <input type="email" id="mo-email" class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-white outline-none">
+                        </div>
+                        <div>
+                            <label class="block font-bold uppercase text-slate-400 mb-1">Payment</label>
+                            <select id="mo-pay" class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-white outline-none">
+                                <option value="PAID">Paid</option>
+                                <option value="PAY_AT_PICKUP">Pay at Pickup</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block font-bold uppercase text-slate-400 mb-1">Fulfillment Method</label>
+                        <div class="grid grid-cols-2 gap-2">
+                            <button type="button" id="mo-btn-pickup" onclick="setMoMode('PICKUP')" class="py-2.5 rounded-xl font-extrabold uppercase bg-emerald-600 text-white border border-emerald-400">Local Pickup</button>
+                            <button type="button" id="mo-btn-ship" onclick="setMoMode('SHIP')" class="py-2.5 rounded-xl font-extrabold uppercase bg-slate-950 text-slate-400 border border-slate-700">Shipping</button>
+                        </div>
+                    </div>
+                    <div id="mo-pickup-fields" class="p-3 rounded-xl bg-slate-950 border border-slate-800">
+                        <label class="block font-bold uppercase text-emerald-400 mb-1">Target Pickup Time</label>
+                        <input type="datetime-local" id="mo-pickup-time" class="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-white outline-none">
+                    </div>
+                    <div id="mo-ship-fields" class="hidden p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
+                        <label class="block font-bold uppercase text-purple-400">Shipping Address *</label>
+                        <input type="text" id="mo-street" placeholder="Street Address" class="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-white outline-none">
+                        <div class="grid grid-cols-3 gap-2">
+                            <input type="text" id="mo-apt" placeholder="Apt" class="px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-white outline-none">
+                            <input type="text" id="mo-city" placeholder="City" class="px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-white outline-none">
+                            <input type="text" id="mo-state" placeholder="State" maxlength="2" class="px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-white uppercase outline-none">
+                        </div>
+                        <input type="text" id="mo-zip" placeholder="ZIP" class="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-white outline-none">
+                    </div>
+                </div>
+                <div class="lg:col-span-6 flex flex-col bg-slate-950/70 border border-slate-800 rounded-2xl p-4 space-y-3">
+                    <input type="text" id="mo-search" placeholder="Search SKU or Item Name..." class="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-white outline-none">
+                    <div id="mo-inv-list" class="h-44 overflow-y-auto border border-slate-800 rounded-xl bg-slate-900/60 divide-y divide-slate-800"></div>
+                    <div class="flex justify-between font-extrabold uppercase text-slate-400">
+                        <span>Order Items</span>
+                        <span id="mo-total" class="text-emerald-400">$0.00</span>
+                    </div>
+                    <div id="mo-cart" class="h-36 overflow-y-auto space-y-1.5 bg-slate-900/60 border border-slate-800 rounded-xl p-2"></div>
+                </div>
+            </div>
+            <div class="p-4 border-t border-slate-800 bg-slate-950/70 flex justify-end gap-3">
+                <button onclick="closeManualModal()" class="px-4 py-2 bg-slate-800 text-slate-300 font-bold text-xs uppercase rounded-xl">Cancel</button>
+                <button onclick="createManualOrder()" class="px-6 py-2 bg-orange-600 hover:bg-orange-500 text-white font-extrabold text-xs uppercase rounded-xl">Send to Pick Queue</button>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, doc, getDocs, setDoc, updateDoc, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-pos-app';
+        const firebaseConfig = {
+            apiKey: "AIzaSyDuFg74Dvh8FydVdnvKlhShWTHq7SZASC0",
+            authDomain: "chaotic-commissary.firebaseapp.com",
+            projectId: "chaotic-commissary",
+            storageBucket: "chaotic-commissary.firebasestorage.app",
+            messagingSenderId: "282428310882",
+            appId: "1:282428310882:web:226ebc367cc69c296cd83b",
+            measurementId: "G-9S32HHN1Y2"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        const accountsRef = collection(db, 'artifacts', appId, 'public', 'data', 'accounts');
+        const receiptsRef = collection(db, 'artifacts', appId, 'public', 'data', 'receipts');
+        const inventoryRef = collection(db, 'artifacts', appId, 'public', 'data', 'inventory');
+
+        let currentUser = JSON.parse(sessionStorage.getItem('cc_fulfill_user') || 'null');
+        let inventory = [];
+        let moMode = 'PICKUP';
+        let moCart = [];
+
+        const isShip = (o) => Boolean(o?.shippingAddress) || o?.fulfillmentMethod === 'shipping';
+
+        async function boot() {
+            await signInAnonymously(auth);
+            if (currentUser) unlockUI();
+            else document.getElementById('pin-input').focus();
+        }
+
+        function unlockUI() {
+            sessionStorage.setItem('cc_fulfill_user', JSON.stringify(currentUser));
+            document.getElementById('login-screen').classList.add('hidden');
+            document.getElementById('hub-main').classList.remove('hidden');
+            document.getElementById('user-badge').textContent = currentUser.name;
+
+            onSnapshot(receiptsRef, (snap) => {
+                let pick = 0, pack = 0, pickup = 0, nil = 0;
+                snap.forEach(d => {
+                    const o = d.data();
+                    if ((o.type !== 'online_order' && o.type !== 'print_order') || o.status !== 'pending_pickup') return;
+                    const st = o.fulfillmentStage || 'pending_pick';
+                    if (st === 'pending_pick' || (st === 'picked_tote' && !o.holdingTote)) pick++;
+                    else if (isShip(o)) pack++;
+                    else pickup++;
+                    if (o.status === 'nil_exception') nil++;
+                });
+                document.getElementById('count-pick').textContent = pick;
+                document.getElementById('count-pack').textContent = pack;
+                document.getElementById('count-pickup').textContent = pickup;
+                document.getElementById('count-nil').textContent = nil;
+            });
+        }
+
+        document.getElementById('pin-input').addEventListener('keydown', async (e) => {
+            if (e.key !== 'Enter') return;
+            const pin = e.target.value.trim();
+            if (!pin) return;
+            const snap = await getDocs(accountsRef);
+            snap.forEach(d => { if (d.data().pin === pin) currentUser = { id: d.id, ...d.data() }; });
+            if (snap.empty && pin === '1234') currentUser = { id: 'admin-user', name: 'System Admin', department: 'Admin' };
+            if (currentUser) unlockUI();
+            else { alert('Invalid PIN'); e.target.value = ''; }
+        });
+
+        window.signOutStation = () => {
+            sessionStorage.removeItem('cc_fulfill_user');
+            location.reload();
+        };
+
+        // Manual Order Logic
+        window.openManualModal = async () => {
+            const snap = await getDocs(inventoryRef);
+            inventory = [];
+            snap.forEach(d => inventory.push({ id: d.id, ...d.data() }));
+            moCart = [];
+            setMoMode('PICKUP');
+            const dt = new Date(Date.now() + 20 * 60000);
+            dt.setMinutes(dt.getMinutes() - dt.getTimezoneOffset());
+            document.getElementById('mo-pickup-time').value = dt.toISOString().slice(0, 16);
+            renderInv('');
+            renderCart();
+            document.getElementById('manual-modal').classList.remove('hidden');
+        };
+        window.closeManualModal = () => document.getElementById('manual-modal').classList.add('hidden');
+        window.setMoMode = (m) => {
+            moMode = m;
+            document.getElementById('mo-btn-pickup').className = m === 'PICKUP' ? 'py-2.5 rounded-xl font-extrabold uppercase bg-emerald-600 text-white border border-emerald-400' : 'py-2.5 rounded-xl font-extrabold uppercase bg-slate-950 text-slate-400 border border-slate-700';
+            document.getElementById('mo-btn-ship').className = m === 'SHIP' ? 'py-2.5 rounded-xl font-extrabold uppercase bg-purple-600 text-white border border-purple-400' : 'py-2.5 rounded-xl font-extrabold uppercase bg-slate-950 text-slate-400 border border-slate-700';
+            document.getElementById('mo-pickup-fields').classList.toggle('hidden', m !== 'PICKUP');
+            document.getElementById('mo-ship-fields').classList.toggle('hidden', m !== 'SHIP');
+        };
+        document.getElementById('mo-search').addEventListener('input', (e) => renderInv(e.target.value));
+        function renderInv(q) {
+            const list = document.getElementById('mo-inv-list');
+            list.innerHTML = inventory.filter(i => (i.name || '').toLowerCase().includes(q.toLowerCase()) || (i.sku || '').toLowerCase().includes(q.toLowerCase()))
+                .map(i => `<div class="p-2 flex justify-between items-center"><div class="truncate pr-2"><div class="font-bold text-white truncate">${i.name}</div><div class="text-[10px] text-slate-400">${i.sku} • $${(parseFloat(i.price)||0).toFixed(2)}</div></div><button onclick="addMo('${i.sku}')" class="px-2.5 py-1 bg-blue-600 text-white rounded-lg font-bold">+ Add</button></div>`).join('');
+        }
+        window.addMo = (sku) => {
+            const itm = inventory.find(i => i.sku === sku);
+            if (!itm) return;
+            const ex = moCart.find(c => c.sku === sku);
+            if (ex) ex.qty++; else moCart.push({ sku: itm.sku, name: itm.name, price: parseFloat(itm.price) || 0, qty: 1 });
+            renderCart();
+        };
+        function renderCart() {
+            const total = moCart.reduce((s, c) => s + c.price * c.qty, 0);
+            document.getElementById('mo-total').textContent = `$${total.toFixed(2)}`;
+            document.getElementById('mo-cart').innerHTML = moCart.length
+                ? moCart.map(c => `<div class="flex justify-between items-center bg-slate-950 px-2.5 py-1.5 rounded-lg"><span>${c.qty}× ${c.name}</span><span class="font-bold text-emerald-400">$${(c.price*c.qty).toFixed(2)}</span></div>`).join('')
+                : '<div class="text-slate-500 italic text-center py-4">No items added</div>';
+        }
+        window.createManualOrder = async () => {
+            const name = document.getElementById('mo-name').value.trim();
+            if (!name || !moCart.length) return alert('Customer name and at least one item are required.');
+            let shippingAddress = null;
+            let pickupTime = null;
+            if (moMode === 'SHIP') {
+                const street = document.getElementById('mo-street').value.trim();
+                const city = document.getElementById('mo-city').value.trim();
+                const state = document.getElementById('mo-state').value.trim().toUpperCase();
+                const zip = document.getElementById('mo-zip').value.trim();
+                if (!street || !city || !state || !zip) return alert('Full shipping address required.');
+                shippingAddress = { street, apt: document.getElementById('mo-apt').value.trim(), city, state, zip };
+                pickupTime = new Date(Date.now() + 2 * 3600000).toISOString();
+            } else {
+                const raw = document.getElementById('mo-pickup-time').value;
+                pickupTime = raw ? new Date(raw).toISOString() : new Date(Date.now() + 20 * 60000).toISOString();
+            }
+            const orderId = 'ORD-' + Date.now().toString().slice(-6);
+            const total = moCart.reduce((s, c) => s + c.price * c.qty, 0);
+            for (const c of moCart) {
+                const inv = inventory.find(i => i.sku === c.sku);
+                if (inv && !inv.isBundle) {
+                    const nf = Math.max(0, (inv.floorStock || 0) - c.qty);
+                    const nt = Math.max(0, ((inv.floorStock || 0) + (inv.backroomStock || 0)) - c.qty);
+                    await updateDoc(doc(inventoryRef, inv.id || inv.sku), { floorStock: nf, stock: nt, quantity: nt });
+                }
+            }
+            await setDoc(doc(receiptsRef, orderId), {
+                type: 'online_order', isManualOrder: true, fulfillmentMethod: moMode === 'SHIP' ? 'shipping' : 'pickup',
+                status: 'pending_pickup', fulfillmentStage: 'pending_pick',
+                customer: { name, phone: document.getElementById('mo-phone').value.trim(), email: document.getElementById('mo-email').value.trim() },
+                shippingAddress, pickupTime, items: moCart, total,
+                paymentStatus: document.getElementById('mo-pay').value,
+                createdBy: currentUser.name, timestamp: serverTimestamp()
+            });
+            closeManualModal();
+        };
+
+        boot();
+    </script>
+</body>
+</html>
