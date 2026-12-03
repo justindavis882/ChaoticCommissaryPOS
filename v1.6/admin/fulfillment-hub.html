@@ -140,6 +140,26 @@
                         <span class="group-hover:translate-x-1 transition-transform">→</span>
                     </div>
                 </button>
+
+                <!-- TERMINAL 5: PIRATESHIP (Ready to Ship) -->
+                <button onclick="window.location.href='pirateship.html'"
+                    class="group text-left bg-slate-900/90 hover:bg-slate-900 border-2 border-amber-700/70 hover:border-amber-400 rounded-2xl p-7 shadow-2xl transition-all flex flex-col justify-between min-h-[260px]">
+                    <div>
+                        <div class="flex justify-between items-start mb-4">
+                            <div class="w-14 h-14 rounded-2xl bg-amber-600/20 border border-amber-500/50 flex items-center justify-center text-amber-400">
+                                <i class="ph-fill ph-shipping-container text-3xl"></i>
+                            </div>
+                            <span id="count-pirateship" class="text-3xl font-extrabold text-amber-400">0</span>
+                        </div>
+                        <div class="text-[11px] font-extrabold uppercase tracking-widest text-amber-400 mb-1">Pack & Ship Crew</div>
+                        <h2 class="text-2xl font-extrabold text-white uppercase mb-2">PIRATESHIP</h2>
+                        <p class="text-xs text-slate-400 leading-relaxed">Manage and label ready-to-ship orders.</p>
+                    </div>
+                    <div class="pt-4 mt-4 border-t border-slate-800 flex justify-between items-center text-xs font-extrabold uppercase text-amber-300">
+                        <span>Open PirateShip</span>
+                        <span class="group-hover:translate-x-1 transition-transform">→</span>
+                    </div>
+                </button>
             </div>
         </main>
     </div>
@@ -237,6 +257,7 @@
         const accountsRef = collection(db, 'artifacts', appId, 'public', 'data', 'accounts');
         const receiptsRef = collection(db, 'artifacts', appId, 'public', 'data', 'receipts');
         const inventoryRef = collection(db, 'artifacts', appId, 'public', 'data', 'inventory');
+        const pirateshipRef = collection(db, 'artifacts', appId, 'public', 'data', 'pirateship');
 
         let currentUser = JSON.parse(sessionStorage.getItem('cc_fulfill_user') || 'null');
         let inventory = [];
@@ -258,20 +279,36 @@
             document.getElementById('user-badge').textContent = currentUser.name;
 
             onSnapshot(receiptsRef, (snap) => {
-                let pick = 0, pack = 0, pickup = 0, nil = 0;
+                let pick = 0, pack = 0, pickup = 0, nil = 0, pirateship = 0;
                 snap.forEach(d => {
                     const o = d.data();
-                    if ((o.type !== 'online_order' && o.type !== 'print_order') || o.status !== 'pending_pickup') return;
+                    if (o.type !== 'online_order' && o.type !== 'print_order') return;
+
+                    // 1. Count paused NIL Pick exceptions (status is 'nil_paused')
+                    if (o.status === 'nil_paused') {
+                        nil++;
+                        return;
+                    }
+
+                    // 2. Count orders staged in a PirateShip tote waiting for label export
+                    if (o.status === 'pirateship_staged' && o.pirateShipTote) {
+                        pirateship++;
+                        return;
+                    }
+
+                    // 3. Count active Pick, Pack, and Pickup orders
+                    if (o.status !== 'pending_pickup') return;
                     const st = o.fulfillmentStage || 'pending_pick';
                     if (st === 'pending_pick' || (st === 'picked_tote' && !o.holdingTote)) pick++;
                     else if (isShip(o)) pack++;
                     else pickup++;
-                    if (o.status === 'nil_exception') nil++;
                 });
+
                 document.getElementById('count-pick').textContent = pick;
                 document.getElementById('count-pack').textContent = pack;
                 document.getElementById('count-pickup').textContent = pickup;
                 document.getElementById('count-nil').textContent = nil;
+                document.getElementById('count-pirateship').textContent = pirateship;
             });
         }
 

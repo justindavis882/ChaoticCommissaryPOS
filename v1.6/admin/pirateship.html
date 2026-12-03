@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PirateShip Tote Manifest & CSV | Chaotic Commissary</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <link rel="icon" type="image/png" href="logo.png">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700;800&display=swap');
+        body { font-family: 'JetBrains Mono', monospace; background-color: #05001F; color: #e2e8f0; }
+
+        @media print {
+            body > *:not(#print-manifest-area) { display: none !important; }
+            body, html { background: white !important; margin: 0 !important; padding: 0 !important; }
+            #print-manifest-area { display: block !important; color: black; padding: 20px; }
+        }
+        #print-manifest-area { display: none; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+    <header class="px-6 py-3.5 bg-slate-950 border-b border-amber-900/60 flex flex-wrap justify-between items-center gap-3">
+        <div class="flex items-center gap-3">
+            <button onclick="window.location.href='fulfillment-hub.html'" class="bg-slate-900 hover:bg-slate-800 px-3 py-2 rounded-xl border border-slate-700 text-xs font-bold uppercase flex items-center gap-1.5">
+                <i class="ph ph-arrow-left"></i> Hub
+            </button>
+            <span class="px-3 py-1 rounded-lg bg-amber-500 text-slate-950 text-xs font-extrabold uppercase tracking-wider">PIRATESHIP BATCH</span>
+            <h1 class="text-base md:text-lg font-extrabold text-white uppercase">Tote Manifest & CSV Export</h1>
+        </div>
+        <div class="flex items-center gap-2">
+            <button onclick="printManifest()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 px-3.5 py-2 rounded-xl border border-slate-700 text-xs font-bold uppercase flex items-center gap-1.5">
+                <i class="ph ph-printer text-base text-amber-400"></i> Print Slap Sheet
+            </button>
+            <button onclick="downloadPirateShipCsv()" class="bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 rounded-xl text-xs font-extrabold uppercase tracking-wider flex items-center gap-1.5 shadow-lg">
+                <i class="ph-fill ph-file-csv text-lg"></i> Export PirateShip CSV
+            </button>
+        </div>
+    </header>
+
+    <main class="flex-1 max-w-6xl w-full mx-auto p-6 space-y-6">
+        <!-- Tote Scanner Bar -->
+        <div class="bg-slate-900 border-2 border-amber-500/70 rounded-2xl p-5 space-y-3">
+            <div class="flex flex-wrap justify-between items-center gap-2">
+                <span class="text-xs font-extrabold uppercase text-amber-400">1. Scan Staged PirateShip Totes Into Batch</span>
+                <div class="flex items-center gap-2">
+                    <button onclick="loadAllStagedTotes()" class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-bold uppercase border border-slate-700">
+                        Load All Staged Totes
+                    </button>
+                    <button onclick="clearBatch()" class="px-3 py-1 rounded-lg bg-red-950/70 hover:bg-red-800 text-red-300 text-[11px] font-bold uppercase border border-red-800">
+                        Clear Batch
+                    </button>
+                </div>
+            </div>
+
+            <div class="flex flex-col sm:flex-row gap-3">
+                <input type="text" id="ps-tote-scanner" autofocus placeholder="SCAN PIRATESHIP TOTE BARCODE (e.g. PS-TOTE-01) & PRESS ENTER..."
+                    class="flex-1 px-4 py-3 rounded-xl bg-slate-950 border border-slate-700 focus:border-amber-400 text-base text-amber-300 font-extrabold uppercase outline-none">
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2 pt-1">
+                <span class="text-[11px] text-slate-400 uppercase font-bold">Available Totes:</span>
+                <div id="available-totes-chips" class="flex flex-wrap gap-1.5"></div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+                <span class="text-[11px] text-emerald-400 uppercase font-bold">Scanned in Batch:</span>
+                <div id="scanned-totes-chips" class="flex flex-wrap gap-1.5"></div>
+            </div>
+        </div>
+
+        <!-- Label Slapping Manifest Table -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-xl">
+            <div class="px-5 py-3.5 bg-slate-950/80 border-b border-slate-800 flex justify-between items-center">
+                <h2 class="text-xs font-extrabold uppercase text-white">2. Label Slapping Manifest (<span id="manifest-order-count">0</span> Labels)</h2>
+                <span class="text-[11px] text-slate-400">Bulk buy labels in Pirate Ship, then slap in manifest order</span>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse text-xs">
+                    <thead class="bg-slate-950 border-b border-slate-800 uppercase text-slate-400">
+                        <tr>
+                            <th class="py-3 px-4">#</th>
+                            <th class="py-3 px-4">PirateShip Tote</th>
+                            <th class="py-3 px-4">Order ID</th>
+                            <th class="py-3 px-4">Recipient & Destination</th>
+                            <th class="py-3 px-4">Pkg Used</th>
+                            <th class="py-3 px-4 text-center">Label Slapped</th>
+                        </tr>
+                    </thead>
+                    <tbody id="manifest-tbody" class="divide-y divide-slate-800/80">
+                        <tr><td colspan="6" class="py-10 text-center text-slate-500 italic">Scan a PirateShip tote above to build your manifest.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+
+    <div id="print-manifest-area"></div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, onSnapshot, updateDoc, doc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-pos-app';
+        const firebaseConfig = {
+            apiKey: "AIzaSyDuFg74Dvh8FydVdnvKlhShWTHq7SZASC0",
+            authDomain: "chaotic-commissary.firebaseapp.com",
+            projectId: "chaotic-commissary",
+            storageBucket: "chaotic-commissary.firebasestorage.app",
+            messagingSenderId: "282428310882",
+            appId: "1:282428310882:web:226ebc367cc69c296cd83b",
+            measurementId: "G-9S32HHN1Y2"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        const receiptsRef = collection(db, 'artifacts', appId, 'public', 'data', 'receipts');
+
+        let stagedShippingOrders = []; // Orders with pirateShipTote and shippingAddress
+        let batchTotes = new Set();
+        let slappedOrderIds = new Set();
+
+        function playTone(ok) {
+            try {
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = ok ? 'sine' : 'sawtooth';
+                osc.frequency.value = ok ? 920 : 180;
+                gain.gain.value = 0.15;
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start();
+                osc.stop(ctx.currentTime + (ok ? 0.12 : 0.35));
+            } catch (_) {}
+        }
+
+        async function init() {
+            await signInAnonymously(auth);
+            onSnapshot(receiptsRef, (snap) => {
+                const list = [];
+                snap.forEach(d => {
+                    const o = { id: d.id, ...d.data() };
+                    const hasShipAddr = Boolean(o.shippingAddress?.street && o.shippingAddress?.zip);
+                    if (hasShipAddr && o.pirateShipTote && o.status === 'pirateship_staged') {
+                        list.push(o);
+                    }
+                });
+                list.sort((a, b) => (a.pirateShipTote || '').localeCompare(b.pirateShipTote || ''));
+                stagedShippingOrders = list;
+                renderToteChips();
+                renderManifest();
+            });
+            document.getElementById('ps-tote-scanner').focus();
+        }
+
+        function renderToteChips() {
+            const uniqueTotes = [...new Set(stagedShippingOrders.map(o => (o.pirateShipTote || '').toUpperCase()))].filter(Boolean);
+            const availEl = document.getElementById('available-totes-chips');
+            const scannedEl = document.getElementById('scanned-totes-chips');
+
+            availEl.innerHTML = uniqueTotes.length
+                ? uniqueTotes.map(t => `<button onclick="addToteToBatch('${t}')" class="px-2.5 py-1 rounded-lg bg-slate-950 hover:bg-amber-950 border border-slate-700 hover:border-amber-500 text-xs font-mono font-bold text-amber-300">${t}</button>`).join('')
+                : `<span class="text-xs text-slate-500 italic">None</span>`;
+
+            scannedEl.innerHTML = batchTotes.size
+                ? [...batchTotes].map(t => `<span class="px-2.5 py-1 rounded-lg bg-emerald-950 border border-emerald-600 text-xs font-mono font-extrabold text-emerald-300">${t}</span>`).join('')
+                : `<span class="text-xs text-slate-500 italic">No totes scanned into batch yet</span>`;
+        }
+
+        window.addToteToBatch = (toteCode) => {
+            const clean = (toteCode || '').trim().toUpperCase();
+            if (!clean) return;
+            const exists = stagedShippingOrders.some(o => (o.pirateShipTote || '').toUpperCase() === clean);
+            if (!exists) {
+                playTone(false);
+                alert(`No staged shipping orders found in tote "${clean}".`);
+                return;
+            }
+            playTone(true);
+            batchTotes.add(clean);
+            renderToteChips();
+            renderManifest();
+        };
+
+        window.loadAllStagedTotes = () => {
+            stagedShippingOrders.forEach(o => {
+                if (o.pirateShipTote) batchTotes.add(o.pirateShipTote.toUpperCase());
+            });
+            playTone(true);
+            renderToteChips();
+            renderManifest();
+        };
+
+        window.clearBatch = () => {
+            batchTotes.clear();
+            slappedOrderIds.clear();
+            renderToteChips();
+            renderManifest();
+        };
+
+        // Import updateDoc and doc at the top of pirateship.html, then add:
+        window.markBatchShipped = async () => {
+            const orders = getBatchOrders();
+            if (!orders.length) return alert('No orders in batch.');
+            if (!confirm(`Mark ${orders.length} labeled order(s) as shipped and clear their PirateShip totes?`)) return;
+
+            for (const o of orders) {
+                await updateDoc(doc(receiptsRef, o.id), {
+                    status: 'completed',
+                    fulfillmentStage: 'completed',
+                    shippedAt: new Date().toISOString()
+                });
+            }
+            clearBatch();
+        };
+
+        document.getElementById('ps-tote-scanner').addEventListener('keydown', (e) => {
+            if (e.key !== 'Enter') return;
+            const code = e.target.value.trim().toUpperCase();
+            e.target.value = '';
+            if (code) window.addToteToBatch(code);
+        });
+
+        function getBatchOrders() {
+            return stagedShippingOrders.filter(o => batchTotes.has((o.pirateShipTote || '').toUpperCase()));
+        }
+
+        function renderManifest() {
+            const orders = getBatchOrders();
+            const tbody = document.getElementById('manifest-tbody');
+            document.getElementById('manifest-order-count').textContent = orders.length;
+
+            if (!orders.length) {
+                tbody.innerHTML = `<tr><td colspan="6" class="py-10 text-center text-slate-500 italic">Scan a PirateShip tote above to build your manifest.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = orders.map((o, idx) => {
+                const a = o.shippingAddress || {};
+                const checked = slappedOrderIds.has(o.id) ? 'checked' : '';
+                return `
+                    <tr class="${slappedOrderIds.has(o.id) ? 'bg-emerald-950/20 opacity-75' : 'hover:bg-slate-800/40'}">
+                        <td class="py-3 px-4 font-extrabold text-slate-400">${idx + 1}</td>
+                        <td class="py-3 px-4 font-mono font-extrabold text-amber-300">${o.pirateShipTote}</td>
+                        <td class="py-3 px-4 font-mono text-blue-400">${o.id}</td>
+                        <td class="py-3 px-4">
+                            <div class="font-bold text-white">${o.customer?.name || 'Customer'}</div>
+                            <div class="text-[11px] text-slate-400">${a.street || ''}${a.apt ? ' ' + a.apt : ''}, ${a.city || ''}, ${a.state || ''} ${a.zip || ''}</div>
+                        </td>
+                        <td class="py-3 px-4 font-mono text-purple-300">${o.packagingCode || o.packagingSku || '—'}</td>
+                        <td class="py-3 px-4 text-center">
+                            <input type="checkbox" ${checked} onchange="toggleSlapped('${o.id}', this.checked)" class="w-4 h-4 accent-emerald-500 cursor-pointer">
+                        </td>
+                    </tr>`;
+            }).join('');
+        }
+
+        window.toggleSlapped = (id, isChecked) => {
+            if (isChecked) slappedOrderIds.add(id);
+            else slappedOrderIds.delete(id);
+            renderManifest();
+        };
+
+        const csvCell = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+
+        window.downloadPirateShipCsv = () => {
+            const orders = getBatchOrders();
+            if (!orders.length) return alert('Scan at least one PirateShip tote first.');
+
+            // Pirate Ship spreadsheet import columns + Rubber Stamp (Tote & Pkg) + Order ID
+            const headers = [
+                'Name',
+                'Address',
+                'Address Line 2',
+                'City',
+                'State',
+                'Zip',
+                'Email',
+                'Phone',
+                'Order ID',
+                'Rubber Stamp 1'
+            ];
+
+            const rows = orders.map(o => {
+                const a = o.shippingAddress || {};
+                const stamp = `${o.pirateShipTote || ''} | ${o.packagingCode || o.packagingSku || 'PKG'}`;
+                return [
+                    csvCell(o.customer?.name || ''),
+                    csvCell(a.street || ''),
+                    csvCell(a.apt || ''),
+                    csvCell(a.city || ''),
+                    csvCell(a.state || ''),
+                    csvCell(a.zip || ''),
+                    csvCell(o.customer?.email || ''),
+                    csvCell(o.customer?.phone || ''),
+                    csvCell(o.id),
+                    csvCell(stamp)
+                ].join(',');
+            });
+
+            const csvContent = [headers.join(','), ...rows].join('\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `pirateship-batch-${new Date().toISOString().slice(0, 10)}.csv`;
+            link.click();
+            URL.revokeObjectURL(url);
+        };
+
+        window.printManifest = () => {
+            const orders = getBatchOrders();
+            if (!orders.length) return alert('No orders in batch to print.');
+
+            const area = document.getElementById('print-manifest-area');
+            area.innerHTML = `
+                <h1 style="margin:0 0 6px 0;font-size:20px;text-transform:uppercase;">PirateShip Label Slapping Manifest</h1>
+                <p style="margin:0 0 14px 0;font-size:12px;">Totes: ${[...batchTotes].join(', ')} • Total Labels: ${orders.length}</p>
+                <table style="width:100%;border-collapse:collapse;font-size:12px;">
+                    <thead>
+                        <tr style="border-bottom:2px solid #000;text-align:left;">
+                            <th style="padding:6px;">#</th>
+                            <th style="padding:6px;">Tote</th>
+                            <th style="padding:6px;">Order ID</th>
+                            <th style="padding:6px;">Customer / Address</th>
+                            <th style="padding:6px;">Pkg</th>
+                            <th style="padding:6px;">Slapped</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${orders.map((o, i) => {
+                            const a = o.shippingAddress || {};
+                            return `<tr style="border-bottom:1px solid #ccc;">
+                                <td style="padding:6px;">${i + 1}</td>
+                                <td style="padding:6px;font-weight:bold;">${o.pirateShipTote}</td>
+                                <td style="padding:6px;">${o.id}</td>
+                                <td style="padding:6px;">${o.customer?.name || ''} — ${a.street || ''}, ${a.city || ''}, ${a.state || ''} ${a.zip || ''}</td>
+                                <td style="padding:6px;">${o.packagingCode || o.packagingSku || ''}</td>
+                                <td style="padding:6px;">[   ]</td>
+                            </tr>`;
+                        }).join('')}
+                    </tbody>
+                </table>`;
+            window.print();
+        };
+
+        init();
+    </script>
+</body>
+</html>

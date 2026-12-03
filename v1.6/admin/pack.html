@@ -47,6 +47,7 @@
         const db = getFirestore(app);
         const receiptsRef = collection(db, 'artifacts', appId, 'public', 'data', 'receipts');
         const inventoryRef = collection(db, 'artifacts', appId, 'public', 'data', 'inventory');
+        const gnfrRef = collection(db, 'artifacts', appId, 'public', 'data', 'gnfr');
 
         const currentUser = JSON.parse(sessionStorage.getItem('cc_fulfill_user') || 'null');
         if (!currentUser) window.location.href = 'fulfillment-hub.html';
@@ -57,6 +58,7 @@
         let activeOrder = null;
         let gate = 'INDUCT_TOTE'; // 'INDUCT_TOTE' | 'VERIFY_ITEMS' | 'SCAN_PACKAGING' | 'SCAN_PS_TOTE'
         let packCounts = {}; // { sku: { name, required, verified } }
+        let gnfrSupplies = []; // [{ sku, name, stock, backroomStock, floorStock }]
 
         const isShip = (o) => Boolean(o?.shippingAddress) || o?.fulfillmentMethod === 'shipping';
 
@@ -75,8 +77,15 @@
             } catch (_) {}
         }
 
+        async function loadGnfrCache() {
+            const snap = await getDocs(gnfrRef);
+            gnfrSupplies = [];
+            snap.forEach(d => gnfrSupplies.push({ id: d.id, ...d.data() }));
+        }
+
         async function init() {
             await signInAnonymously(auth);
+            await loadGnfrCache();
             const invSnap = await getDocs(inventoryRef);
             inventory = [];
             invSnap.forEach(d => inventory.push({ id: d.id, ...d.data() }));
@@ -199,22 +208,29 @@
             }
 
             if (gate === 'SCAN_PACKAGING') {
-                const pkgList = inventory.filter(i =>
-                    ['packaging', 'shipping', 'boxes', 'envelopes', 'supplies'].some(t =>
+                // 1. REPLACE THE PACKAGING FILTER & DATALIST OPTIONS HERE
+                const pkgList = gnfrSupplies.filter(i =>
+                    ['packaging', 'bags', 'shipping', 'boxes', 'envelopes', 'mailers', 'supplies'].some(t =>
                         (i.category || '').toLowerCase().includes(t) ||
+                        (i.name || '').toLowerCase().includes('bag') ||
                         (i.name || '').toLowerCase().includes('box') ||
                         (i.name || '').toLowerCase().includes('mailer') ||
                         (i.name || '').toLowerCase().includes('envelope')
                     )
                 );
-                const opts = pkgList.map(p => `<option value="${p.sku}">${p.name} (${p.floorStock || 0} left)</option>`).join('');
+                const opts = pkgList
+                    .map(p => {
+                        const code = (p.code || p.id || '').toUpperCase();
+                        return `<option value="${code}">${p.name} — ${p.location || 'NO LOC'} (${parseInt(p.stock) || 0} ${p.unit || 'left'})</option>`;
+                    })
+                    .join('');
 
                 canvas.innerHTML = `
                     <div class="bg-slate-900 border-2 border-purple-500 rounded-3xl p-8 shadow-2xl space-y-6">
                         <div class="text-xs font-extrabold uppercase text-purple-400 tracking-widest">GATE 3 • PACKAGING INVENTORY DEDUCTION</div>
                         <h2 class="text-3xl font-extrabold text-white">Scan Box or Mailer Barcode</h2>
-                        <p class="text-xs text-slate-300">All items verified for <strong>${activeOrder.customer?.name}</strong>. Scan the box or envelope SKU used to deduct 1 unit from inventory.</p>
-                        <input type="text" id="pkg-scan-box" list="pkg-opts" autofocus placeholder="SCAN BOX / ENVELOPE SKU..."
+                        <p class="text-xs text-slate-300">All items verified for <strong>${activeOrder.customer?.name}</strong>. Scan the box or envelope SKU used to deduct 1 unit from GNFR inventory.</p>
+                        <input type="text" id="pkg-scan-box" list="pkg-opts" autofocus placeholder="SCAN BOX / ENVELOPE CODE..."
                             class="w-full text-center text-2xl p-5 rounded-2xl bg-slate-950 border-2 border-purple-500 text-purple-300 font-extrabold uppercase tracking-widest outline-none">
                         <datalist id="pkg-opts">${opts}</datalist>
                     </div>`;
@@ -223,37 +239,45 @@
                 box.focus();
                 box.addEventListener('keydown', async (e) => {
                     if (e.key !== 'Enter') return;
-                    const pkgSku = box.value.trim().toUpperCase();
+                    const pkgCode = box.value.trim().toUpperCase();
                     box.value = '';
-                    const invItem = inventory.find(i => (i.sku || '').toUpperCase() === pkgSku);
-                    if (!invItem) {
-                        playTone(false);
-                        alert(`Packaging SKU "${pkgSku}" not found in Inventory.`);
-                        return;
-                    }
-                    const total = invItem.stock ?? ((invItem.floorStock || 0) + (invItem.backroomStock || 0));
-                    if (total <= 0) {
-                        playTone(false);
-                        alert(`Out of stock on packaging SKU "${pkgSku}"!`);
-                        return;
-                    }
-                    playTone(true);
-                    const nf = (invItem.floorStock || 0) > 0 ? invItem.floorStock - 1 : (invItem.floorStock || 0);
-                    const nb = (invItem.floorStock || 0) === 0 && (invItem.backroomStock || 0) > 0 ? invItem.backroomStock - 1 : (invItem.backroomStock || 0);
-                    const nt = Math.max(0, total - 1);
 
-                    await updateDoc(doc(inventoryRef, invItem.id || invItem.sku), { floorStock: nf, backroomStock: nb, stock: nt, quantity: nt });
-                    invItem.floorStock = nf; invItem.backroomStock = nb; invItem.stock = nt;
+                    // 2. REPLACE THE INVENTORY LOOKUP & DEDUCTION HERE
+                    const gItem = gnfrSupplies.find(i =>
+                        (i.code || '').toUpperCase() === pkgCode || (i.id || '').toUpperCase() === pkgCode
+                    );
+                    if (!gItem) {
+                        playTone(false);
+                        alert(`GNFR supply "${pkgCode}" not found in GNFR Supplies.`);
+                        return;
+                    }
+                    const currentStock = parseInt(gItem.stock) || 0;
+                    if (currentStock <= 0) {
+                        playTone(false);
+                        alert(`Out of stock on GNFR supply "${pkgCode}" (${gItem.name})!`);
+                        return;
+                    }
+
+                    playTone(true);
+                    const nextStock = Math.max(0, currentStock - 1);
+
+                    await updateDoc(doc(gnfrRef, gItem.id), {
+                        stock: nextStock,
+                        updatedBy: currentUser.name,
+                        updatedAt: new Date().toISOString()
+                    });
+                    gItem.stock = nextStock;
 
                     await updateDoc(doc(receiptsRef, activeOrder.id), {
                         fulfillmentStage: 'packed_awaiting_tote',
-                        packagingSku: pkgSku,
-                        packagingName: invItem.name,
+                        packagingCode: (gItem.code || gItem.id).toUpperCase(),
+                        packagingName: gItem.name,
+                        packagingLocation: gItem.location || '',
                         packedBy: currentUser.name,
                         packedAt: new Date().toISOString()
                     });
 
-                    activeOrder.packagingSku = pkgSku;
+                    activeOrder.packagingSku = (gItem.code || gItem.id).toUpperCase();
                     gate = 'SCAN_PS_TOTE';
                     renderActiveGate();
                 });
@@ -265,7 +289,7 @@
                     <div class="bg-slate-900 border-2 border-amber-400 rounded-3xl p-8 shadow-2xl space-y-6">
                         <div class="text-xs font-extrabold uppercase text-amber-400 tracking-widest">GATE 4 • PIRATESHIP STAGING</div>
                         <h2 class="text-3xl font-extrabold text-white">Scan Into PirateShip Tote</h2>
-                        <p class="text-xs text-slate-300">Sealed in <strong class="text-purple-300">${activeOrder.packagingSku}</strong>. Drop package into the PirateShip tote and scan the tote barcode to finish.</p>
+                        <p class="text-xs text-slate-300">Sealed in <strong class="text-purple-300">${activeOrder.packagingSku || activeOrder.packagingCode}</strong>. Drop package into the PirateShip tote and scan the tote barcode to finish.</p>
                         <input type="text" id="ps-tote-box" autofocus placeholder="SCAN PIRATESHIP TOTE (e.g. PS-TOTE-01)..."
                             class="w-full text-center text-2xl p-5 rounded-2xl bg-slate-950 border-2 border-amber-400 text-amber-300 font-extrabold uppercase tracking-widest outline-none">
                     </div>`;
@@ -278,12 +302,11 @@
                     if (!psTote) return;
                     playTone(true);
                     await updateDoc(doc(receiptsRef, activeOrder.id), {
-                        fulfillmentStage: 'completed',
-                        status: 'completed',
+                        fulfillmentStage: 'pirateship_staged',
+                        status: 'pirateship_staged',
                         pirateShipTote: psTote,
                         pirateShipAssignedAt: new Date().toISOString(),
-                        fulfilledBy: currentUser.name,
-                        fulfilledAt: new Date().toISOString()
+                        packedBy: currentUser.name
                     });
                     activeOrder = null;
                     renderInductScreen();
