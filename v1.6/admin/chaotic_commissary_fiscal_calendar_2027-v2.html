@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chaotic Commissary — 2027 Retail Fiscal Calendar</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Mono:wght@400;700&family=Inter:wght@400;600;700;800&display=swap');
+
+  :root {
+    --bg: #ffffff;
+    --ink: #0f172a;
+    --muted: #475569;
+    --border: #cbd5e1;
+    --border-dark: #0f172a;
+    --header-bg: #0f172a;
+    --header-fg: #ffffff;
+    --accent: #2563eb;
+    --hiatus-bg: #fef3c7;
+    --hiatus-border: #d97706;
+    --hiatus-ink: #92400e;
+    --closed-bg: #fee2e2;
+    --closed-ink: #991b1b;
+    --stripe: #f8fafc;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    background: #e2e8f0;
+    color: var(--ink);
+    line-height: 1.4;
+    padding: 24px;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .toolbar {
+    max-width: 1340px;
+    margin: 0 auto 16px auto;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: var(--header-bg);
+    color: #fff;
+    padding: 12px 20px;
+    border-radius: 6px;
+  }
+
+  .toolbar span {
+    font-family: 'Atkinson Hyperlegible Mono', monospace;
+    font-size: 0.85rem;
+  }
+
+  .print-btn {
+    background: #3b82f6;
+    color: #fff;
+    border: none;
+    padding: 8px 16px;
+    font-family: 'Atkinson Hyperlegible Mono', monospace;
+    font-weight: 700;
+    font-size: 0.85rem;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+
+  .print-btn:hover {
+    background: #2563eb;
+  }
+
+  /* Legal Landscape aspect ratio preview (14in x 8.5in) */
+  .page {
+    max-width: 1340px;
+    margin: 0 auto;
+    background: var(--bg);
+    border: 2px solid var(--border-dark);
+    padding: 26px 32px;
+    box-shadow: 0 10px 25px rgba(15, 23, 42, 0.12);
+  }
+
+  header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    border-bottom: 3px solid var(--border-dark);
+    padding-bottom: 12px;
+    margin-bottom: 14px;
+  }
+
+  .brand-block h1 {
+    font-family: 'Atkinson Hyperlegible Mono', monospace;
+    font-size: 1.75rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    text-transform: uppercase;
+  }
+
+  .brand-block p {
+    font-size: 0.92rem;
+    color: var(--muted);
+    font-weight: 600;
+    margin-top: 2px;
+  }
+
+  .meta-block {
+    text-align: right;
+    font-family: 'Atkinson Hyperlegible Mono', monospace;
+    font-size: 0.8rem;
+  }
+
+  .meta-badge {
+    display: inline-block;
+    background: var(--header-bg);
+    color: #fff;
+    padding: 4px 10px;
+    font-weight: 700;
+    margin-bottom: 4px;
+  }
+
+  .summary-strip {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+
+  .stat-box {
+    border: 1.5px solid var(--border-dark);
+    padding: 8px 12px;
+    background: var(--stripe);
+  }
+
+  .stat-label {
+    font-family: 'Atkinson Hyperlegible Mono', monospace;
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    color: var(--muted);
+    font-weight: 700;
+  }
+
+  .stat-value {
+    font-size: 0.96rem;
+    font-weight: 800;
+    margin-top: 2px;
+  }
+
+  .quarter-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+
+  .quarter-card {
+    border: 1.5px solid var(--border-dark);
+    break-inside: avoid;
+  }
+
+  .quarter-header {
+    background: var(--header-bg);
+    color: var(--header-fg);
+    padding: 7px 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-family: 'Atkinson Hyperlegible Mono', monospace;
+    font-size: 0.86rem;
+    font-weight: 700;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.8rem;
+  }
+
+  th {
+    background: #e2e8f0;
+    color: var(--ink);
+    font-family: 'Atkinson Hyperlegible Mono', monospace;
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    text-align: left;
+    padding: 6px 8px;
+    border-bottom: 1.5px solid var(--border-dark);
+    border-right: 1px solid var(--border);
+  }
+
+  th:last-child, td:last-child {
+    border-right: none;
+  }
+
+  td {
+    padding: 7px 9px;
+    border-bottom: 1px solid var(--border);
+    border-right: 1px solid var(--border);
+    vertical-align: top;
+  }
+
+  tr:last-child td {
+    border-bottom: none;
+  }
+
+  tr:nth-child(even) td {
+    background: var(--stripe);
+  }
+
+  .period-cell {
+    font-weight: 700;
+    white-space: nowrap;
+    width: 24%;
+  }
+
+  .wk-tag {
+    display: block;
+    font-family: 'Atkinson Hyperlegible Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--muted);
+    font-weight: 400;
+    margin-top: 2px;
+  }
+
+  .tag {
+    display: inline-block;
+    font-family: 'Atkinson Hyperlegible Mono', monospace;
+    font-size: 0.66rem;
+    font-weight: 700;
+    padding: 1px 5px;
+    border-radius: 3px;
+    margin-top: 3px;
+  }
+
+  .tag-hiatus {
+    background: var(--hiatus-bg);
+    color: var(--hiatus-ink);
+    border: 1px solid var(--hiatus-border);
+  }
+
+  .tag-closed {
+    background: var(--closed-bg);
+    color: var(--closed-ink);
+    border: 1px solid #ef4444;
+  }
+
+  .tag-milestone {
+    background: #dbeafe;
+    color: #1e40af;
+    border: 1px solid #3b82f6;
+  }
+
+  .footer-notes {
+    margin-top: 14px;
+    border-top: 2px solid var(--border-dark);
+    padding-top: 10px;
+    display: grid;
+    grid-template-columns: 2.2fr 1fr;
+    gap: 18px;
+    font-size: 0.75rem;
+    color: var(--muted);
+  }
+
+  .footer-notes strong {
+    color: var(--ink);
+  }
+
+  .legend {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-family: 'Atkinson Hyperlegible Mono', monospace;
+    font-size: 0.7rem;
+  }
+
+  /* Manager Write-In Sign-Off Strip */
+  .manager-boxes {
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 2px dashed var(--border-dark);
+    display: grid;
+    grid-template-columns: 1fr 1.4fr 1.6fr;
+    gap: 14px;
+    break-inside: avoid;
+  }
+
+  .write-box {
+    border: 2px solid var(--border-dark);
+    background: #ffffff;
+    padding: 7px 10px 6px 10px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    min-height: 58px;
+  }
+
+  .write-box-label {
+    font-family: 'Atkinson Hyperlegible Mono', monospace;
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: var(--ink);
+  }
+
+  .write-box-sub {
+    font-size: 0.65rem;
+    font-weight: 400;
+    color: var(--muted);
+    text-transform: none;
+    letter-spacing: 0;
+  }
+
+  .write-line {
+    border-bottom: 1px solid #94a3b8;
+    height: 24px;
+    width: 100%;
+    margin-top: 6px;
+  }
+
+  @media print {
+    @page {
+      size: legal portrait;
+      margin: 0.35in;
+    }
+    body {
+      background: #fff;
+      padding: 0;
+    }
+    .toolbar {
+      display: none;
+    }
+    .page {
+      max-width: 100%;
+      width: 100%;
+      border: 2px solid #000;
+      box-shadow: none;
+      padding: 16px 22px;
+    }
+    header {
+      margin-bottom: 10px;
+      padding-bottom: 8px;
+    }
+    .brand-block h1 {
+      font-size: 1.45rem;
+    }
+    .summary-strip {
+      margin-bottom: 12px;
+      gap: 10px;
+    }
+    .stat-box {
+      padding: 6px 10px;
+    }
+    .quarter-grid {
+      gap: 12px;
+    }
+    td, th {
+      padding: 5px 7px;
+      font-size: 0.74rem;
+    }
+    .footer-notes {
+      margin-top: 10px;
+      padding-top: 8px;
+      font-size: 0.7rem;
+    }
+    .manager-boxes {
+      margin-top: 10px;
+      padding-top: 10px;
+      gap: 12px;
+    }
+    .write-box {
+      min-height: 50px;
+      padding: 5px 8px;
+    }
+    .write-line {
+      height: 20px;
+    }
+  }
+</style>
+</head>
+<body>
+
+<div class="toolbar">
+  <span>CHAOTIC COMMISSARY // STORE.OLLYISAFISH.COM // LEGAL SIZE (14&quot; &times; 8.5&quot;) FISCAL CALENDAR</span>
+  <button class="print-btn" onclick="window.print()">PRINT LEGAL SHEET / SAVE AS PDF</button>
+</div>
+
+<div class="page">
+  <header>
+    <div class="brand-block">
+      <h1>Chaotic Commissary</h1>
+      <p>2027 Master Retail Fiscal Calendar &bull; Physical Store &amp; Travelling Booth</p>
+    </div>
+    <div class="meta-block">
+      <div class="meta-badge">FY 2027 (4-5-4 CADENCE)</div>
+      <div>Active Period: Jan 1 – Dec 31, 2027</div>
+      <div>Mail Distribution: Early Dec (Wk 49) &bull; Live Release: Jan 1</div>
+    </div>
+  </header>
+
+  <div class="summary-strip">
+    <div class="stat-box">
+      <div class="stat-label">Operating Schedule</div>
+      <div class="stat-value">49 Selling Weeks / 3 Hiatus</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-label">Friends &amp; Family Shutdowns</div>
+      <div class="stat-value">Wk 13 (Mar) &bull; Wk 28 (Jul) &bull; Wk 52 (Dec)</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-label">Fixed Holiday Closures</div>
+      <div class="stat-value">Thanksgiving (Nov 25) &amp; Christmas (Dec 25)</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-label">Annual Governance</div>
+      <div class="stat-value">Recap: Early Jan &bull; Mail Cal: Early Dec</div>
+    </div>
+  </div>
+
+  <div class="quarter-grid">
+    <!-- Q1 -->
+    <div class="quarter-card">
+      <div class="quarter-header">
+        <span>QUARTER 1 (WEEKS 1–13)</span>
+        <span>WINTER &amp; SPRING TRANSITION</span>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Period / Dates</th>
+            <th>Collections &amp; Merchandising</th>
+            <th>Closures &amp; Ops</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="period-cell">P1: January<span class="wk-tag">Wks 1–4 (4 Wks)<br>Jan 1 – Jan 30</span></td>
+            <td>Year-End Clearance &amp; Core Restock</td>
+            <td><span class="tag tag-milestone">JAN 1: CALENDAR LIVE</span><br><strong>Early Jan (Wk 2):</strong> Yearly Recap &amp; Future Goals Summit</td>
+          </tr>
+          <tr>
+            <td class="period-cell">P2: February<span class="wk-tag">Wks 5–9 (5 Wks)<br>Jan 31 – Mar 6</span></td>
+            <td><strong>Valentine’s Day</strong> (Peak Wk 6)<br>Spring Preview (Wk 9)</td>
+            <td>5-wk extended period; winter stock closeout &amp; booth prep</td>
+          </tr>
+          <tr>
+            <td class="period-cell">P3: March<span class="wk-tag">Wks 10–13 (4 Wks)<br>Mar 7 – Apr 3</span></td>
+            <td><strong>Spring Collection</strong> (Full Launch Wk 10)</td>
+            <td><span class="tag tag-hiatus">HIATUS #1: WK 13 (MAR 28–APR 3)</span><br>1-Wk Spring Holiday Shutdown</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Q2 -->
+    <div class="quarter-card">
+      <div class="quarter-header">
+        <span>QUARTER 2 (WEEKS 14–26)</span>
+        <span>SPRING HOLIDAYS &amp; SUMMER</span>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Period / Dates</th>
+            <th>Collections &amp; Merchandising</th>
+            <th>Closures &amp; Ops</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="period-cell">P4: April<span class="wk-tag">Wks 14–17 (4 Wks)<br>Apr 4 – May 1</span></td>
+            <td><strong>Mother’s Day Collection</strong> (Launch Wk 14)</td>
+            <td>Reopen from Spring Hiatus; ramp up weekend booth bookings</td>
+          </tr>
+          <tr>
+            <td class="period-cell">P5: May<span class="wk-tag">Wks 18–22 (5 Wks)<br>May 2 – Jun 5</span></td>
+            <td><strong>Mother’s Day</strong> (Peak Wk 18 / May 9)<br><strong>Summer Collection</strong> (Launch Wk 20)</td>
+            <td>5-wk outdoor market peak; Memorial Day weekend (Wk 22)</td>
+          </tr>
+          <tr>
+            <td class="period-cell">P6: June<span class="wk-tag">Wks 23–26 (4 Wks)<br>Jun 6 – Jul 3</span></td>
+            <td><strong>Father’s Day</strong> (Peak Wk 24 / Jun 20)<br><strong>Fourth of July Collection</strong> (Wk 25)</td>
+            <td>Dual floor set; shift booth stock to patriotic &amp; summer travel</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Q3 -->
+    <div class="quarter-card">
+      <div class="quarter-header">
+        <span>QUARTER 3 (WEEKS 27–39)</span>
+        <span>MID-YEAR, BTS &amp; FALL</span>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Period / Dates</th>
+            <th>Collections &amp; Merchandising</th>
+            <th>Closures &amp; Ops</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="period-cell">P7: July<span class="wk-tag">Wks 27–30 (4 Wks)<br>Jul 4 – Jul 31</span></td>
+            <td><strong>Fourth of July</strong> (Wk 27)<br><strong>Back to School</strong> (Launch Wk 29)</td>
+            <td><span class="tag tag-hiatus">HIATUS #2: WK 28 (JUL 11–17)</span><br>1-Wk Mid-Summer Shutdown</td>
+          </tr>
+          <tr>
+            <td class="period-cell">P8: August<span class="wk-tag">Wks 31–35 (5 Wks)<br>Aug 1 – Sep 4</span></td>
+            <td><strong>Back to School</strong> (Peak Wks 31–33)<br><strong>Fall Collection</strong> (Launch Wk 34)</td>
+            <td>5-wk powerhouse; transition store front tables to Fall</td>
+          </tr>
+          <tr>
+            <td class="period-cell">P9: September<span class="wk-tag">Wks 36–39 (4 Wks)<br>Sep 5 – Oct 2</span></td>
+            <td><strong>Fall Collection</strong> (Core)<br><strong>Halloween Collection</strong> (Launch Wk 38)</td>
+            <td>Labor Day (Wk 36); peak autumn festival booth circuit</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Q4 -->
+    <div class="quarter-card">
+      <div class="quarter-header">
+        <span>QUARTER 4 (WEEKS 40–52)</span>
+        <span>PEAK HOLIDAY &amp; YEAR-END</span>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Period / Dates</th>
+            <th>Collections &amp; Merchandising</th>
+            <th>Closures &amp; Ops</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="period-cell">P10: October<span class="wk-tag">Wks 40–43 (4 Wks)<br>Oct 3 – Oct 30</span></td>
+            <td><strong>Halloween Collection</strong> (Peak Wks 40–43)</td>
+            <td>Full spooky-season push; stage Christmas backroom stock</td>
+          </tr>
+          <tr>
+            <td class="period-cell">P11: November<span class="wk-tag">Wks 44–48 (5 Wks)<br>Oct 31 – Dec 4</span></td>
+            <td><strong>Christmas Collection</strong> (Full Launch Wk 44)</td>
+            <td><span class="tag tag-closed">CLOSED: THANKSGIVING (NOV 25)</span><br>Black Friday / Small Biz Sat (Wk 47)</td>
+          </tr>
+          <tr>
+            <td class="period-cell">P12: December<span class="wk-tag">Wks 49–52 (4 Wks)<br>Dec 5 – Dec 31</span></td>
+            <td><strong>Christmas</strong> (Peak Wks 49–51)<br><strong>New Year’s Collection</strong> (Launch Wk 51)</td>
+            <td><span class="tag tag-milestone">EARLY DEC (WK 49): MAIL NEXT CAL</span><br><span class="tag tag-closed">CLOSED: CHRISTMAS DAY (DEC 25)</span><br><span class="tag tag-hiatus">HIATUS #3: WK 52 (DEC 26–31)</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="footer-notes">
+    <div>
+      <strong>OPERATIONAL NOTES:</strong> Fiscal weeks run Sunday–Saturday. Each quarter follows a 13-week 4-5-4 rhythm (4-wk Month 1, 5-wk Month 2, 4-wk Month 3) for year-over-year sales comparability—compare weekly averages across 4-wk and 5-wk periods. Physical store sets collections on exact launch weeks; travelling booth may lead or trail by 1 week based on local market schedules. Weeks 12, 27, and 51 serve as pre-hiatus pack-down/clearance weeks.
+    </div>
+    <div class="legend">
+      <div><span class="tag tag-hiatus">HIATUS</span> 1-Wk Friends &amp; Family Shutdown (Store &amp; Booth)</div>
+      <div><span class="tag tag-closed">CLOSED</span> Single-Day Mandatory Holiday Closure</div>
+      <div><span class="tag tag-milestone">GOVERNANCE</span> Calendar Mailout / Release / Recap</div>
+    </div>
+  </div>
+
+  <div class="manager-boxes">
+    <div class="write-box">
+      <div class="write-box-label">Store / Booth Number <span class="write-box-sub">(Unit ID #)</span></div>
+      <div class="write-line"></div>
+    </div>
+    <div class="write-box">
+      <div class="write-box-label">Operations Phone Number <span class="write-box-sub">(Main Office)</span></div>
+      <div class="write-line"></div>
+    </div>
+    <div class="write-box">
+      <div class="write-box-label">Store Manager Name <span class="write-box-sub">(Print &amp; Initial)</span></div>
+      <div class="write-line"></div>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>
