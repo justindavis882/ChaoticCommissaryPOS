@@ -1,0 +1,1000 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Mobile POS System</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"></script>
+    <link rel="icon" type="image/png" href="logo.png">
+    <link rel="apple-touch-icon" href="logo.png">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap');
+        
+        body {
+            font-family: 'JetBrains Mono', monospace;
+            background-color: #0f172a; /* slate-900 */
+            color: #e2e8f0; /* slate-200 */
+            overflow: hidden;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* Custom subtle scrollbars */
+        ::-webkit-scrollbar {
+            width: 4px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #94a3b8;
+            border-radius: 4px;
+        }
+
+        input {
+            outline: none;
+        }
+
+        /* Toast notification */
+        #toast {
+            transition: opacity 0.25s ease-in-out, transform 0.25s ease-in-out;
+            transform: translate(-50%, -20px);
+            opacity: 0;
+            pointer-events: none;
+        }
+        #toast.show {
+            transform: translate(-50%, 0);
+            opacity: 1;
+        }
+
+        .screen {
+            display: none;
+            height: 100dvh;
+            width: 100vw;
+            flex-direction: column;
+        }
+        .screen.active {
+            display: flex;
+        }
+
+        /* Print Media Queries for Receipt */
+        @media print {
+            body * {
+                visibility: hidden !important;
+            }
+            #print-receipt, #print-receipt * {
+                visibility: visible !important;
+            }
+            #print-receipt {
+                display: block !important;
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 300px;
+                margin: 0;
+                padding: 10px;
+                background: white;
+                color: black;
+                font-family: 'JetBrains Mono', monospace;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 1. LOCK SCREEN -->
+    <div id="screen-lock" class="screen active justify-center items-center p-4 bg-slate-900">
+        <div class="text-center bg-slate-800 p-7 rounded-2xl shadow-2xl border border-slate-700 w-full max-w-sm">
+            <h1 class="text-2xl font-bold text-blue-400 mb-1">MOBILE POS LOCKED</h1>
+            <p class="text-slate-400 mb-6 text-xs">Enter PIN or scan badge to unlock</p>
+            
+            <form id="lock-form" onsubmit="event.preventDefault(); handleLockSubmit();">
+                <input type="password" inputmode="numeric" id="pin-input" 
+                    class="w-full bg-slate-900 text-green-400 border-2 border-slate-600 focus:border-blue-500 text-center text-3xl p-3 rounded-xl tracking-[0.4em] mb-4" 
+                    placeholder="••••" autocomplete="off">
+                
+                <button type="submit" id="unlock-btn"
+                    class="w-full bg-blue-600 hover:bg-blue-500 active:bg-blue-700 text-white font-bold py-3.5 rounded-xl text-lg shadow-lg transition-colors mb-3">
+                    UNLOCK
+                </button>
+            </form>
+            
+            <div class="text-xs text-slate-500 mt-2 flex flex-col items-center gap-2">
+                <span class="opacity-70">Mobile Terminal v1.3</span>
+                <button type="button" class="bg-slate-700/60 hover:bg-slate-700 text-slate-300 py-2 px-4 rounded-lg transition-colors" onclick="window.location.href='dash.html'">
+                    ← Back to Dashboard
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. REGISTER SCREEN (MOBILE RECEIPT VIEW) -->
+    <div id="screen-register" class="screen bg-slate-900">
+        
+        <!-- Top Header: Lock Button + Scanbar -->
+        <header class="bg-slate-800 border-b border-slate-700 p-2.5 flex items-center gap-2 shrink-0 z-10 shadow-md">
+            <button type="button" onclick="lockRegister()" title="Lock Terminal"
+                class="bg-slate-700 active:bg-slate-600 text-slate-300 px-3 py-2.5 rounded-lg text-xs font-bold border border-slate-600 shrink-0">
+                LOCK
+            </button>
+            <form id="scan-form" class="flex-1 flex gap-1.5" onsubmit="event.preventDefault(); handleScanSubmit();">
+                <input type="text" id="sku-input" 
+                    class="w-full bg-slate-900 text-green-400 border-2 border-slate-600 focus:border-blue-500 text-base px-3 py-2 rounded-lg font-bold" 
+                    placeholder="Scan or type UPC..." autocomplete="off">
+                <button type="submit" 
+                    class="bg-blue-600 active:bg-blue-700 text-white font-bold px-3.5 py-2 rounded-lg text-sm shrink-0">
+                    ADD
+                </button>
+            </form>
+        </header>
+
+        <!-- Body: Live Receipt Layout -->
+        <main class="flex-1 overflow-y-auto p-3 flex flex-col items-center bg-slate-950">
+            <div id="live-receipt-paper" class="w-full max-w-md bg-white text-black rounded-md shadow-xl p-4 flex flex-col min-h-full">
+                
+                <!-- Receipt Header -->
+                <div class="text-center border-b border-dashed border-black pb-3 mb-3">
+                    <img src="receiptLogo.png" alt="Store Logo" onerror="this.style.display='none'" 
+                        class="w-32 h-auto mx-auto mb-1.5 grayscale contrast-125 block">
+                    <p class="m-0 text-xs">Have a wonderful day!</p>
+                </div>
+
+                <!-- Receipt Metadata -->
+                <div class="mb-3 text-xs space-y-0.5">
+                    <div class="flex justify-between">
+                        <span>Date:</span>
+                        <span id="receipt-live-date">--/--/----</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <strong>Cashier:</strong>
+                        <strong id="receipt-live-cashier">Cashier</strong>
+                    </div>
+                    <div class="flex justify-between">
+                        <span>Items:</span>
+                        <span id="receipt-live-count">0</span>
+                    </div>
+                </div>
+
+                <!-- Void Mode Banner (Hidden unless Void mode active) -->
+                <div id="void-mode-banner" class="hidden bg-red-100 border border-red-400 text-red-800 text-xs p-2 rounded mb-2 text-center font-bold">
+                    TAP ITEMS TO SELECT FOR VOID
+                </div>
+
+                <!-- Receipt Line Items -->
+                <div id="cart-list" class="border-t border-b border-dashed border-black py-2.5 mb-3 text-xs flex-1 space-y-2">
+                    <div class="text-center text-gray-400 py-8 italic">Scan an item or tap Search to begin...</div>
+                </div>
+
+                <!-- Receipt Totals -->
+                <div class="space-y-1 text-xs mb-2">
+                    <div class="flex justify-between text-gray-600">
+                        <span>Tax (0%):</span>
+                        <span>$0.00</span>
+                    </div>
+                    <div class="flex justify-between font-bold text-base pt-1 border-t border-black">
+                        <span>TOTAL:</span>
+                        <span id="register-total">$0.00</span>
+                    </div>
+                </div>
+
+                <div class="text-center text-[10px] text-gray-500 mt-auto pt-3">
+                    * * * LIVE TICKET PREVIEW * * *
+                </div>
+            </div>
+        </main>
+
+        <!-- Bottom Action Bar: Search | Void | Pay (or Void Confirm Bar) -->
+        <footer id="standard-bottom-bar" class="bg-slate-800 border-t border-slate-700 p-2.5 grid grid-cols-3 gap-2 shrink-0">
+            <button type="button" onclick="switchScreen('inventory')"
+                class="bg-slate-700 active:bg-slate-600 text-white font-bold py-3.5 rounded-xl border border-slate-600 text-sm tracking-wide">
+                Search
+            </button>
+            <button type="button" onclick="toggleVoidMode(true)"
+                class="bg-amber-600 active:bg-amber-700 text-white font-bold py-3.5 rounded-xl text-sm tracking-wide">
+                Void
+            </button>
+            <button type="button" onclick="openPaymentScreen()"
+                class="bg-green-600 active:bg-green-700 text-white font-bold py-3.5 rounded-xl text-sm tracking-wide">
+                Pay
+            </button>
+        </footer>
+
+        <!-- Void Mode Action Bar -->
+        <footer id="void-bottom-bar" class="hidden bg-slate-800 border-t border-slate-700 p-2.5 grid grid-cols-2 gap-2 shrink-0">
+            <button type="button" onclick="toggleVoidMode(false)"
+                class="bg-slate-700 active:bg-slate-600 text-white font-bold py-3.5 rounded-xl border border-slate-600 text-sm">
+                Cancel
+            </button>
+            <button type="button" onclick="confirmVoidSelected()"
+                class="bg-red-600 active:bg-red-700 text-white font-bold py-3.5 rounded-xl text-sm">
+                Void Selected (<span id="void-selected-count">0</span>)
+            </button>
+        </footer>
+    </div>
+
+    <!-- 3. PAYMENT SCREEN -->
+    <div id="screen-payment" class="screen bg-slate-900 p-3 flex-col justify-between relative overflow-y-auto">
+        
+        <!-- Top Bar -->
+        <div class="flex justify-between items-center mb-2 shrink-0">
+            <button type="button" onclick="handlePaymentBack()"
+                class="bg-slate-800 active:bg-slate-700 text-slate-200 px-3.5 py-2 rounded-lg border border-slate-700 text-xs font-bold">
+                ← Back
+            </button>
+            <span class="text-sm font-bold text-blue-400">CHECKOUT</span>
+            <div class="w-14"></div>
+        </div>
+
+        <!-- Totals Card -->
+        <div class="bg-slate-800 rounded-xl border border-slate-700 p-4 text-center mb-3 shrink-0">
+            <div class="grid grid-cols-3 gap-2 divide-x divide-slate-700">
+                <div>
+                    <div class="text-[10px] text-slate-400">TOTAL DUE</div>
+                    <div class="text-lg font-bold text-blue-400" id="payment-total-due">$0.00</div>
+                </div>
+                <div>
+                    <div class="text-[10px] text-slate-400">BALANCE</div>
+                    <div class="text-lg font-bold text-red-400" id="payment-balance">$0.00</div>
+                </div>
+                <div>
+                    <div class="text-[10px] text-slate-400">CHANGE</div>
+                    <div class="text-lg font-bold text-green-400" id="payment-change">$0.00</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tender Selection Buttons -->
+        <div id="payment-options" class="flex flex-col gap-3 my-auto">
+            <h3 class="text-xs text-slate-400 text-center uppercase tracking-wider">Select Payment Method</h3>
+            <button type="button" onclick="startTender('CASH')"
+                class="w-full bg-slate-800 active:bg-slate-700 border-2 border-slate-600 p-4 rounded-xl flex justify-between items-center">
+                <span class="text-lg font-bold text-green-400">Cash</span>
+                <span class="text-xs text-slate-400">Tap to enter →</span>
+            </button>
+            <button type="button" onclick="startTender('CREDIT')"
+                class="w-full bg-slate-800 active:bg-slate-700 border-2 border-slate-600 p-4 rounded-xl flex justify-between items-center">
+                <span class="text-lg font-bold text-blue-400">Credit / Debit</span>
+                <span class="text-xs text-slate-400">Tap to enter →</span>
+            </button>
+            <button type="button" onclick="startTender('CHECK')"
+                class="w-full bg-slate-800 active:bg-slate-700 border-2 border-slate-600 p-4 rounded-xl flex justify-between items-center">
+                <span class="text-lg font-bold text-amber-400">Check</span>
+                <span class="text-xs text-slate-400">Tap to enter →</span>
+            </button>
+        </div>
+
+        <!-- Dynamic Tender Input Area -->
+        <div id="payment-input-area" class="hidden flex-col gap-3 bg-slate-800 p-4 rounded-xl border border-slate-700 my-auto">
+            <h4 id="payment-input-title" class="text-sm font-bold text-blue-400 text-center">ENTER AMOUNT</h4>
+            
+            <input type="number" inputmode="decimal" step="0.01" id="payment-amount-input" 
+                class="w-full bg-slate-900 text-green-400 border-2 border-slate-600 focus:border-blue-500 text-3xl p-3 rounded-xl text-right font-bold"
+                onkeydown="if(event.key==='Enter'){event.preventDefault(); submitTenderInput();}">
+            
+            <input type="text" inputmode="numeric" id="payment-check-input" 
+                class="w-full bg-slate-900 text-green-400 border-2 border-slate-600 focus:border-blue-500 text-2xl p-3 rounded-xl hidden text-center font-bold" 
+                placeholder="Check Number"
+                onkeydown="if(event.key==='Enter'){event.preventDefault(); submitTenderInput();}">
+            
+            <!-- Card Type Selection -->
+            <div id="payment-card-types" class="hidden grid grid-cols-2 gap-2.5 mt-1">
+                <button type="button" onclick="selectCardType('VISA')" class="bg-slate-700 active:bg-blue-600 p-3.5 rounded-xl font-bold text-sm border border-slate-600">VISA</button>
+                <button type="button" onclick="selectCardType('AMEX')" class="bg-slate-700 active:bg-blue-600 p-3.5 rounded-xl font-bold text-sm border border-slate-600">AMEX</button>
+                <button type="button" onclick="selectCardType('MASTERCARD')" class="bg-slate-700 active:bg-blue-600 p-3.5 rounded-xl font-bold text-sm border border-slate-600">MASTERCARD</button>
+                <button type="button" onclick="selectCardType('PAYPAL SCAN')" class="bg-slate-700 active:bg-blue-600 p-3.5 rounded-xl font-bold text-sm border border-slate-600">PAYPAL SCAN</button>
+            </div>
+
+            <div id="tender-action-buttons" class="grid grid-cols-2 gap-2 mt-2">
+                <button type="button" onclick="cancelCurrentTender()" class="bg-slate-700 active:bg-slate-600 py-3 rounded-xl font-bold text-sm">
+                    Cancel
+                </button>
+                <button type="button" onclick="submitTenderInput()" class="bg-blue-600 active:bg-blue-700 py-3 rounded-xl font-bold text-sm text-white">
+                    Apply
+                </button>
+            </div>
+        </div>
+
+        <!-- Applied Payments Log -->
+        <div class="bg-slate-800 rounded-xl border border-slate-700 p-3 mt-3 max-h-36 overflow-y-auto shrink-0">
+            <h3 class="text-xs text-slate-400 border-b border-slate-700 pb-1.5 mb-2">APPLIED PAYMENTS</h3>
+            <div id="applied-payments-list" class="flex flex-col gap-1.5 text-xs">
+                <span class="text-slate-500 italic">No payments applied yet</span>
+            </div>
+        </div>
+
+        <!-- Completion Overlay -->
+        <div id="payment-complete-overlay" class="hidden absolute inset-0 bg-slate-900/95 backdrop-blur-sm flex flex-col justify-center items-center p-6 z-20 text-center">
+            <div class="w-16 h-16 rounded-full bg-green-500/20 text-green-400 flex items-center justify-center text-3xl font-bold mb-4 border-2 border-green-500">
+                ✓
+            </div>
+            <h2 class="text-2xl font-bold text-green-400 mb-2">TRANSACTION COMPLETE</h2>
+            <p class="text-slate-300 text-lg mb-8">Change due: <span id="overlay-change-due" class="font-bold text-white">$0.00</span></p>
+            <button type="button" onclick="finalizeTransaction()"
+                class="w-full max-w-xs bg-blue-600 active:bg-blue-700 text-white font-bold py-4 px-6 rounded-xl text-base shadow-lg">
+                PRINT RECEIPT & NEW SALE
+            </button>
+        </div>
+    </div>
+
+    <!-- 4. INVENTORY SEARCH SCREEN -->
+    <div id="screen-inventory" class="screen bg-slate-900 p-3 flex-col gap-3">
+        <div class="flex items-center gap-2 shrink-0">
+            <button type="button" onclick="closeSearchScreen()"
+                class="bg-slate-800 active:bg-slate-700 text-slate-200 px-3.5 py-2.5 rounded-lg border border-slate-700 text-xs font-bold shrink-0">
+                ← Back
+            </button>
+            <input type="text" id="pos-item-search" 
+                class="w-full px-3.5 py-2.5 bg-slate-800 border-2 border-slate-600 rounded-xl text-base text-white focus:border-blue-500" 
+                placeholder="Search item name or UPC..." 
+                oninput="renderPOSInventory(this.value)">
+        </div>
+
+        <div class="flex-1 bg-slate-800 rounded-xl border border-slate-700 overflow-y-auto">
+            <div id="pos-inventory-list" class="divide-y divide-slate-700">
+                <!-- Populated via JS -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Global Toast Notification -->
+    <div id="toast" class="fixed top-4 left-1/2 bg-blue-600 text-white px-5 py-2.5 rounded-full shadow-xl font-bold text-xs z-50 whitespace-nowrap">
+        Notification Message
+    </div>
+
+    <!-- Hidden Print Receipt Container -->
+    <div id="print-receipt" class="hidden"></div>
+
+    <!-- Firebase SDK Imports -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, doc, getDocs, setDoc, serverTimestamp, updateDoc, increment, enableMultiTabIndexedDbPersistence, query, where } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-pos-app';
+        const firebaseConfig = {
+            apiKey: "AIzaSyDuFg74Dvh8FydVdnvKlhShWTHq7SZASC0",
+            authDomain: "chaotic-commissary.firebaseapp.com",
+            projectId: "chaotic-commissary",
+            storageBucket: "chaotic-commissary.firebasestorage.app",
+            messagingSenderId: "282428310882",
+            appId: "1:282428310882:web:226ebc367cc69c296cd83b",
+            measurementId: "G-9S32HHN1Y2"
+        };
+        const customAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+
+        // Initialize Firebase
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        let userId = null;
+
+        enableMultiTabIndexedDbPersistence(db).catch((err) => {
+            console.warn("Offline persistence note:", err.code);
+        });
+
+        let inventoryRef;
+        let receiptsRef;
+        let accountsRef;
+
+        // Application State
+        let currentScreen = 'lock';
+        let inventoryData = [];
+        let cart = [];
+        let payments = [];
+        let currentUserAccount = null;
+
+        // Mobile Void & Tender State
+        let isVoidMode = false;
+        let selectedVoidUids = new Set();
+        let currentPaymentType = null;
+        let pendingCreditAmount = null;
+
+        const finalSound = new Audio('final.mp3');
+
+        // Helper: Show Toast (Top positioned so mobile keyboard doesn't cover it)
+        function showToast(message, isError = false) {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.className = `fixed top-4 left-1/2 px-5 py-2.5 rounded-full shadow-xl font-bold text-xs z-50 whitespace-nowrap ${isError ? 'bg-red-600' : 'bg-blue-600'} text-white`;
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 2500);
+        }
+
+        const formatMoney = (amount) => `$${parseFloat(amount).toFixed(2)}`;
+
+        // Initialize App
+        async function initApp() {
+            try {
+                if (customAuthToken) {
+                    await signInWithCustomToken(auth, customAuthToken);
+                } else {
+                    await signInAnonymously(auth);
+                }
+                
+                userId = auth.currentUser.uid;
+                
+                inventoryRef = collection(db, 'artifacts', appId, 'public', 'data', 'inventory');
+                receiptsRef = collection(db, 'artifacts', appId, 'public', 'data', 'receipts');
+                accountsRef = collection(db, 'artifacts', appId, 'public', 'data', 'accounts');
+
+                await fetchInventory();
+                
+                // Update live receipt date/time
+                setInterval(() => {
+                    const dateEl = document.getElementById('receipt-live-date');
+                    if (dateEl) dateEl.textContent = new Date().toLocaleString();
+                }, 1000);
+                
+                switchScreen('lock');
+            } catch (error) {
+                console.error("Auth/Init Error:", error);
+                showToast("System initialization failed.", true);
+            }
+        }
+
+        async function fetchInventory() {
+            try {
+                const snapshot = await getDocs(inventoryRef);
+                inventoryData = [];
+                snapshot.forEach(doc => {
+                    inventoryData.push({ id: doc.id, ...doc.data() });
+                });
+
+                if (inventoryData.length === 0) {
+                    const seedData = [
+                        { sku: "1001", name: "Apple", price: 1.50 },
+                        { sku: "1002", name: "Orange", price: 0.75 },
+                        { sku: "1003", name: "Coffee", price: 3.25 },
+                        { sku: "4011", name: "Banana", price: 0.99 }
+                    ];
+                    for (const item of seedData) {
+                        await setDoc(doc(inventoryRef, item.sku), item);
+                        inventoryData.push({ id: item.sku, ...item });
+                    }
+                }
+                renderPOSInventory();
+            } catch (e) {
+                console.error("Inventory fetch error:", e);
+                showToast("Failed to load inventory", true);
+            }
+        }
+
+        window.switchScreen = function(screenId) {
+            document.querySelectorAll('.screen').forEach(el => el.classList.remove('active'));
+            document.getElementById(`screen-${screenId}`).classList.add('active');
+            currentScreen = screenId;
+            
+            if (screenId === 'lock') {
+                document.getElementById('pin-input').value = '';
+                setTimeout(() => document.getElementById('pin-input').focus(), 100);
+            } else if (screenId === 'register') {
+                toggleVoidMode(false);
+                document.getElementById('sku-input').value = '';
+                document.getElementById('receipt-live-cashier').textContent = currentUserAccount ? currentUserAccount.name : 'Cashier';
+                renderCart();
+                setTimeout(() => document.getElementById('sku-input').focus(), 100);
+            } else if (screenId === 'inventory') {
+                const searchInput = document.getElementById('pos-item-search');
+                searchInput.value = '';
+                renderPOSInventory('');
+                setTimeout(() => searchInput.focus(), 100);
+            } else if (screenId === 'payment') {
+                resetPaymentScreen();
+            }
+        };
+
+        // 1. LOCK SCREEN LOGIC
+        window.handleLockSubmit = async function() {
+            const pinInput = document.getElementById('pin-input');
+            const unlockBtn = document.getElementById('unlock-btn');
+            const pin = pinInput.value.trim();
+            if (!pin) return;
+
+            showToast("Verifying...");
+            pinInput.disabled = true;
+            unlockBtn.disabled = true;
+
+            try {
+                const snapshot = await getDocs(accountsRef);
+                let foundAccount = null;
+                
+                snapshot.forEach(doc => {
+                    const data = doc.data();
+                    if (data.pin === pin) {
+                        foundAccount = { id: doc.id, ...data };
+                    }
+                });
+
+                if (snapshot.empty && pin === '1234') {
+                    const newAdmin = { name: "System Admin", pin: "1234", role: "manager" };
+                    await setDoc(doc(accountsRef, "admin-user"), newAdmin);
+                    foundAccount = { id: "admin-user", ...newAdmin };
+                }
+
+                if (foundAccount) {
+                    currentUserAccount = foundAccount;
+                    showToast(`Welcome, ${currentUserAccount.name}`);
+                    switchScreen('register');
+                } else {
+                    showToast("Invalid PIN", true);
+                }
+            } catch (err) {
+                console.error("Login Error:", err);
+                showToast("Database error during login", true);
+            } finally {
+                pinInput.disabled = false;
+                unlockBtn.disabled = false;
+                pinInput.value = '';
+            }
+        };
+
+        window.lockRegister = function() {
+            if (cart.length > 0) {
+                if (!confirm("Void current transaction and lock mobile register?")) {
+                    return;
+                }
+            }
+            cart = [];
+            switchScreen('lock');
+        };
+
+        // 2. REGISTER & RECEIPT LOGIC
+        window.handleScanSubmit = function() {
+            if (isVoidMode) {
+                toggleVoidMode(false);
+            }
+            const input = document.getElementById('sku-input');
+            const sku = input.value.trim();
+            if (sku) {
+                processBarcode(sku);
+                input.value = '';
+                input.focus();
+            }
+        };
+
+        window.processBarcode = function(sku) {
+            const item = inventoryData.find(i => i.sku === sku);
+            if (item) {
+                let currentPrice = item.price;
+                
+                if (item.modifier && item.modifier.active) {
+                    if (item.modifier.type === 'percent') {
+                        currentPrice = currentPrice * (1 + (item.modifier.value / 100));
+                    } else if (item.modifier.type === 'flat') {
+                        currentPrice = currentPrice + item.modifier.value;
+                    }
+                    currentPrice = Math.max(0, currentPrice);
+                }
+
+                cart.push({ 
+                    ...item, 
+                    price: currentPrice, 
+                    basePrice: item.price, 
+                    uid: String(Date.now() + Math.random())
+                });
+                
+                renderCart();
+            } else {
+                showToast(`UPC ${sku} not found`, true);
+            }
+        };
+
+        function renderCart() {
+            const list = document.getElementById('cart-list');
+            const countEl = document.getElementById('receipt-live-count');
+            const totalEl = document.getElementById('register-total');
+            
+            list.innerHTML = '';
+            let subtotal = 0;
+            countEl.textContent = cart.length;
+
+            if (cart.length === 0) {
+                list.innerHTML = `<div class="text-center text-gray-400 py-8 italic">Scan an item or tap Search to begin...</div>`;
+                totalEl.textContent = "$0.00";
+                return;
+            }
+
+            cart.forEach(item => {
+                subtotal += item.price;
+                const isChecked = selectedVoidUids.has(item.uid);
+
+                const row = document.createElement('div');
+                row.className = `flex justify-between items-center py-1 px-1 rounded transition-colors ${isVoidMode ? 'cursor-pointer hover:bg-red-50' : ''} ${isChecked ? 'bg-red-100 line-through text-red-700' : ''}`;
+                
+                if (isVoidMode) {
+                    row.onclick = () => toggleVoidCheckbox(item.uid);
+                }
+
+                row.innerHTML = `
+                    <div class="flex items-center gap-2 pr-2 overflow-hidden">
+                        ${isVoidMode ? `<input type="checkbox" ${isChecked ? 'checked' : ''} class="w-4 h-4 accent-red-600 pointer-events-none shrink-0">` : ''}
+                        <div class="truncate">
+                            <span class="font-medium">${item.name}</span>
+                            <span class="text-[10px] text-gray-500 block">UPC: ${item.sku}</span>
+                        </div>
+                    </div>
+                    <span class="font-bold shrink-0">${formatMoney(item.price)}</span>
+                `;
+                list.appendChild(row);
+            });
+
+            // Scroll receipt container to bottom
+            const mainContainer = list.closest('main');
+            if (mainContainer) mainContainer.scrollTop = mainContainer.scrollHeight;
+            totalEl.textContent = formatMoney(subtotal);
+        }
+
+        function getCartTotal() {
+            return cart.reduce((sum, item) => sum + item.price, 0);
+        }
+
+        // VOID MODE LOGIC
+        window.toggleVoidMode = function(enable) {
+            if (enable && cart.length === 0) {
+                showToast("Cart is empty", true);
+                return;
+            }
+            isVoidMode = enable;
+            selectedVoidUids.clear();
+            updateVoidCount();
+
+            document.getElementById('void-mode-banner').classList.toggle('hidden', !enable);
+            document.getElementById('standard-bottom-bar').classList.toggle('hidden', enable);
+            document.getElementById('void-bottom-bar').classList.toggle('hidden', !enable);
+            renderCart();
+        };
+
+        function toggleVoidCheckbox(uid) {
+            if (selectedVoidUids.has(uid)) {
+                selectedVoidUids.delete(uid);
+            } else {
+                selectedVoidUids.add(uid);
+            }
+            updateVoidCount();
+            renderCart();
+        }
+
+        function updateVoidCount() {
+            document.getElementById('void-selected-count').textContent = selectedVoidUids.size;
+        }
+
+        window.confirmVoidSelected = function() {
+            if (selectedVoidUids.size === 0) {
+                showToast("Select at least one item to void", true);
+                return;
+            }
+            const removedCount = selectedVoidUids.size;
+            cart = cart.filter(item => !selectedVoidUids.has(item.uid));
+            showToast(`Voided ${removedCount} item(s)`);
+            toggleVoidMode(false);
+        };
+
+        // 3. SEARCH SCREEN LOGIC
+        window.renderPOSInventory = function(filterStr = '') {
+            const list = document.getElementById('pos-inventory-list');
+            if (!list) return;
+            
+            list.innerHTML = '';
+            const searchLower = filterStr.toLowerCase();
+            
+            const filtered = inventoryData.filter(i => 
+                i.sku.toLowerCase().includes(searchLower) || 
+                i.name.toLowerCase().includes(searchLower)
+            );
+
+            if (filtered.length === 0) {
+                list.innerHTML = `<div class="p-6 text-center text-slate-400 text-sm">No matching items found</div>`;
+                return;
+            }
+
+            filtered.forEach(item => {
+                const row = document.createElement('button');
+                row.type = 'button';
+                row.className = 'w-full text-left p-3.5 flex justify-between items-center active:bg-blue-600 transition-colors';
+                row.onclick = () => {
+                    processBarcode(item.sku);
+                    showToast(`Added ${item.name}`);
+                    switchScreen('register');
+                };
+                
+                row.innerHTML = `
+                    <div class="pr-3">
+                        <div class="font-bold text-slate-100 text-sm">${item.name}</div>
+                        <div class="text-xs text-slate-400">UPC: ${item.sku}</div>
+                    </div>
+                    <div class="font-bold text-green-400 text-sm shrink-0">${formatMoney(item.price)}</div>
+                `;
+                list.appendChild(row);
+            });
+        };
+
+        window.closeSearchScreen = function() {
+            switchScreen('register');
+        };
+
+        // 4. PAYMENT SCREEN LOGIC
+        window.openPaymentScreen = function() {
+            if (cart.length === 0) {
+                showToast("Cart is empty", true);
+                return;
+            }
+            switchScreen('payment');
+        };
+
+        function resetPaymentScreen() {
+            payments = [];
+            currentPaymentType = null;
+            pendingCreditAmount = null;
+            document.getElementById('payment-options').classList.remove('hidden');
+            document.getElementById('payment-input-area').classList.add('hidden');
+            document.getElementById('payment-complete-overlay').classList.add('hidden');
+            document.getElementById('payment-card-types').classList.add('hidden');
+            document.getElementById('tender-action-buttons').classList.remove('hidden');
+            updatePaymentTotals();
+        }
+
+        function updatePaymentTotals() {
+            const total = getCartTotal();
+            const paid = payments.reduce((sum, p) => sum + p.amount, 0);
+            const balance = total - paid;
+
+            document.getElementById('payment-total-due').textContent = formatMoney(total);
+            
+            if (balance <= 0.001) {
+                document.getElementById('payment-balance').textContent = "$0.00";
+                document.getElementById('payment-change').textContent = formatMoney(Math.abs(balance));
+                document.getElementById('overlay-change-due').textContent = formatMoney(Math.abs(balance));
+                document.getElementById('payment-complete-overlay').classList.remove('hidden');
+            } else {
+                document.getElementById('payment-balance').textContent = formatMoney(balance);
+                document.getElementById('payment-change').textContent = "$0.00";
+            }
+
+            const list = document.getElementById('applied-payments-list');
+            list.innerHTML = '';
+            if (payments.length === 0) {
+                list.innerHTML = `<span class="text-slate-500 italic">No payments applied yet</span>`;
+            } else {
+                payments.forEach(p => {
+                    list.innerHTML += `
+                        <div class="flex justify-between bg-slate-700 px-2.5 py-1.5 rounded">
+                            <span>${p.method} ${p.meta || ''}</span>
+                            <span class="text-green-400 font-bold">${formatMoney(p.amount)}</span>
+                        </div>
+                    `;
+                });
+            }
+        }
+
+        window.handlePaymentBack = function() {
+            if (currentPaymentType !== null) {
+                cancelCurrentTender();
+            } else {
+                switchScreen('register');
+            }
+        };
+
+        window.startTender = function(type) {
+            const total = getCartTotal();
+            const paid = payments.reduce((sum, p) => sum + p.amount, 0);
+            const balance = Math.max(0, total - paid);
+
+            currentPaymentType = type;
+            document.getElementById('payment-options').classList.add('hidden');
+            const inputArea = document.getElementById('payment-input-area');
+            const amtInput = document.getElementById('payment-amount-input');
+            const chkInput = document.getElementById('payment-check-input');
+            const cardTypes = document.getElementById('payment-card-types');
+            const actionBtns = document.getElementById('tender-action-buttons');
+            
+            inputArea.classList.remove('hidden');
+            cardTypes.classList.add('hidden');
+            actionBtns.classList.remove('hidden');
+            
+            if (type === 'CASH') {
+                document.getElementById('payment-input-title').textContent = "ENTER CASH TENDERED";
+                chkInput.classList.add('hidden');
+                amtInput.classList.remove('hidden');
+                amtInput.value = balance.toFixed(2);
+                setTimeout(() => { amtInput.focus(); amtInput.select(); }, 50);
+            } 
+            else if (type === 'CREDIT') {
+                document.getElementById('payment-input-title').textContent = "ENTER CARD AMOUNT";
+                chkInput.classList.add('hidden');
+                amtInput.classList.remove('hidden');
+                amtInput.value = balance.toFixed(2);
+                setTimeout(() => { amtInput.focus(); amtInput.select(); }, 50);
+            }
+            else if (type === 'CHECK') {
+                document.getElementById('payment-input-title').textContent = "ENTER CHECK NUMBER";
+                amtInput.classList.add('hidden');
+                chkInput.classList.remove('hidden');
+                chkInput.value = '';
+                amtInput.value = balance.toFixed(2);
+                setTimeout(() => chkInput.focus(), 50);
+            }
+        };
+
+        window.cancelCurrentTender = function() {
+            currentPaymentType = null;
+            pendingCreditAmount = null;
+            document.getElementById('payment-input-area').classList.add('hidden');
+            document.getElementById('payment-card-types').classList.add('hidden');
+            document.getElementById('payment-options').classList.remove('hidden');
+        };
+
+        window.submitTenderInput = function() {
+            const amtInput = document.getElementById('payment-amount-input');
+            const chkInput = document.getElementById('payment-check-input');
+
+            if (currentPaymentType === 'CASH') {
+                const amt = parseFloat(amtInput.value);
+                if (!isNaN(amt) && amt > 0) {
+                    addPayment('CASH', amt);
+                } else {
+                    showToast("Enter valid amount", true);
+                }
+            } 
+            else if (currentPaymentType === 'CREDIT' && pendingCreditAmount === null) {
+                const amt = parseFloat(amtInput.value);
+                if (!isNaN(amt) && amt > 0) {
+                    pendingCreditAmount = amt;
+                    amtInput.classList.add('hidden');
+                    document.getElementById('tender-action-buttons').classList.add('hidden');
+                    document.getElementById('payment-input-title').textContent = "SELECT CARD TYPE";
+                    document.getElementById('payment-card-types').classList.remove('hidden');
+                } else {
+                    showToast("Enter valid amount", true);
+                }
+            }
+            else if (currentPaymentType === 'CHECK') {
+                if (!chkInput.classList.contains('hidden')) {
+                    if (chkInput.value.trim() === '') {
+                        showToast("Enter check number", true);
+                        return;
+                    }
+                    chkInput.classList.add('hidden');
+                    amtInput.classList.remove('hidden');
+                    document.getElementById('payment-input-title').textContent = "ENTER CHECK AMOUNT";
+                    setTimeout(() => { amtInput.focus(); amtInput.select(); }, 50);
+                } else {
+                    const amt = parseFloat(amtInput.value);
+                    if (!isNaN(amt) && amt > 0) {
+                        addPayment('CHECK', amt, `(#${chkInput.value.trim()})`);
+                    } else {
+                        showToast("Enter valid amount", true);
+                    }
+                }
+            }
+        };
+
+        window.selectCardType = function(cardType) {
+            if (pendingCreditAmount !== null) {
+                addPayment('CREDIT', pendingCreditAmount, `(${cardType})`);
+                pendingCreditAmount = null;
+            }
+        };
+
+        function addPayment(method, amount, meta = '') {
+            payments.push({ method, amount, meta });
+            currentPaymentType = null;
+            document.getElementById('payment-input-area').classList.add('hidden');
+            document.getElementById('payment-card-types').classList.add('hidden');
+            document.getElementById('payment-options').classList.remove('hidden');
+            updatePaymentTotals();
+        }
+
+        window.finalizeTransaction = async function() {
+            showToast("Finalizing & Printing...");
+            
+            const receipt = {
+                timestamp: serverTimestamp(),
+                cashierName: currentUserAccount ? currentUserAccount.name : 'Unknown Cashier',
+                type: 'sale',
+                items: cart.map(i => ({ sku: i.sku, name: i.name, price: i.price })),
+                total: getCartTotal(),
+                payments: payments
+            };
+
+            try {
+                const newReceiptRef = doc(receiptsRef);
+                await setDoc(newReceiptRef, receipt);
+                
+                const stockDeductions = {};
+                cart.forEach(cartItem => {
+                    const localItem = inventoryData.find(i => i.sku === cartItem.sku);
+                    if (localItem && localItem.isBundle && localItem.components) {
+                        localItem.components.forEach(comp => {
+                            stockDeductions[comp.sku] = (stockDeductions[comp.sku] || 0) + (comp.qty || 1);
+                        });
+                    } else {
+                        stockDeductions[cartItem.sku] = (stockDeductions[cartItem.sku] || 0) + 1;
+                    }
+                });
+
+                for (const sku in stockDeductions) {
+                    try {
+                        const count = stockDeductions[sku];
+                        await updateDoc(doc(inventoryRef, sku), {
+                            floorStock: increment(-count)
+                        });
+                        const targetItem = inventoryData.find(i => i.sku === sku);
+                        if (targetItem && typeof targetItem.floorStock !== 'undefined') {
+                            targetItem.floorStock -= count;
+                        }
+                    } catch (err) {
+                        console.error(`Error updating stock for ${sku}`, err);
+                    }
+                }
+
+                try { finalSound.play(); } catch(e) {}
+                
+                const printContainer = document.getElementById('print-receipt');
+                
+                let itemsHtml = '';
+                receipt.items.forEach(item => {
+                    itemsHtml += `<div style="display:flex; justify-content:space-between;">
+                        <span>${item.name}</span>
+                        <span>${formatMoney(item.price)}</span>
+                    </div>`;
+                });
+
+                let paymentsHtml = '';
+                receipt.payments.forEach(p => {
+                    paymentsHtml += `<div style="display:flex; justify-content:space-between;">
+                        <span>${p.method} ${p.meta || ''}</span>
+                        <span>${formatMoney(p.amount)}</span>
+                    </div>`;
+                });
+
+                printContainer.innerHTML = `
+                    <div style="text-align:center; border-bottom: 1px dashed #000; padding-bottom: 10px; margin-bottom: 10px;">
+                        <img src="receiptLogo.png" style="width: 150px; height: auto; margin: 0 auto 8px auto; filter: grayscale(100%) contrast(120%); display: block;">
+                        <p style="margin:0; font-size:12px;">Have a wonderful day!</p>
+                    </div>
+                    <div style="margin-bottom: 10px; font-size:12px;">
+                        <div style="display:flex; justify-content:space-between;"><span>Date:</span> <span>${new Date().toLocaleString()}</span></div>
+                        <div style="display:flex; justify-content:space-between;"><strong>Cashier:</strong> <strong>${receipt.cashierName}</strong></div>
+                        <div style="display:flex; justify-content:space-between;"><strong>Receipt ID:</strong> <strong>${newReceiptRef.id}</strong></div>
+                    </div>
+                    <div style="border-top: 1px dashed #000; border-bottom: 1px dashed #000; padding: 10px 0; margin-bottom: 10px; font-size:12px;">
+                        ${itemsHtml}
+                    </div>
+                    <div style="display:flex; justify-content:space-between; font-weight:bold; font-size:14px; margin-bottom: 10px;">
+                        <span>TOTAL:</span>
+                        <span>${formatMoney(receipt.total)}</span>
+                    </div>
+                    <div style="font-size:12px; margin-bottom:20px;">
+                        ${paymentsHtml}
+                    </div>
+                    <div style="text-align:center; margin-bottom: 10px;">
+                        <svg id="barcode"></svg>
+                    </div>
+                    <div style="text-align:center; font-size:10px;">
+                        * * * END OF RECEIPT * * *
+                    </div>
+                `;
+
+                JsBarcode("#barcode", newReceiptRef.id, {
+                    format: "CODE128",
+                    width: 1.1,
+                    height: 40,
+                    displayValue: false,
+                    margin: 0
+                });
+
+                window.print();
+                
+                cart = [];
+                switchScreen('register');
+            } catch (e) {
+                console.error("Failed to save receipt", e);
+                showToast("Error saving transaction", true);
+            }
+        };
+
+        window.addEventListener('DOMContentLoaded', initApp);
+    </script>
+</body>
+</html>
