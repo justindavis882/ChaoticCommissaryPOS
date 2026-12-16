@@ -763,9 +763,10 @@
                     <input type="url" id="inv-form-image" placeholder="https://..." class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-blue-300 focus:border-blue-500 outline-none">
                 </div>
                 <div>
-                    <label class="block font-bold uppercase text-slate-400 mb-1">Category</label>
-                    <input type="text" id="inv-form-category" list="category-suggestions" placeholder="e.g. Cutlery, Stickers, Apparel" class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-white focus:border-blue-500 outline-none">
-                    <datalist id="category-suggestions"></datalist>
+                    <label class="block font-bold uppercase text-slate-400 mb-1">Department / Category *</label>
+                    <select id="inv-form-category" class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-white focus:border-blue-500 outline-none">
+                        <option value="">Select Department (01-99)...</option>
+                    </select>
                 </div>
                 <div>
                     <label class="block font-bold uppercase text-slate-400 mb-1">Product Description</label>
@@ -1068,6 +1069,41 @@
             discounts: []
         };
 
+        const DEPARTMENTS = [
+            "01 - Candy & Confectionery", "02 - Snacks & Chips", "03 - Beverages & Soda", "04 - Bottled Water & Hydration",
+            "05 - Coffee, Tea & Cocoa", "06 - Bakery & Pastries", "07 - Dry Goods & Pantry", "08 - Condiments & Spices",
+            "09 - Specialty & Novelty Foods", "10 - First Aid & Medicine", "11 - Sunscreen & Outdoor Care", "12 - Personal Hygiene",
+            "13 - Cosmetics & Face Paint", "14 - Hair Care & Accessories", "15 - Fragrance & Body Spray", "16 - Oral Care",
+            "17 - Eye & Ear Care", "18 - Wellness & Supplements", "19 - Travel-Size Toiletries", "20 - Graphic Tees & Tops",
+            "21 - Hoodies & Outerwear", "22 - Bottoms & Shorts", "23 - Socks & Hosiery", "24 - Hats & Headwear",
+            "25 - Footwear & Sandals", "26 - Sleepwear & Loungewear", "27 - Rain Gear & Ponchos", "28 - Costumes & Cosplay",
+            "29 - Festival & Rave Wear", "30 - Pins & Enamel Badges", "31 - Stickers & Decals", "32 - Patches & Iron-Ons",
+            "33 - Keychains & Lanyards", "34 - Jewelry & Wristbands", "35 - Sunglasses & Eyewear", "36 - Backpacks & Totes",
+            "37 - Fanny Packs & Crossbodies", "38 - Wallets & Cardholders", "39 - Belts & Bandanas", "40 - Mugs & Coffee Cups",
+            "41 - Tumblers & Water Bottles", "42 - Glassware & Barware", "43 - Cutlery & Utensils", "44 - Plates, Bowls & Serveware",
+            "45 - Kitchen Gadgets & Tools", "46 - Towels & Linens", "47 - Candles & Incense", "48 - Home Decor & Wall Art",
+            "49 - Storage & Organization", "50 - Notebooks & Journals", "51 - Pens, Pencils & Markers", "52 - Greeting Cards & Postcards",
+            "53 - Posters & Art Prints", "54 - Books & Zines", "55 - Magnets & Buttons", "56 - Gift Wrap & Bags",
+            "57 - Office & Desk Supplies", "58 - Craft & DIY Supplies", "59 - Photo & Keepsake Albums", "60 - Plushies & Stuffed Toys",
+            "61 - Vinyl Figures & Collectibles", "62 - Trading Cards & Blind Boxes", "63 - Board & Card Games", "64 - Puzzles & Brainteasers",
+            "65 - Novelty & Gag Gifts", "66 - Fidget & Sensory Toys", "67 - Glow Sticks & Light-Ups", "68 - Action Figures & Dolls",
+            "69 - Retro & Arcade Toys", "70 - Phone Cases & Grips", "71 - Charging Cables & Adapters", "72 - Portable Power Banks",
+            "73 - Headphones & Earbuds", "74 - Portable Speakers", "75 - Batteries & Flashlights", "76 - Gaming Accessories",
+            "77 - Vinyl Records & CDs", "78 - Camera & Photo Gear", "79 - Tech & Cable Organizers", "80 - Tents & Shelters",
+            "81 - Sleeping Bags & Blankets", "82 - Folding Chairs & Seating", "83 - Coolers & Ice Packs", "84 - Hydration Packs",
+            "85 - Camping Cookware", "86 - Lanterns & Lighting", "87 - Bug Spray & Repellent", "88 - Umbrellas & Fans",
+            "89 - Travel Gear & Luggage Tags", "90 - Holiday & Seasonal", "91 - Halloween & Spooky", "92 - Pride & Flag Merch",
+            "93 - Event Exclusives", "94 - Mystery Boxes & Grab Bags", "95 - Bundle Kits", "96 - Clearance & Overstock",
+            "97 - Pet Accessories", "98 - Store Supplies & Packaging", "99 - Miscellaneous / General"
+        ];
+
+        function populateDepartmentDropdown() {
+            const select = document.getElementById('inv-form-category');
+            if (!select) return;
+            select.innerHTML = '<option value="">Select Department (01-99)...</option>' +
+                DEPARTMENTS.map(dept => `<option value="${dept}">${dept}</option>`).join('');
+        }
+
         window.showToast = (message, type = 'info') => {
             const toast = document.getElementById('toast');
             const icon = document.getElementById('toast-icon');
@@ -1096,6 +1132,7 @@
                 else await signInAnonymously(auth);
                 const pinInput = document.getElementById('admin-pin-input');
                 if (pinInput) pinInput.focus();
+                populateDepartmentDropdown();
             } catch (error) {
                 console.error("Init Error:", error);
                 showToast("Failed to connect to database.", "error");
@@ -1345,7 +1382,19 @@
             document.getElementById('inv-form-backroom').value = item.backroomStock || 0;
             document.getElementById('inv-form-category').value = item.category || '';
             document.getElementById('inv-form-description').value = item.description || '';
+            const catSelect = document.getElementById('inv-form-category');
+            
+            const existingCat = (item.category || '').trim();
+            if (existingCat && !DEPARTMENTS.includes(existingCat)) {
+                const legacyOpt = document.createElement('option');
+                legacyOpt.value = existingCat;
+                legacyOpt.textContent = `${existingCat} (Legacy - Please Reassign)`;
+                catSelect.appendChild(legacyOpt);
+            }
+            catSelect.value = existingCat;
+            
             openModal('inventory-modal');
+
         };
 
         window.deleteInventory = async (sku) => {
