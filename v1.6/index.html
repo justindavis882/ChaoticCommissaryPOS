@@ -585,7 +585,9 @@
 
             function renderCategoryTabs() {
                 const tabContainer = document.getElementById('category-tabs');
-                const categories = ['All', ...new Set(inventory.map(i => i.category || 'Uncategorized'))];
+                const uniqueCats = [...new Set(inventory.map(i => (i.category || 'Uncategorized').trim()))]
+                    .sort((a, b) => a.localeCompare(b));
+                const categories = ['All', ...uniqueCats];
 
                 tabContainer.innerHTML = categories.map(cat => {
                     const isActive = selectedCategory === cat;
@@ -607,7 +609,7 @@
                 grid.innerHTML = '';
 
                 const filtered = inventory.filter(item => {
-                    const itemCat = item.category || 'Uncategorized';
+                    const itemCat = (item.category || 'Uncategorized').trim();
                     const matchesCat = selectedCategory === 'All' || itemCat === selectedCategory;
                     const matchesSearch = !searchQuery || 
                         item.name.toLowerCase().includes(searchQuery) ||
