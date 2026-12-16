@@ -15,6 +15,10 @@
         <style>
             @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700;800&display=swap');
             
+            html {
+                scroll-behavior: smooth;
+            }
+
             body {
                 font-family: 'JetBrains Mono', monospace;
                 background-color: #05001F;
@@ -43,21 +47,23 @@
             ::-webkit-scrollbar-thumb:hover { background: #60a5fa; }
         </style>
     </head>
-    <body class="relative min-h-screen w-full pb-20">
+    <body class="relative min-h-screen w-full pb-24">
         <div class="bg-logo"></div>
 
         <!-- Navigation Header -->
-        <header class="w-full p-6 flex justify-between items-start z-10 bg-slate-900/80 backdrop-blur-md sticky top-0 border-b border-blue-900/50 shadow-lg">
+        <header class="w-full p-6 flex justify-between items-start z-20 bg-slate-900/80 backdrop-blur-md sticky top-0 border-b border-blue-900/50 shadow-lg">
             <div>
-                <h1 class="text-4xl md:text-5xl font-extrabold text-blue-400 tracking-tight mb-2 uppercase drop-shadow-md">
-                    Chaotic Commissary
-                </h1>
-                <p class="text-slate-400 text-sm md:text-lg tracking-widest uppercase">
+                <a href="?" onclick="closeProductModal(event)" class="inline-block group">
+                    <h1 class="text-3xl sm:text-4xl md:text-5xl font-extrabold text-blue-400 group-hover:text-blue-300 transition-colors tracking-tight mb-2 uppercase drop-shadow-md">
+                        Chaotic Commissary
+                    </h1>
+                </a>
+                <p class="text-slate-400 text-xs sm:text-sm md:text-lg tracking-widest uppercase">
                     Your Online Shop for Chaotically Good Items
                 </p>
             </div>
             
-            <button onclick="toggleCart()" class="relative bg-blue-600 hover:bg-blue-500 text-white p-4 rounded-xl shadow-lg transition-all flex items-center gap-2 group">
+            <button onclick="toggleCart()" class="relative bg-blue-600 hover:bg-blue-500 active:scale-95 text-white p-4 rounded-xl shadow-lg transition-all flex items-center gap-2 group">
                 <i class="ph ph-shopping-cart text-3xl"></i>
                 <span id="cart-count" class="absolute -top-2 -right-2 bg-red-500 text-white text-xs font-bold w-7 h-7 flex items-center justify-center rounded-full border-2 border-[#05001F]">0</span>
             </button>
@@ -68,19 +74,25 @@
             <i class="ph ph-truck inline mr-1"></i> Free Shipping on orders over $35.00 • Flat $6.95 shipping under $35 • 7 to 10 Business Days
         </div>
 
-        <!-- Main Product Grid -->
-        <main class="max-w-7xl mx-auto p-6 mt-4">
+        <!-- Main Storefront -->
+        <main class="max-w-7xl mx-auto p-6 mt-2">
+            
+            <!-- Side-by-Side Seasonal Ads Section -->
+            <section id="seasonal-ads" class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8"></section>
+
             <!-- Search & Category Controls -->
             <div class="mb-6 space-y-4">
                 <div class="relative max-w-md">
                     <i class="ph ph-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-lg"></i>
-                    <input type="text" id="store-search" oninput="handleSearch(this.value)" placeholder="Search items by name, description, or SKU..." 
-                        class="w-full pl-10 pr-4 py-2.5 bg-slate-900/90 border border-slate-700 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 shadow-md">
+                    <input type="text" id="store-search" oninput="handleSearch(this.value)" placeholder="Search items by name, category, or SKU..." 
+                        class="w-full pl-10 pr-4 py-2.5 bg-slate-900/90 border border-slate-700 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 shadow-md transition-colors">
                 </div>
 
                 <!-- Dynamic Category Tabs -->
                 <div id="category-tabs" class="flex flex-wrap gap-2"></div>
             </div>
+
+            <!-- Product Grid (Descriptions Removed for Clean Browsing) -->
             <div id="product-list" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
                 <div class="col-span-full text-center text-slate-500 py-12 animate-pulse">Loading inventory...</div>
             </div>
@@ -93,6 +105,31 @@
             <a href="admin/dash.html" class="text-blue-400 hover:underline ml-4">Admin Dashboard</a>
             <a href="https://OllyIsAFish.com" class="text-blue-400 hover:underline ml-4">Back to OllyIsAFish</a>
         </footer>
+
+        <!-- Universal Product Detail Overlay (Swaps Data Dynamically) -->
+        <div id="product-modal" class="fixed inset-0 bg-black/75 backdrop-blur-md z-30 hidden items-center justify-center p-4 sm:p-6 overflow-y-auto transition-opacity duration-200" onclick="if(event.target === this) closeProductModal()">
+            <div class="bg-slate-900 border border-blue-900/70 rounded-2xl max-w-4xl w-full shadow-2xl overflow-hidden my-auto transform transition-all">
+                <!-- Modal Top Bar -->
+                <div class="flex justify-between items-center px-6 py-4 bg-slate-950/60 border-b border-slate-800">
+                    <button onclick="closeProductModal()" class="text-slate-400 hover:text-white flex items-center gap-2 text-xs sm:text-sm font-bold uppercase tracking-wider transition-colors">
+                        <i class="ph ph-arrow-left text-lg"></i> Back to Shop
+                    </button>
+                    <div class="flex items-center gap-3">
+                        <button onclick="copyProductLink()" title="Copy direct product link" class="text-slate-400 hover:text-blue-400 transition-colors p-1.5 rounded-lg hover:bg-slate-800">
+                            <i class="ph ph-share-network text-xl"></i>
+                        </button>
+                        <button onclick="closeProductModal()" class="text-slate-400 hover:text-white transition-colors p-1.5 rounded-lg hover:bg-slate-800">
+                            <i class="ph ph-x text-xl"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Dynamic Product Content -->
+                <div id="product-modal-body" class="p-6 md:p-8 grid grid-cols-1 md:grid-cols-2 gap-8 items-start">
+                    <!-- Populated via openProductModal(sku) -->
+                </div>
+            </div>
+        </div>
 
         <!-- Cart Slide-Over -->
         <div id="cart-overlay" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-40 hidden transition-opacity" onclick="toggleCart()"></div>
@@ -139,13 +176,6 @@
                     <button type="button" id="btn-mode-shipping" onclick="setFulfillmentMode('shipping')" class="py-2 rounded-lg text-sm font-bold bg-blue-600 text-white transition-colors">
                         <i class="ph ph-truck mr-1"></i> Ship Order
                     </button>
-                    
-                    <!-- 
-                    <button type="button" id="btn-mode-pickup" onclick="setFulfillmentMode('pickup')" class="py-2 rounded-lg text-sm font-bold text-slate-400 hover:text-white transition-colors">
-                        <i class="ph ph-storefront mr-1"></i> Local Pickup
-                    </button>
-                    -->
-                    
                 </div>
 
                 <!-- Customer & Shipping Form -->
@@ -171,10 +201,7 @@
 
                 <!-- Payment Handoff Area -->
                 <div class="pt-2 space-y-3">
-                    <!-- PayPal Smart Buttons (PayPal + Debit/Credit) -->
                     <div id="paypal-button-container"></div>
-
-                    <!-- Optional Stripe Checkout Handoff -->
                     <button type="button" id="stripe-checkout-btn" onclick="startStripeCheckout()" class="hidden w-full bg-[#635BFF] hover:bg-[#5851df] text-white font-bold py-3.5 rounded-xl shadow-lg transition-colors flex justify-center items-center gap-2">
                         <i class="ph ph-credit-card text-xl"></i> Pay with Stripe
                     </button>
@@ -212,14 +239,31 @@
             import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
             import { getFirestore, collection, doc, getDocs, getDoc, setDoc, updateDoc, increment, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
-            // --- STORE SETTINGS (Edit these anytime) ---
+            // =========================================================
+            // 1. SEASONAL ADS CONFIG (Swap images & links anytime here)
+            // =========================================================
+            // Tip: Use relative paths like "ads/winter-left.png" or full https:// URLs.
+            // You can link to a category ("#cat=Cutlery"), a specific product ("?sku=R101"), or an external page.
+            const SEASONAL_ADS = [
+                {
+                    imageUrl: "ads/banner-1.png", 
+                    alt: "Peace, Love, and Holiday Cheer!",
+                    linkUrl: "#products",
+                    newTab: false
+                },
+                {
+                    imageUrl: "ads/banner-2.png", 
+                    alt: "Holiday & Gift Specials",
+                    linkUrl: "?sku=10010",
+                    newTab: false
+                }
+            ];
+
+            // =========================================================
+            // 2. STORE SETTINGS
+            // =========================================================
             const SHIPPING_FLAT_RATE = 6.95;
             const FREE_SHIPPING_THRESHOLD = 35.00;
-            const PROMO_CODES = {
-                'WELCOME10': 0.10, // 10% off (safe for Rada MAP if marked up 15%)
-                'VIP10': 0.10
-            };
-            // Optional: Paste your serverless Stripe endpoint URL here to enable the Stripe button
             const STRIPE_ENDPOINT_URL = ""; 
 
             const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-pos-app';
@@ -243,13 +287,158 @@
 
             let inventory = [];
             let cart = [];
-            let fulfillmentMode = 'shipping'; // 'shipping' | 'pickup'
+            let fulfillmentMode = 'shipping';
             let activePromo = null;
             let selectedCategory = 'All';
             let searchQuery = '';
+            let activeProductSku = null;
 
             const formatMoney = (amt) => `$${parseFloat(amt).toFixed(2)}`;
 
+            function getFinalPrice(item) {
+                let finalPrice = item.price;
+                if (item.modifier && item.modifier.active) {
+                    if (item.modifier.type === 'percent') finalPrice = item.price * (1 + (item.modifier.value / 100));
+                    else if (item.modifier.type === 'flat') finalPrice = item.price + item.modifier.value;
+                    finalPrice = Math.max(0, finalPrice);
+                }
+                return finalPrice;
+            }
+
+            function isOutOfStock(item) {
+                return (item.stock || (item.floorStock || 0) + (item.backroomStock || 0)) <= 0 && !item.isBundle;
+            }
+
+            // Render Side-by-Side Seasonal Ads
+            function renderSeasonalAds() {
+                const container = document.getElementById('seasonal-ads');
+                const validAds = SEASONAL_ADS.filter(ad => ad.imageUrl && ad.imageUrl.trim() !== '');
+                
+                if (validAds.length === 0) {
+                    container.classList.add('hidden');
+                    return;
+                }
+
+                container.innerHTML = validAds.map(ad => `
+                    <a href="${ad.linkUrl || '#'}" ${ad.newTab ? 'target="_blank" rel="noopener noreferrer"' : ''} 
+                       class="group relative block overflow-hidden rounded-2xl border border-slate-700/70 bg-slate-900/80 shadow-lg hover:border-blue-500/70 transition-all duration-300">
+                        <div class="aspect-[16/7] w-full overflow-hidden bg-slate-950 flex items-center justify-center">
+                            <img src="${ad.imageUrl}" alt="${ad.alt || 'Seasonal Promotion'}" 
+                                 onerror="this.parentElement.parentElement.style.display='none'"
+                                 class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
+                        </div>
+                    </a>
+                `).join('');
+            }
+
+            // =========================================================
+            // 3. UNIVERSAL PRODUCT VIEW (Dynamic Modal + URL Sync)
+            // =========================================================
+            window.openProductModal = (sku, pushHistory = true) => {
+                const item = inventory.find(i => i.sku === sku);
+                if (!item) return;
+
+                activeProductSku = sku;
+                const finalPrice = getFinalPrice(item);
+                const outOfStock = isOutOfStock(item);
+                const stockCount = item.stock || ((item.floorStock || 0) + (item.backroomStock || 0));
+
+                const modalBody = document.getElementById('product-modal-body');
+                modalBody.innerHTML = `
+                    <!-- Left: Product Image -->
+                    <div class="aspect-square w-full bg-slate-950 rounded-2xl overflow-hidden flex items-center justify-center border border-slate-800 relative shadow-inner">
+                        ${item.category ? `<span class="absolute top-3 left-3 bg-slate-900/90 border border-blue-900/70 text-blue-300 text-xs uppercase tracking-wider px-3 py-1 rounded-lg">${item.category}</span>` : ''}
+                        ${item.imageUrl 
+                            ? `<img src="${item.imageUrl}" alt="${item.name}" class="object-cover h-full w-full">` 
+                            : `<i class="ph ph-image text-7xl text-slate-700"></i>`
+                        }
+                    </div>
+
+                    <!-- Right: Product Info & Actions -->
+                    <div class="flex flex-col h-full justify-between space-y-6">
+                        <div class="space-y-4">
+                            <div>
+                                <p class="text-xs text-slate-500 font-mono uppercase tracking-widest mb-1">SKU: ${item.sku}</p>
+                                <h2 class="text-2xl sm:text-3xl font-extrabold text-white leading-tight">${item.name}</h2>
+                            </div>
+
+                            <div class="flex items-center gap-3">
+                                <span class="bg-slate-950 border border-blue-800 text-blue-400 px-3.5 py-1.5 rounded-xl text-2xl font-bold font-mono">
+                                    ${formatMoney(finalPrice)}
+                                </span>
+                                ${outOfStock 
+                                    ? `<span class="text-xs font-bold uppercase tracking-wider px-2.5 py-1 rounded-md bg-red-950/70 border border-red-800 text-red-400">Out of Stock</span>`
+                                    : `<span class="text-xs font-bold uppercase tracking-wider px-2.5 py-1 rounded-md bg-emerald-950/70 border border-emerald-800 text-emerald-400">${item.isBundle ? 'In Stock' : `${stockCount} Available`}</span>`
+                                }
+                            </div>
+
+                            <div class="pt-3 border-t border-slate-800">
+                                <h3 class="text-xs uppercase tracking-widest text-slate-400 font-bold mb-2">Product Details</h3>
+                                <p class="text-sm text-slate-300 leading-relaxed whitespace-pre-line">
+                                    ${item.description || 'No additional description provided for this item.'}
+                                </p>
+                            </div>
+                        </div>
+
+                        <div class="pt-4 border-t border-slate-800 space-y-3">
+                            <button onclick="addToCart('${item.sku}', ${finalPrice})" 
+                                class="w-full py-4 rounded-xl font-bold text-base transition-all flex justify-center items-center gap-2 active:scale-[0.98] ${outOfStock ? 'bg-slate-800 text-slate-500 cursor-not-allowed' : 'bg-blue-600 hover:bg-blue-500 text-white shadow-lg shadow-blue-950/50'}"
+                                ${outOfStock ? 'disabled' : ''}>
+                                <i class="ph ${outOfStock ? 'ph-prohibit' : 'ph-shopping-cart-simple'} text-2xl"></i>
+                                ${outOfStock ? 'Out of Stock' : `Add to Cart — ${formatMoney(finalPrice)}`}
+                            </button>
+                        </div>
+                    </div>
+                `;
+
+                const modal = document.getElementById('product-modal');
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+                document.body.style.overflow = 'hidden';
+
+                if (pushHistory) {
+                    const url = new URL(window.location);
+                    url.searchParams.set('sku', sku);
+                    window.history.pushState({ sku }, '', url);
+                }
+            };
+
+            window.closeProductModal = (e) => {
+                if (e) e.preventDefault();
+                const modal = document.getElementById('product-modal');
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+                document.body.style.overflow = '';
+                activeProductSku = null;
+
+                const url = new URL(window.location);
+                if (url.searchParams.has('sku')) {
+                    url.searchParams.delete('sku');
+                    window.history.pushState({}, '', url);
+                }
+            };
+
+            window.copyProductLink = () => {
+                navigator.clipboard.writeText(window.location.href);
+                showToast('Product link copied to clipboard!', 'success');
+            };
+
+            // Support browser Back/Forward buttons for Universal Product View
+            window.addEventListener('popstate', () => {
+                const params = new URLSearchParams(window.location.search);
+                const sku = params.get('sku');
+                if (sku) openProductModal(sku, false);
+                else closeProductModal();
+            });
+
+            // Close modal on Escape key
+            window.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape' && activeProductSku) closeProductModal();
+            });
+
+            // =========================================================
+            // 4. EXISTING CART, PROMO & CHECKOUT LOGIC
+            // =========================================================
             window.showToast = (message, type = 'info') => {
                 const toast = document.getElementById('toast');
                 document.getElementById('toast-msg').textContent = message;
@@ -263,24 +452,6 @@
                 const overlay = document.getElementById('cart-overlay');
                 panel.classList.toggle('translate-x-full');
                 overlay.classList.toggle('hidden');
-            };
-
-            window.setFulfillmentMode = (mode) => {
-                fulfillmentMode = mode;
-                const shipBtn = document.getElementById('btn-mode-shipping');
-                const pickBtn = document.getElementById('btn-mode-pickup');
-                const shipFields = document.getElementById('shipping-fields');
-
-                if (mode === 'shipping') {
-                    shipBtn.className = 'py-2 rounded-lg text-sm font-bold bg-blue-600 text-white transition-colors';
-                    pickBtn.className = 'py-2 rounded-lg text-sm font-bold text-slate-400 hover:text-white transition-colors';
-                    shipFields.classList.remove('hidden');
-                } else {
-                    pickBtn.className = 'py-2 rounded-lg text-sm font-bold bg-blue-600 text-white transition-colors';
-                    shipBtn.className = 'py-2 rounded-lg text-sm font-bold text-slate-400 hover:text-white transition-colors';
-                    shipFields.classList.add('hidden');
-                }
-                updateCartUI();
             };
 
             window.applyPromo = async () => {
@@ -374,8 +545,8 @@
                 return { name, phone, email, shippingAddress };
             }
 
-            // Init App
             async function initShop() {
+                renderSeasonalAds();
                 try {
                     await signInAnonymously(auth);
                     await fetchInventory();
@@ -383,6 +554,10 @@
                         document.getElementById('stripe-checkout-btn').classList.remove('hidden');
                     }
                     initPayPalButtons();
+
+                    // Auto-open Universal Product View if ?sku= is in the URL
+                    const initialSku = new URLSearchParams(window.location.search).get('sku');
+                    if (initialSku) openProductModal(initialSku, false);
                 } catch (error) {
                     console.error("Init Error:", error);
                     document.getElementById('product-list').innerHTML = `<div class="col-span-full text-center text-red-500 py-12">Failed to load shop data.</div>`;
@@ -447,43 +622,41 @@
                 }
 
                 filtered.forEach(item => {
-                    let finalPrice = item.price;
-                    if (item.modifier && item.modifier.active) {
-                        if (item.modifier.type === 'percent') finalPrice = item.price * (1 + (item.modifier.value / 100));
-                        else if (item.modifier.type === 'flat') finalPrice = item.price + item.modifier.value;
-                        finalPrice = Math.max(0, finalPrice);
-                    }
-
-                    const outOfStock = (item.stock || (item.floorStock || 0) + (item.backroomStock || 0)) <= 0 && !item.isBundle;
+                    const finalPrice = getFinalPrice(item);
+                    const outOfStock = isOutOfStock(item);
 
                     const card = document.createElement('div');
-                        card.className = "bg-slate-800/50 border border-slate-700/50 p-5 rounded-2xl flex flex-col hover:bg-slate-800 transition-colors shadow-lg backdrop-blur-sm";
-                        card.innerHTML = `
+                    card.className = "bg-slate-800/50 border border-slate-700/50 p-5 rounded-2xl flex flex-col hover:bg-slate-800/90 hover:border-blue-500/40 transition-all duration-200 shadow-lg backdrop-blur-sm group";
+                    card.innerHTML = `
+                        <div onclick="openProductModal('${item.sku}')" class="cursor-pointer">
                             <div class="h-48 w-full bg-slate-900 rounded-xl mb-4 overflow-hidden flex items-center justify-center border border-slate-700/50 relative">
-                                ${item.category ? `<span class="absolute top-2 left-2 bg-slate-900/90 border border-slate-700 text-slate-300 text-[10px] uppercase tracking-wider px-2 py-0.5 rounded">${item.category}</span>` : ''}
+                                ${item.category ? `<span class="absolute top-2 left-2 z-10 bg-slate-900/90 border border-slate-700 text-slate-300 text-[10px] uppercase tracking-wider px-2 py-0.5 rounded">${item.category}</span>` : ''}
                                 ${item.imageUrl 
-                                    ? `<img src="${item.imageUrl}" alt="${item.name}" class="object-cover h-full w-full hover:scale-105 transition-transform duration-300">` 
+                                    ? `<img src="${item.imageUrl}" alt="${item.name}" class="object-cover h-full w-full group-hover:scale-105 transition-transform duration-300">` 
                                     : `<i class="ph ph-image text-5xl text-slate-700"></i>`
                                 }
                             </div>
-                            <div class="flex-1">
-                                <div class="flex justify-between items-start mb-2 gap-2">
-                                    <h3 class="font-bold text-lg text-white leading-tight">${item.name}</h3>
-                                    <span class="bg-slate-900 border border-blue-900 text-blue-400 px-2 py-1 rounded text-sm font-bold font-mono shrink-0">${formatMoney(finalPrice)}</span>
-                                </div>
-                                ${item.description ? `<p class="text-xs text-slate-300 leading-relaxed mb-3">${item.description}</p>` : ''}
-                                <p class="text-xs text-slate-500 font-mono mb-4">SKU: ${item.sku}</p>
+                            <div class="flex justify-between items-start mb-1.5 gap-2">
+                                <h3 class="font-bold text-lg text-white group-hover:text-blue-400 transition-colors leading-tight">${item.name}</h3>
+                                <span class="bg-slate-900 border border-blue-900 text-blue-400 px-2 py-1 rounded text-sm font-bold font-mono shrink-0">${formatMoney(finalPrice)}</span>
                             </div>
+                            <p class="text-xs text-slate-500 font-mono mb-4 flex items-center justify-between">
+                                <span>SKU: ${item.sku}</span>
+                                <span class="text-blue-400/80 group-hover:underline">View details →</span>
+                            </p>
+                        </div>
+                        <div class="mt-auto">
                             <button onclick="addToCart('${item.sku}', ${finalPrice})" 
-                                class="w-full py-3 rounded-lg font-bold transition-all flex justify-center items-center gap-2 ${outOfStock ? 'bg-slate-700 text-slate-500 cursor-not-allowed' : 'bg-blue-600 hover:bg-blue-500 text-white shadow-md'}"
+                                class="w-full py-3 rounded-lg font-bold transition-all active:scale-95 flex justify-center items-center gap-2 ${outOfStock ? 'bg-slate-700 text-slate-500 cursor-not-allowed' : 'bg-blue-600 hover:bg-blue-500 text-white shadow-md'}"
                                 ${outOfStock ? 'disabled' : ''}>
                                 <i class="ph ${outOfStock ? 'ph-prohibit' : 'ph-shopping-cart-simple'} text-xl"></i>
                                 ${outOfStock ? 'Out of Stock' : 'Add to Cart'}
                             </button>
-                        `;
-                        grid.appendChild(card);
-                    });
-                }
+                        </div>
+                    `;
+                    grid.appendChild(card);
+                });
+            }
 
             window.addToCart = (sku, price) => {
                 const item = inventory.find(i => i.sku === sku);
@@ -543,14 +716,12 @@
                 `).join('');
             }
 
-            // Save Paid Order to Firestore
             async function savePaidOrder(customerInfo, paymentMethod, transactionId) {
                 const { subtotal, discount, shipping, total } = getOrderTotals();
                 const totalItems = cart.reduce((sum, item) => sum + item.qty, 0);
                 const pickupDate = new Date();
                 pickupDate.setMinutes(pickupDate.getMinutes() + (totalItems * 5));
 
-                // Flatten cart for Admin Returns compatibility
                 const receiptItems = [];
                 cart.forEach(cartItem => {
                     for (let i = 0; i < cartItem.qty; i++) {
@@ -561,8 +732,8 @@
                 const orderData = {
                     timestamp: serverTimestamp(),
                     type: 'online_order',
-                    fulfillmentMethod: fulfillmentMode, // 'shipping' or 'pickup'
-                    status: 'pending_pickup', // Keeps compatibility with onlineFulillment.html
+                    fulfillmentMethod: fulfillmentMode,
+                    status: 'pending_pickup',
                     customer: {
                         name: customerInfo.name,
                         phone: customerInfo.phone,
@@ -610,7 +781,6 @@
                 updateCartUI();
             }
 
-            // PayPal Smart Buttons
             function initPayPalButtons() {
                 if (typeof paypal === 'undefined') return;
                 paypal.Buttons({
@@ -649,7 +819,6 @@
                 }).render('#paypal-button-container');
             }
 
-            // Optional Stripe Checkout Handoff
             window.startStripeCheckout = async () => {
                 if (cart.length === 0) return showToast('Your cart is empty.', 'error');
                 const customerInfo = validateCustomerForm();
