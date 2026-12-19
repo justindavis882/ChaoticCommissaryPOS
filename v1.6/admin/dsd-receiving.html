@@ -1,0 +1,1093 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DSD & Receiving | Chaotic Commissary</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <link rel="icon" type="image/png" href="logo.png">
+    <link rel="apple-touch-icon" href="logo.png">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700;800&display=swap');
+
+        body {
+            font-family: 'JetBrains Mono', monospace;
+            background-color: #05001F;
+            color: #e2e8f0;
+            overflow-x: hidden;
+        }
+
+        .bg-logo {
+            position: fixed;
+            bottom: -5%;
+            right: -5%;
+            width: 900px;
+            height: 900px;
+            background-image: url('logo.png');
+            background-size: contain;
+            background-repeat: no-repeat;
+            background-position: bottom right;
+            opacity: 0.10;
+            z-index: -1;
+            pointer-events: none;
+        }
+
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.5); }
+        ::-webkit-scrollbar-thumb { background: #3b82f6; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #60a5fa; }
+
+        .view-section {
+            display: none;
+            animation: fadeIn 0.2s ease-in-out;
+        }
+        .view-section.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(4px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        #toast {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            transform: translateY(100px) translateX(-50%);
+            opacity: 0;
+            pointer-events: none;
+        }
+        #toast.show {
+            transform: translateY(0) translateX(-50%);
+            opacity: 1;
+        }
+
+        @media print {
+            body, html, main {
+                display: block !important;
+                height: auto !important;
+                width: auto !important;
+                overflow: visible !important;
+                background: white !important;
+                color: black !important;
+            }
+            aside, header, .no-print, .bg-logo, #login-screen, #toast {
+                display: none !important;
+            }
+            body * { visibility: hidden !important; }
+            #print-report-area, #print-report-area * {
+                visibility: visible !important;
+            }
+            #print-report-area {
+                display: block !important;
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100% !important;
+                background: white !important;
+                color: black !important;
+                padding: 20px;
+            }
+        }
+    </style>
+</head>
+<body class="flex h-screen overflow-hidden relative">
+    <div class="bg-logo"></div>
+
+    <!-- PIN LOGIN SCREEN -->
+    <div id="login-screen" class="fixed inset-0 bg-[#05001F]/95 backdrop-blur-md z-50 flex flex-col justify-center items-center p-4 transition-opacity duration-300">
+        <div class="text-center bg-slate-900/95 p-8 md:p-10 rounded-2xl shadow-2xl border border-blue-900/60 w-full max-w-sm">
+            <div class="w-16 h-16 rounded-2xl bg-blue-600/20 border border-blue-500/50 flex items-center justify-center mx-auto mb-4">
+                <i class="ph-fill ph-truck text-4xl text-blue-400"></i>
+            </div>
+            <h1 class="text-2xl font-extrabold text-white tracking-tight uppercase mb-1">DSD & Receiving</h1>
+            <p class="text-blue-300/90 mb-6 text-xs uppercase tracking-wider font-bold">Enter Employee PIN</p>
+
+            <input type="password" id="login-pin-input" maxlength="8"
+                class="w-full text-center text-3xl p-4 rounded-xl tracking-[0.5em] mb-4 bg-slate-950 text-emerald-400 border-2 border-slate-700 focus:border-blue-500 outline-none font-mono"
+                placeholder="••••">
+
+            <div class="text-xs text-slate-500 space-y-3 mt-2">
+                <div>Press <kbd class="bg-slate-800 text-slate-300 px-1.5 py-0.5 rounded border border-slate-700">ENTER</kbd> to Sign In</div>
+                <button type="button" onclick="window.location.href='dash.html'"
+                    class="w-full py-2.5 px-4 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white rounded-xl font-bold border border-slate-700 transition-colors">
+                    Return to Gateway
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- SIDEBAR -->
+    <aside class="w-64 bg-slate-950/90 border-r border-blue-900/40 text-slate-300 flex flex-col h-full shadow-2xl z-10 flex-shrink-0">
+        <div class="p-5 flex items-center justify-between border-b border-slate-800">
+            <div class="flex items-center gap-2.5">
+                <i class="ph-fill ph-package text-2xl text-blue-400"></i>
+                <div>
+                    <h1 class="text-base font-extrabold text-white tracking-wide uppercase">DSD Receiving</h1>
+                    <span class="text-[10px] text-slate-500 uppercase">Chaotic Commissary</span>
+                </div>
+            </div>
+            <button onclick="logout()" class="text-slate-400 hover:text-red-400 p-1.5 rounded-lg bg-slate-900 border border-slate-800" title="Sign Out">
+                <i class="ph ph-sign-out text-base"></i>
+            </button>
+        </div>
+
+        <nav class="flex-1 p-3 space-y-1 overflow-y-auto text-xs font-bold">
+            <button onclick="switchView('receive')" id="nav-receive" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left transition-colors bg-blue-600 text-white">
+                <i class="ph ph-barcode text-lg"></i> Receive Shipment
+            </button>
+            <button onclick="switchView('pending')" id="nav-pending" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left transition-colors hover:bg-slate-900 hover:text-white">
+                <i class="ph ph-calendar-plus text-lg"></i> Pending Shipments
+                <span id="badge-pending" class="ml-auto bg-amber-600/30 text-amber-300 border border-amber-500/40 px-2 py-0.5 rounded-full text-[10px]">0</span>
+            </button>
+            <button onclick="switchView('reports')" id="nav-reports" class="nav-btn manager-only hidden w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left transition-colors hover:bg-slate-900 hover:text-white">
+                <i class="ph ph-clipboard-text text-lg"></i> Receiving Reports
+            </button>
+        </nav>
+
+        <div class="p-3 border-t border-slate-800 space-y-2">
+            <button class="w-full bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white py-2.5 px-4 rounded-xl border border-slate-700 text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 transition-colors" onclick="window.location.href='dash.html'">
+                <i class="ph ph-arrow-left"></i> Return to Gateway
+            </button>
+        </div>
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <main class="flex-1 flex flex-col h-full overflow-hidden relative">
+        <header class="bg-slate-900/85 backdrop-blur-md border-b border-blue-900/50 h-16 flex items-center px-6 md:px-8 shadow-lg flex-shrink-0 justify-between">
+            <h2 id="view-title" class="text-lg md:text-xl font-extrabold text-blue-400 uppercase tracking-tight">Receive Delivery</h2>
+            <div class="flex items-center gap-4">
+                <span id="operator-badge" class="text-xs font-bold text-slate-300 bg-slate-950 px-3 py-1.5 rounded-xl border border-slate-800">
+                    Not Signed In
+                </span>
+                <div class="hidden sm:flex items-center gap-2">
+                    <span class="relative flex h-2.5 w-2.5">
+                        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                        <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+                    </span>
+                    <span class="text-xs font-bold text-emerald-400 uppercase">Live Sync</span>
+                </div>
+            </div>
+        </header>
+
+        <div class="flex-1 overflow-y-auto p-6 md:p-8">
+
+            <!-- VIEW 1: RECEIVE WORKFLOW (ALL ASSOCIATES) -->
+            <section id="view-receive" class="view-section active space-y-6 max-w-6xl mx-auto">
+                <!-- Step 1: Shipment Info & Pending Link -->
+                <div class="bg-slate-900/85 rounded-2xl border border-slate-800 p-6 shadow-xl space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
+                        <h3 class="text-sm font-extrabold text-white uppercase flex items-center gap-2">
+                            <span class="w-6 h-6 rounded-full bg-blue-600 text-white text-xs flex items-center justify-center">1</span>
+                            Delivery Details
+                        </h3>
+                        <button onclick="resetReceivingForm()" class="text-xs font-bold text-slate-400 hover:text-white bg-slate-950 border border-slate-800 px-3 py-1.5 rounded-lg">
+                            <i class="ph ph-arrow-counter-clockwise mr-1"></i> Start Over
+                        </button>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-4 gap-4 text-xs">
+                        <div>
+                            <label class="block font-bold uppercase text-slate-400 mb-1">Link Pending Shipment</label>
+                            <select id="recv-pending-select" onchange="loadPendingIntoReceive(this.value)" class="w-full px-3 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-white focus:border-blue-500 outline-none">
+                                <option value="">Walk-in / Unscheduled DSD</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block font-bold uppercase text-slate-400 mb-1">Vendor / Supplier *</label>
+                            <input type="text" id="recv-vendor" placeholder="e.g. Rada Cutlery, Sysco" class="w-full px-3 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-white focus:border-blue-500 outline-none">
+                        </div>
+                        <div>
+                            <label class="block font-bold uppercase text-slate-400 mb-1">PO / Invoice #</label>
+                            <input type="text" id="recv-po" placeholder="e.g. PO-1042" class="w-full px-3 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-blue-300 font-mono uppercase focus:border-blue-500 outline-none">
+                        </div>
+                        <div>
+                            <label class="block font-bold uppercase text-slate-400 mb-1">Receipt Storage Bin *</label>
+                            <input type="text" id="recv-bin" placeholder="e.g. BIN-01 / B2" class="w-full px-3 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-amber-300 font-mono uppercase focus:border-blue-500 outline-none">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Step 2: Scan Inventory & Freight Routing -->
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <div class="lg:col-span-2 bg-slate-900/85 rounded-2xl border border-slate-800 p-6 shadow-xl space-y-4">
+                        <h3 class="text-sm font-extrabold text-white uppercase flex items-center gap-2 border-b border-slate-800 pb-3">
+                            <span class="w-6 h-6 rounded-full bg-blue-600 text-white text-xs flex items-center justify-center">2</span>
+                            Scan Inventory & Route Freight
+                        </h3>
+
+                        <div class="flex flex-col sm:flex-row gap-3">
+                            <div class="relative flex-1">
+                                <i class="ph ph-barcode absolute left-3.5 top-1/2 -translate-y-1/2 text-emerald-400 text-xl"></i>
+                                <input type="text" id="recv-scan-input" placeholder="Scan barcode or type SKU and press Enter..."
+                                    class="w-full pl-11 pr-4 py-3 bg-slate-950 border-2 border-slate-700 rounded-xl text-sm text-emerald-400 font-mono uppercase focus:border-blue-500 outline-none">
+                            </div>
+                            <button onclick="handleScanEntry()" class="bg-blue-600 hover:bg-blue-500 text-white px-5 py-3 rounded-xl font-extrabold text-xs uppercase tracking-wider transition-colors">
+                                Add SKU
+                            </button>
+                        </div>
+
+                        <div class="border border-slate-800 rounded-xl overflow-hidden bg-slate-950/50">
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-left border-collapse text-xs">
+                                    <thead class="bg-slate-950 border-b border-slate-800 uppercase text-slate-400">
+                                        <tr>
+                                            <th class="py-3 px-4">SKU / Item</th>
+                                            <th class="py-3 px-2 text-center w-24">To Floor</th>
+                                            <th class="py-3 px-2 text-center w-24">Backroom</th>
+                                            <th class="py-3 px-2 text-center w-16">Total</th>
+                                            <th class="py-3 px-3 text-right w-12"></th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="recv-items-tbody" class="divide-y divide-slate-800/80">
+                                        <tr>
+                                            <td colspan="5" class="py-8 text-center text-slate-500 italic">Scan items above to begin receiving freight.</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <div class="text-[11px] text-slate-400 flex items-center gap-2 bg-slate-950/70 p-3 rounded-xl border border-slate-800">
+                            <i class="ph-fill ph-info text-blue-400 text-base"></i>
+                            <span><strong>Freight Flow:</strong> Push needed units straight to <strong>Sales Floor</strong> and route remaining overstock to <strong>Backroom</strong>. Both update live inventory on completion.</span>
+                        </div>
+                    </div>
+
+                    <!-- Step 3: Receipt Photo & Submit -->
+                    <div class="bg-slate-900/85 rounded-2xl border border-slate-800 p-6 shadow-xl flex flex-col gap-4">
+                        <h3 class="text-sm font-extrabold text-white uppercase flex items-center gap-2 border-b border-slate-800 pb-3">
+                            <span class="w-6 h-6 rounded-full bg-blue-600 text-white text-xs flex items-center justify-center">3</span>
+                            Receipt Photo & Finish
+                        </h3>
+
+                        <div class="space-y-3">
+                            <label class="w-full cursor-pointer flex flex-col items-center justify-center gap-2 bg-slate-950 hover:bg-slate-800/80 border-2 border-dashed border-slate-700 hover:border-blue-500 rounded-2xl p-6 transition-colors">
+                                <i class="ph ph-camera text-3xl text-blue-400"></i>
+                                <span class="text-xs font-extrabold text-white uppercase">Take / Upload Receipt Photo</span>
+                                <span class="text-[11px] text-slate-500">Compressed automatically for fast sync</span>
+                                <input type="file" id="recv-photo-input" accept="image/*" capture="environment" class="hidden" onchange="handleReceiptPhoto(event)">
+                            </label>
+
+                            <div id="recv-photo-preview-wrap" class="hidden relative rounded-xl overflow-hidden border border-slate-700 bg-slate-950">
+                                <img id="recv-photo-preview" src="" alt="Receipt Preview" class="w-full max-h-56 object-contain">
+                                <button onclick="clearReceiptPhoto()" class="absolute top-2 right-2 bg-red-600 hover:bg-red-500 text-white p-1.5 rounded-lg text-xs" title="Remove Photo">
+                                    <i class="ph ph-trash"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-bold uppercase text-slate-400 mb-1">Associate Notes</label>
+                            <textarea id="recv-notes" rows="2" placeholder="Damages, shortages, substitutions..." class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white focus:border-blue-500 outline-none"></textarea>
+                        </div>
+
+                        <div class="mt-auto pt-4 border-t border-slate-800 space-y-3">
+                            <div class="flex justify-between text-xs">
+                                <span class="text-slate-400 font-bold uppercase">Total Units Received:</span>
+                                <span id="recv-total-units" class="font-extrabold text-emerald-400 text-base">0</span>
+                            </div>
+                            <button onclick="submitReceivingReport()" id="btn-submit-receive" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white py-3.5 rounded-xl font-extrabold text-xs uppercase tracking-wider shadow-lg transition-colors flex items-center justify-center gap-2">
+                                <i class="ph ph-check-circle text-lg"></i> Complete Receive & Update Stock
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- VIEW 2: PENDING SHIPMENTS -->
+            <section id="view-pending" class="view-section space-y-6 max-w-6xl mx-auto">
+                <div class="flex flex-wrap justify-between items-center gap-4">
+                    <div>
+                        <h3 class="text-base font-extrabold text-white uppercase">Upcoming & Pending Shipments</h3>
+                        <p class="text-xs text-slate-400">Plan ahead for incoming orders. Managers & Admins can create new pending POs.</p>
+                    </div>
+                    <button onclick="openModal('pending-modal')" class="manager-only hidden bg-blue-600 hover:bg-blue-500 text-white px-4 py-2.5 rounded-xl font-extrabold text-xs uppercase tracking-wider flex items-center gap-2 shadow-lg">
+                        <i class="ph ph-plus-circle text-lg"></i> Create Pending Shipment
+                    </button>
+                </div>
+
+                <div id="pending-list-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                    <!-- JS Populated -->
+                </div>
+            </section>
+
+            <!-- VIEW 3: RECEIVING REPORTS (MANAGER / ADMIN) -->
+            <section id="view-reports" class="view-section space-y-6 max-w-6xl mx-auto">
+                <div class="flex flex-wrap justify-between items-center gap-4">
+                    <div class="relative w-full sm:w-96">
+                        <i class="ph ph-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-lg"></i>
+                        <input type="text" id="search-reports" placeholder="Search Vendor, PO, Bin, or Receiver..."
+                            class="w-full pl-10 pr-4 py-2.5 bg-slate-900/90 border border-slate-700 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 shadow">
+                    </div>
+                    <button onclick="fetchReports()" class="bg-slate-800 hover:bg-slate-700 text-white px-4 py-2.5 rounded-xl font-bold text-xs uppercase border border-slate-700 flex items-center gap-2">
+                        <i class="ph ph-arrows-clockwise text-base"></i> Refresh Reports
+                    </button>
+                </div>
+
+                <div class="bg-slate-900/85 rounded-2xl shadow-xl border border-slate-800 overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse text-xs">
+                            <thead class="bg-slate-950/90 border-b border-slate-800 uppercase tracking-wider text-slate-400">
+                                <tr>
+                                    <th class="py-3.5 px-4">Date</th>
+                                    <th class="py-3.5 px-4">Vendor / PO</th>
+                                    <th class="py-3.5 px-4">Bin</th>
+                                    <th class="py-3.5 px-4">Received By</th>
+                                    <th class="py-3.5 px-4 text-center">Units (Floor / Back)</th>
+                                    <th class="py-3.5 px-4 text-center">Receipt</th>
+                                    <th class="py-3.5 px-4 text-right">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="reports-tbody" class="divide-y divide-slate-800/80">
+                                <!-- JS Populated -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Print Output Area -->
+            <div id="print-report-area" class="hidden"></div>
+        </div>
+    </main>
+
+    <!-- MODALS -->
+    <div id="modal-backdrop" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-40 hidden flex items-center justify-center p-4">
+
+        <!-- Create Pending Shipment Modal -->
+        <div id="pending-modal" class="modal-content hidden bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl w-full max-w-xl overflow-hidden">
+            <div class="p-5 border-b border-slate-800 flex justify-between items-center bg-slate-950/60">
+                <h3 class="font-extrabold text-base text-white uppercase">Create Pending Shipment</h3>
+                <button onclick="closeModals()" class="text-slate-400 hover:text-white"><i class="ph ph-x text-xl"></i></button>
+            </div>
+            <div class="p-5 space-y-4 max-h-[75vh] overflow-y-auto text-xs">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div>
+                        <label class="block font-bold uppercase text-slate-400 mb-1">Vendor / Supplier *</label>
+                        <input type="text" id="pend-vendor" placeholder="e.g. Rada Cutlery" class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-white focus:border-blue-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block font-bold uppercase text-slate-400 mb-1">PO / Tracking #</label>
+                        <input type="text" id="pend-po" placeholder="e.g. PO-2026-08" class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-blue-300 font-mono uppercase focus:border-blue-500 outline-none">
+                    </div>
+                </div>
+                <div>
+                    <label class="block font-bold uppercase text-slate-400 mb-1">Expected Delivery Date *</label>
+                    <input type="date" id="pend-eta" class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-white focus:border-blue-500 outline-none">
+                </div>
+                <div>
+                    <label class="block font-bold uppercase text-slate-400 mb-1">Expected Items (Optional)</label>
+                    <div class="flex gap-2 mb-2">
+                        <input type="text" id="pend-item-sku" placeholder="SKU" class="w-32 px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-emerald-400 font-mono uppercase focus:border-blue-500 outline-none">
+                        <input type="number" id="pend-item-qty" value="1" min="1" class="w-20 px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-white text-center focus:border-blue-500 outline-none">
+                        <button type="button" onclick="addPendingDraftItem()" class="bg-slate-800 hover:bg-slate-700 text-white px-3 py-2 rounded-xl font-bold border border-slate-700">Add</button>
+                    </div>
+                    <div id="pend-draft-list" class="space-y-1.5 text-slate-400 italic">No expected SKUs added yet.</div>
+                </div>
+                <div>
+                    <label class="block font-bold uppercase text-slate-400 mb-1">Planning Notes</label>
+                    <textarea id="pend-notes" rows="2" placeholder="Special handling, pallet count, etc." class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-white focus:border-blue-500 outline-none"></textarea>
+                </div>
+            </div>
+            <div class="p-4 border-t border-slate-800 bg-slate-950/60 flex justify-end gap-2">
+                <button onclick="closeModals()" class="px-4 py-2 text-slate-300 font-bold text-xs uppercase bg-slate-800 hover:bg-slate-700 rounded-xl">Cancel</button>
+                <button onclick="savePendingShipment()" class="px-5 py-2 bg-blue-600 text-white font-extrabold text-xs uppercase hover:bg-blue-500 rounded-xl">Save Shipment</button>
+            </div>
+        </div>
+
+        <!-- View Report & Comments Modal -->
+        <div id="report-detail-modal" class="modal-content hidden bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl w-full max-w-3xl overflow-hidden">
+            <div class="p-5 border-b border-slate-800 flex justify-between items-center bg-slate-950/60">
+                <div>
+                    <h3 id="rep-mod-title" class="font-extrabold text-base text-white uppercase">Receiving Report</h3>
+                    <p id="rep-mod-sub" class="text-[11px] text-slate-400"></p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="printActiveReport()" class="text-blue-400 hover:bg-slate-800 p-2 rounded-lg" title="Print Report"><i class="ph ph-printer text-xl"></i></button>
+                    <button onclick="closeModals()" class="text-slate-400 hover:text-white p-2"><i class="ph ph-x text-xl"></i></button>
+                </div>
+            </div>
+            <div class="p-5 space-y-5 max-h-[78vh] overflow-y-auto text-xs">
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-950 p-3.5 rounded-xl border border-slate-800">
+                    <div><span class="text-slate-500 block uppercase text-[10px]">Vendor</span><strong id="rep-mod-vendor" class="text-white"></strong></div>
+                    <div><span class="text-slate-500 block uppercase text-[10px]">PO #</span><strong id="rep-mod-po" class="text-blue-400 font-mono"></strong></div>
+                    <div><span class="text-slate-500 block uppercase text-[10px]">Storage Bin</span><strong id="rep-mod-bin" class="text-amber-300 font-mono"></strong></div>
+                    <div><span class="text-slate-500 block uppercase text-[10px]">Received By</span><strong id="rep-mod-user" class="text-emerald-400"></strong></div>
+                </div>
+
+                <div>
+                    <h4 class="font-bold uppercase text-slate-400 mb-2">Received Inventory</h4>
+                    <div class="border border-slate-800 rounded-xl overflow-hidden">
+                        <table class="w-full text-left border-collapse">
+                            <thead class="bg-slate-950 text-slate-400 uppercase text-[10px] border-b border-slate-800">
+                                <tr>
+                                    <th class="py-2 px-3">SKU</th>
+                                    <th class="py-2 px-3">Item</th>
+                                    <th class="py-2 px-3 text-center">Floor</th>
+                                    <th class="py-2 px-3 text-center">Backroom</th>
+                                    <th class="py-2 px-3 text-right">Total</th>
+                                </tr>
+                            </thead>
+                            <tbody id="rep-mod-items" class="divide-y divide-slate-800/80"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div id="rep-mod-photo-wrap" class="hidden">
+                    <h4 class="font-bold uppercase text-slate-400 mb-2">Captured Receipt Photo</h4>
+                    <img id="rep-mod-photo" src="" alt="Receipt" class="w-full max-h-72 object-contain rounded-xl border border-slate-800 bg-slate-950">
+                </div>
+
+                <div id="rep-mod-notes-wrap" class="hidden bg-slate-950/70 p-3 rounded-xl border border-slate-800">
+                    <span class="font-bold uppercase text-slate-400 block mb-1">Associate Notes:</span>
+                    <p id="rep-mod-notes" class="text-slate-200"></p>
+                </div>
+
+                <!-- Manager Tracking Comments -->
+                <div class="pt-3 border-t border-slate-800 space-y-3">
+                    <h4 class="font-extrabold uppercase text-blue-400">Manager Tracking Comments</h4>
+                    <div id="rep-mod-comments" class="space-y-2 max-h-40 overflow-y-auto"></div>
+                    <div class="flex gap-2">
+                        <input type="text" id="rep-comment-input" placeholder="Add tracking note, discrepancy check, or follow-up..."
+                            class="flex-1 px-3 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-white focus:border-blue-500 outline-none">
+                        <button onclick="addReportComment()" class="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2.5 rounded-xl font-extrabold uppercase">Post</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TOAST -->
+    <div id="toast" class="fixed bottom-6 left-1/2 bg-slate-800 text-white px-6 py-3 rounded-xl shadow-2xl text-sm font-bold z-50 flex items-center gap-3 border border-slate-700">
+        <i id="toast-icon" class="ph ph-info text-lg"></i>
+        <span id="toast-msg">Message</span>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, doc, getDocs, setDoc, updateDoc, deleteDoc, writeBatch, arrayUnion } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-pos-app';
+        const firebaseConfig = {
+            apiKey: "AIzaSyDuFg74Dvh8FydVdnvKlhShWTHq7SZASC0",
+            authDomain: "chaotic-commissary.firebaseapp.com",
+            projectId: "chaotic-commissary",
+            storageBucket: "chaotic-commissary.firebasestorage.app",
+            messagingSenderId: "282428310882",
+            appId: "1:282428310882:web:226ebc367cc69c296cd83b",
+            measurementId: "G-9S32HHN1Y2"
+        };
+        const customAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        const inventoryRef = collection(db, 'artifacts', appId, 'public', 'data', 'inventory');
+        const accountsRef = collection(db, 'artifacts', appId, 'public', 'data', 'accounts');
+        const pendingRef = collection(db, 'artifacts', appId, 'public', 'data', 'pendingShipments');
+        const reportsRef = collection(db, 'artifacts', appId, 'public', 'data', 'receivingReports');
+
+        let currentUser = null;
+        let isManager = false;
+        let state = {
+            inventory: [],
+            pending: [],
+            reports: [],
+            receiveItems: [],
+            receiptPhotoDataUrl: null,
+            activePendingId: null,
+            pendingDraftItems: [],
+            activeReportId: null
+        };
+
+        window.showToast = (msg, type = 'info') => {
+            const toast = document.getElementById('toast');
+            const icon = document.getElementById('toast-icon');
+            document.getElementById('toast-msg').textContent = msg;
+            if (type === 'error') {
+                toast.className = 'fixed bottom-6 left-1/2 bg-red-600 text-white px-6 py-3 rounded-xl shadow-2xl text-sm font-bold z-50 flex items-center gap-3 border border-red-500';
+                icon.className = 'ph ph-warning-circle text-lg';
+            } else if (type === 'success') {
+                toast.className = 'fixed bottom-6 left-1/2 bg-emerald-600 text-white px-6 py-3 rounded-xl shadow-2xl text-sm font-bold z-50 flex items-center gap-3 border border-emerald-500';
+                icon.className = 'ph ph-check-circle text-lg';
+            } else {
+                toast.className = 'fixed bottom-6 left-1/2 bg-slate-800 text-white px-6 py-3 rounded-xl shadow-2xl text-sm font-bold z-50 flex items-center gap-3 border border-slate-700';
+                icon.className = 'ph ph-info text-lg';
+            }
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 3000);
+        };
+
+        async function initApp() {
+            try {
+                if (customAuthToken) await signInWithCustomToken(auth, customAuthToken);
+                else await signInAnonymously(auth);
+                document.getElementById('login-pin-input')?.focus();
+            } catch (e) {
+                console.error(e);
+                showToast("Failed to connect to database.", "error");
+            }
+        }
+
+        // PIN Login
+        document.getElementById('login-pin-input').addEventListener('keydown', async (e) => {
+            if (e.key !== 'Enter') return;
+            const input = e.target;
+            const pin = input.value.trim();
+            if (!pin) return;
+
+            input.disabled = true;
+            try {
+                const snap = await getDocs(accountsRef);
+                let matched = null;
+                snap.forEach(d => {
+                    if (d.data().pin === pin) matched = { id: d.id, ...d.data() };
+                });
+
+                if (snap.empty && pin === '1234') {
+                    matched = { id: 'admin-user', name: 'System Admin', department: 'Admin', pin: '1234' };
+                }
+
+                if (!matched) {
+                    showToast("Invalid PIN.", "error");
+                    input.value = '';
+                    return;
+                }
+
+                currentUser = matched;
+                const role = (matched.department || 'Associate').toLowerCase();
+                isManager = (role === 'manager' || role === 'admin');
+
+                document.getElementById('operator-badge').textContent = `${matched.preferredName || matched.name} • ${(matched.department || 'Staff').toUpperCase()}`;
+                document.querySelectorAll('.manager-only').forEach(el => {
+                    if (isManager) el.classList.remove('hidden');
+                    else el.classList.add('hidden');
+                });
+
+                const screen = document.getElementById('login-screen');
+                screen.classList.add('opacity-0', 'pointer-events-none');
+                setTimeout(() => screen.style.display = 'none', 300);
+
+                showToast(`Signed in as ${matched.preferredName || matched.name}`, "success");
+                await Promise.all([fetchInventory(), fetchPending(), fetchReports()]);
+                switchView('receive');
+            } catch (err) {
+                console.error(err);
+                showToast("Login error.", "error");
+            } finally {
+                input.disabled = false;
+                if (!currentUser) input.focus();
+            }
+        });
+
+        window.logout = () => {
+            currentUser = null;
+            isManager = false;
+            const screen = document.getElementById('login-screen');
+            screen.style.display = 'flex';
+            screen.classList.remove('opacity-0', 'pointer-events-none');
+            const input = document.getElementById('login-pin-input');
+            input.value = '';
+            input.focus();
+        };
+
+        window.switchView = (viewId) => {
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.classList.remove('bg-blue-600', 'text-white');
+                btn.classList.add('hover:bg-slate-900', 'hover:text-white');
+            });
+            const active = document.getElementById(`nav-${viewId}`);
+            if (active) {
+                active.classList.remove('hover:bg-slate-900');
+                active.classList.add('bg-blue-600', 'text-white');
+            }
+            const titles = {
+                receive: 'Receive Delivery',
+                pending: 'Pending Shipments',
+                reports: 'Receiving Reports & Comments'
+            };
+            document.getElementById('view-title').textContent = titles[viewId] || 'DSD & Receiving';
+            document.querySelectorAll('.view-section').forEach(s => s.classList.remove('active'));
+            document.getElementById(`view-${viewId}`).classList.add('active');
+            if (viewId === 'receive') setTimeout(() => document.getElementById('recv-scan-input')?.focus(), 50);
+        };
+
+        window.openModal = (id) => {
+            document.getElementById('modal-backdrop').classList.remove('hidden');
+            document.querySelectorAll('.modal-content').forEach(m => m.classList.add('hidden'));
+            document.getElementById(id).classList.remove('hidden');
+        };
+        window.closeModals = () => {
+            document.getElementById('modal-backdrop').classList.add('hidden');
+        };
+
+        // --- DATA LOADERS ---
+        async function fetchInventory() {
+            const snap = await getDocs(inventoryRef);
+            state.inventory = [];
+            snap.forEach(d => state.inventory.push({ id: d.id, ...d.data() }));
+        }
+
+        async function fetchPending() {
+            const snap = await getDocs(pendingRef);
+            state.pending = [];
+            snap.forEach(d => state.pending.push({ id: d.id, ...d.data() }));
+            state.pending.sort((a, b) => (a.eta || '').localeCompare(b.eta || ''));
+            renderPending();
+        }
+
+        window.fetchReports = async () => {
+            const snap = await getDocs(reportsRef);
+            state.reports = [];
+            snap.forEach(d => state.reports.push({ id: d.id, ...d.data() }));
+            state.reports.sort((a, b) => (b.receivedAt || '').localeCompare(a.receivedAt || ''));
+            renderReports(document.getElementById('search-reports')?.value || '');
+        };
+
+        // --- RECEIVE WORKFLOW ---
+        document.getElementById('recv-scan-input').addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                handleScanEntry();
+            }
+        });
+
+        window.handleScanEntry = () => {
+            const input = document.getElementById('recv-scan-input');
+            const sku = input.value.trim().toUpperCase();
+            input.value = '';
+            if (!sku) return;
+
+            const existing = state.receiveItems.find(i => i.sku === sku);
+            if (existing) {
+                existing.floorQty += 1;
+            } else {
+                const inv = state.inventory.find(i => i.sku === sku);
+                state.receiveItems.push({
+                    sku,
+                    name: inv ? inv.name : `Unlisted Item (${sku})`,
+                    inInventory: !!inv,
+                    floorQty: 1,
+                    backroomQty: 0
+                });
+                if (!inv) showToast(`SKU ${sku} not in catalog yet — will log as unlisted.`, "info");
+            }
+            renderReceiveTable();
+            input.focus();
+        };
+
+        window.updateReceiveQty = (sku, field, val) => {
+            const item = state.receiveItems.find(i => i.sku === sku);
+            if (!item) return;
+            item[field] = Math.max(0, parseInt(val) || 0);
+            renderReceiveTable();
+        };
+
+        window.removeReceiveItem = (sku) => {
+            state.receiveItems = state.receiveItems.filter(i => i.sku !== sku);
+            renderReceiveTable();
+        };
+
+        function renderReceiveTable() {
+            const tbody = document.getElementById('recv-items-tbody');
+            if (!state.receiveItems.length) {
+                tbody.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-slate-500 italic">Scan items above to begin receiving freight.</td></tr>`;
+                document.getElementById('recv-total-units').textContent = '0';
+                return;
+            }
+            let total = 0;
+            tbody.innerHTML = state.receiveItems.map(item => {
+                const sum = item.floorQty + item.backroomQty;
+                total += sum;
+                return `
+                    <tr class="hover:bg-slate-800/40">
+                        <td class="py-2.5 px-4">
+                            <div class="font-bold text-white">${item.name}</div>
+                            <div class="font-mono text-[10px] ${item.inInventory ? 'text-blue-400' : 'text-amber-400'}">${item.sku}${item.inInventory ? '' : ' • NEW'}</div>
+                        </td>
+                        <td class="py-2 px-2 text-center">
+                            <input type="number" min="0" value="${item.floorQty}" onchange="updateReceiveQty('${item.sku}', 'floorQty', this.value)"
+                                class="w-16 text-center py-1 bg-slate-950 border border-slate-700 rounded-lg text-emerald-400 font-bold">
+                        </td>
+                        <td class="py-2 px-2 text-center">
+                            <input type="number" min="0" value="${item.backroomQty}" onchange="updateReceiveQty('${item.sku}', 'backroomQty', this.value)"
+                                class="w-16 text-center py-1 bg-slate-950 border border-slate-700 rounded-lg text-blue-300 font-bold">
+                        </td>
+                        <td class="py-2 px-2 text-center font-extrabold text-white">${sum}</td>
+                        <td class="py-2 px-3 text-right">
+                            <button onclick="removeReceiveItem('${item.sku}')" class="text-red-400 hover:bg-red-950 p-1 rounded"><i class="ph ph-x"></i></button>
+                        </td>
+                    </tr>`;
+            }).join('');
+            document.getElementById('recv-total-units').textContent = total;
+        }
+
+        // Receipt Photo Compression
+        window.handleReceiptPhoto = (event) => {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const img = new Image();
+                img.onload = () => {
+                    const canvas = document.createElement('canvas');
+                    const maxDim = 900;
+                    let w = img.width, h = img.height;
+                    if (w > maxDim || h > maxDim) {
+                        if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+                        else { w = Math.round((w * maxDim) / h); h = maxDim; }
+                    }
+                    canvas.width = w; canvas.height = h;
+                    canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+                    state.receiptPhotoDataUrl = canvas.toDataURL('image/jpeg', 0.65);
+                    document.getElementById('recv-photo-preview').src = state.receiptPhotoDataUrl;
+                    document.getElementById('recv-photo-preview-wrap').classList.remove('hidden');
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        };
+
+        window.clearReceiptPhoto = () => {
+            state.receiptPhotoDataUrl = null;
+            document.getElementById('recv-photo-input').value = '';
+            document.getElementById('recv-photo-preview-wrap').classList.add('hidden');
+        };
+
+        window.resetReceivingForm = () => {
+            state.receiveItems = [];
+            state.activePendingId = null;
+            document.getElementById('recv-pending-select').value = '';
+            document.getElementById('recv-vendor').value = '';
+            document.getElementById('recv-po').value = '';
+            document.getElementById('recv-bin').value = '';
+            document.getElementById('recv-notes').value = '';
+            clearReceiptPhoto();
+            renderReceiveTable();
+        };
+
+        window.loadPendingIntoReceive = (pendingId) => {
+            if (!pendingId) {
+                state.activePendingId = null;
+                return;
+            }
+            const p = state.pending.find(x => x.id === pendingId);
+            if (!p) return;
+            state.activePendingId = p.id;
+            document.getElementById('recv-vendor').value = p.vendor || '';
+            document.getElementById('recv-po').value = p.poNumber || '';
+            state.receiveItems = (p.expectedItems || []).map(ei => {
+                const inv = state.inventory.find(i => i.sku === ei.sku);
+                return {
+                    sku: ei.sku,
+                    name: inv ? inv.name : ei.sku,
+                    inInventory: !!inv,
+                    floorQty: 0,
+                    backroomQty: ei.qty || 1
+                };
+            });
+            renderReceiveTable();
+            showToast(`Loaded ${p.vendor} (${p.poNumber || 'No PO'})`, "info");
+        };
+
+        window.submitReceivingReport = async () => {
+            const vendor = document.getElementById('recv-vendor').value.trim();
+            const poNumber = document.getElementById('recv-po').value.trim().toUpperCase();
+            const storageBin = document.getElementById('recv-bin').value.trim().toUpperCase();
+            const notes = document.getElementById('recv-notes').value.trim();
+
+            if (!vendor) return showToast("Enter Vendor / Supplier name.", "error");
+            if (!storageBin) return showToast("Enter the Receipt Storage Bin location.", "error");
+            if (!state.receiveItems.length) return showToast("Scan at least one item.", "error");
+
+            const totalFloor = state.receiveItems.reduce((s, i) => s + i.floorQty, 0);
+            const totalBackroom = state.receiveItems.reduce((s, i) => s + i.backroomQty, 0);
+            const totalUnits = totalFloor + totalBackroom;
+
+            const btn = document.getElementById('btn-submit-receive');
+            btn.disabled = true;
+            try {
+                const reportId = 'RCV-' + Date.now();
+                const reportData = {
+                    id: reportId,
+                    vendor,
+                    poNumber,
+                    storageBin,
+                    notes,
+                    receiptPhoto: state.receiptPhotoDataUrl || null,
+                    items: state.receiveItems,
+                    totalFloor,
+                    totalBackroom,
+                    totalUnits,
+                    receivedBy: currentUser.preferredName || currentUser.name,
+                    receivedById: currentUser.id,
+                    receivedAt: new Date().toISOString(),
+                    pendingShipmentId: state.activePendingId || null,
+                    comments: []
+                };
+
+                await setDoc(doc(reportsRef, reportId), reportData);
+
+                // Update live inventory atomically
+                const batch = writeBatch(db);
+                state.receiveItems.forEach(item => {
+                    if (!item.inInventory) return;
+                    const inv = state.inventory.find(i => i.sku === item.sku);
+                    const newFloor = (inv.floorStock || 0) + item.floorQty;
+                    const newBack = (inv.backroomStock || 0) + item.backroomQty;
+                    batch.update(doc(inventoryRef, item.sku), {
+                        floorStock: newFloor,
+                        backroomStock: newBack,
+                        stock: newFloor + newBack
+                    });
+                    inv.floorStock = newFloor;
+                    inv.backroomStock = newBack;
+                    inv.stock = newFloor + newBack;
+                });
+                await batch.commit();
+
+                // Mark linked pending shipment as Received
+                if (state.activePendingId) {
+                    await updateDoc(doc(pendingRef, state.activePendingId), {
+                        status: 'Received',
+                        receivedReportId: reportId,
+                        receivedAt: new Date().toISOString()
+                    });
+                }
+
+                showToast(`Received ${totalUnits} units! Receipt filed in ${storageBin}.`, "success");
+                resetReceivingForm();
+                await Promise.all([fetchPending(), fetchReports()]);
+            } catch (e) {
+                console.error(e);
+                showToast("Error saving receiving report.", "error");
+            } finally {
+                btn.disabled = false;
+            }
+        };
+
+        // --- PENDING SHIPMENTS ---
+        function renderPending() {
+            const openShipments = state.pending.filter(p => p.status !== 'Received');
+            document.getElementById('badge-pending').textContent = openShipments.length;
+
+            const sel = document.getElementById('recv-pending-select');
+            sel.innerHTML = `<option value="">Walk-in / Unscheduled DSD</option>` +
+                openShipments.map(p => `<option value="${p.id}">${p.vendor} — ${p.poNumber || 'No PO'} (ETA ${p.eta})</option>`).join('');
+
+            const grid = document.getElementById('pending-list-grid');
+            if (!openShipments.length) {
+                grid.innerHTML = `<div class="col-span-full bg-slate-900/60 border border-slate-800 rounded-2xl p-10 text-center text-slate-500 text-xs">No pending shipments scheduled.</div>`;
+                return;
+            }
+            grid.innerHTML = openShipments.map(p => `
+                <div class="bg-slate-900/85 border border-slate-800 rounded-2xl p-5 shadow-lg flex flex-col justify-between gap-4">
+                    <div>
+                        <div class="flex justify-between items-start gap-2">
+                            <span class="px-2 py-0.5 rounded text-[10px] font-extrabold uppercase bg-amber-950 text-amber-300 border border-amber-700">Expected</span>
+                            <span class="text-xs font-mono text-slate-400">ETA: ${p.eta || 'TBD'}</span>
+                        </div>
+                        <h4 class="text-base font-extrabold text-white mt-2">${p.vendor}</h4>
+                        <div class="text-xs font-mono text-blue-400">${p.poNumber || 'No PO #'}</div>
+                        ${p.notes ? `<p class="text-xs text-slate-400 mt-2">${p.notes}</p>` : ''}
+                        <div class="text-[11px] text-slate-300 mt-3 pt-2 border-t border-slate-800">
+                            ${(p.expectedItems || []).length ? `${p.expectedItems.length} expected SKU(s)` : 'Open item list'}
+                        </div>
+                    </div>
+                    <div class="flex gap-2">
+                        <button onclick="switchView('receive'); document.getElementById('recv-pending-select').value='${p.id}'; loadPendingIntoReceive('${p.id}')"
+                            class="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white py-2 rounded-xl text-xs font-extrabold uppercase">
+                            Receive Now
+                        </button>
+                        ${isManager ? `<button onclick="deletePending('${p.id}')" class="bg-slate-800 hover:bg-red-950 text-red-400 px-3 py-2 rounded-xl border border-slate-700"><i class="ph ph-trash"></i></button>` : ''}
+                    </div>
+                </div>`).join('');
+        }
+
+        window.addPendingDraftItem = () => {
+            const sku = document.getElementById('pend-item-sku').value.trim().toUpperCase();
+            const qty = Math.max(1, parseInt(document.getElementById('pend-item-qty').value) || 1);
+            if (!sku) return;
+            state.pendingDraftItems.push({ sku, qty });
+            document.getElementById('pend-item-sku').value = '';
+            document.getElementById('pend-draft-list').innerHTML = state.pendingDraftItems.map((it, idx) =>
+                `<div class="flex justify-between items-center bg-slate-950 border border-slate-800 px-3 py-1.5 rounded-lg not-italic">
+                    <span class="font-mono text-emerald-400">${it.qty}× ${it.sku}</span>
+                    <button onclick="state.pendingDraftItems.splice(${idx},1); this.parentElement.remove()" class="text-red-400"><i class="ph ph-x"></i></button>
+                </div>`
+            ).join('');
+        };
+
+        window.savePendingShipment = async () => {
+            const vendor = document.getElementById('pend-vendor').value.trim();
+            const poNumber = document.getElementById('pend-po').value.trim().toUpperCase();
+            const eta = document.getElementById('pend-eta').value;
+            const notes = document.getElementById('pend-notes').value.trim();
+            if (!vendor || !eta) return showToast("Vendor and ETA are required.", "error");
+
+            const id = 'PO-' + Date.now();
+            await setDoc(doc(pendingRef, id), {
+                id, vendor, poNumber, eta, notes,
+                expectedItems: state.pendingDraftItems,
+                status: 'Expected',
+                createdBy: currentUser.preferredName || currentUser.name,
+                createdAt: new Date().toISOString()
+            });
+            state.pendingDraftItems = [];
+            document.getElementById('pend-vendor').value = '';
+            document.getElementById('pend-po').value = '';
+            document.getElementById('pend-notes').value = '';
+            document.getElementById('pend-draft-list').innerHTML = 'No expected SKUs added yet.';
+            closeModals();
+            await fetchPending();
+            showToast("Pending shipment created.", "success");
+        };
+
+        window.deletePending = async (id) => {
+            if (!confirm("Delete this pending shipment?")) return;
+            await deleteDoc(doc(pendingRef, id));
+            await fetchPending();
+            showToast("Shipment removed.", "info");
+        };
+
+        // --- REPORTS & MANAGER COMMENTS ---
+        document.getElementById('search-reports').addEventListener('input', (e) => renderReports(e.target.value));
+
+        function renderReports(filter = '') {
+            const tbody = document.getElementById('reports-tbody');
+            const q = filter.toLowerCase();
+            const list = state.reports.filter(r =>
+                (r.vendor || '').toLowerCase().includes(q) ||
+                (r.poNumber || '').toLowerCase().includes(q) ||
+                (r.storageBin || '').toLowerCase().includes(q) ||
+                (r.receivedBy || '').toLowerCase().includes(q)
+            );
+
+            if (!list.length) {
+                tbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-slate-500">No receiving reports found.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = list.map(r => `
+                <tr class="hover:bg-slate-800/40">
+                    <td class="py-3 px-4 text-slate-300">${new Date(r.receivedAt).toLocaleString()}</td>
+                    <td class="py-3 px-4">
+                        <div class="font-bold text-white">${r.vendor}</div>
+                        <div class="font-mono text-[10px] text-blue-400">${r.poNumber || 'No PO'}</div>
+                    </td>
+                    <td class="py-3 px-4 font-mono text-amber-300">${r.storageBin}</td>
+                    <td class="py-3 px-4 text-slate-300">${r.receivedBy}</td>
+                    <td class="py-3 px-4 text-center">
+                        <span class="font-extrabold text-white">${r.totalUnits}</span>
+                        <span class="text-[10px] text-slate-400 block">(${r.totalFloor}F / ${r.totalBackroom}B)</span>
+                    </td>
+                    <td class="py-3 px-4 text-center">
+                        ${r.receiptPhoto ? '<span class="px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-700 text-[10px] font-bold">Photo</span>' : '<span class="text-slate-500">—</span>'}
+                    </td>
+                    <td class="py-3 px-4 text-right">
+                        <button onclick="openReportDetail('${r.id}')" class="bg-slate-800 hover:bg-blue-600 text-white px-3 py-1.5 rounded-lg font-bold border border-slate-700">
+                            View / Comment ${(r.comments || []).length ? `(${r.comments.length})` : ''}
+                        </button>
+                    </td>
+                </tr>`).join('');
+        }
+
+        window.openReportDetail = (id) => {
+            const r = state.reports.find(x => x.id === id);
+            if (!r) return;
+            state.activeReportId = id;
+            document.getElementById('rep-mod-title').textContent = `Report: ${r.id}`;
+            document.getElementById('rep-mod-sub').textContent = new Date(r.receivedAt).toLocaleString();
+            document.getElementById('rep-mod-vendor').textContent = r.vendor;
+            document.getElementById('rep-mod-po').textContent = r.poNumber || 'N/A';
+            document.getElementById('rep-mod-bin').textContent = r.storageBin;
+            document.getElementById('rep-mod-user').textContent = r.receivedBy;
+
+            document.getElementById('rep-mod-items').innerHTML = (r.items || []).map(i => `
+                <tr>
+                    <td class="py-2 px-3 font-mono text-blue-400">${i.sku}</td>
+                    <td class="py-2 px-3 text-white">${i.name}</td>
+                    <td class="py-2 px-3 text-center text-emerald-400 font-bold">${i.floorQty}</td>
+                    <td class="py-2 px-3 text-center text-blue-300 font-bold">${i.backroomQty}</td>
+                    <td class="py-2 px-3 text-right font-extrabold text-white">${i.floorQty + i.backroomQty}</td>
+                </tr>`).join('');
+
+            const pWrap = document.getElementById('rep-mod-photo-wrap');
+            if (r.receiptPhoto) {
+                document.getElementById('rep-mod-photo').src = r.receiptPhoto;
+                pWrap.classList.remove('hidden');
+            } else pWrap.classList.add('hidden');
+
+            const nWrap = document.getElementById('rep-mod-notes-wrap');
+            if (r.notes) {
+                document.getElementById('rep-mod-notes').textContent = r.notes;
+                nWrap.classList.remove('hidden');
+            } else nWrap.classList.add('hidden');
+
+            renderComments(r.comments || []);
+            openModal('report-detail-modal');
+        };
+
+        function renderComments(comments) {
+            const box = document.getElementById('rep-mod-comments');
+            if (!comments.length) {
+                box.innerHTML = `<div class="text-slate-500 italic">No manager comments yet.</div>`;
+                return;
+            }
+            box.innerHTML = comments.map(c => `
+                <div class="bg-slate-950 border border-slate-800 p-2.5 rounded-xl">
+                    <div class="flex justify-between text-[10px] text-slate-400 mb-1">
+                        <strong class="text-blue-400">${c.author}</strong>
+                        <span>${new Date(c.at).toLocaleString()}</span>
+                    </div>
+                    <div class="text-slate-200">${c.text}</div>
+                </div>`).join('');
+        }
+
+        window.addReportComment = async () => {
+            const text = document.getElementById('rep-comment-input').value.trim();
+            if (!text || !state.activeReportId) return;
+            const comment = {
+                author: currentUser.preferredName || currentUser.name,
+                text,
+                at: new Date().toISOString()
+            };
+            await updateDoc(doc(reportsRef, state.activeReportId), {
+                comments: arrayUnion(comment)
+            });
+            const r = state.reports.find(x => x.id === state.activeReportId);
+            r.comments = [...(r.comments || []), comment];
+            document.getElementById('rep-comment-input').value = '';
+            renderComments(r.comments);
+            renderReports(document.getElementById('search-reports').value);
+            showToast("Comment added.", "success");
+        };
+
+        window.printActiveReport = () => {
+            const r = state.reports.find(x => x.id === state.activeReportId);
+            if (!r) return;
+            const area = document.getElementById('print-report-area');
+            area.innerHTML = `
+                <div style="font-family:sans-serif;max-width:800px;margin:auto;">
+                    <h1 style="margin:0 0 4px;">Chaotic Commissary — Receiving Report</h1>
+                    <p style="margin:0 0 16px;color:#555;">${r.id} • ${new Date(r.receivedAt).toLocaleString()}</p>
+                    <p><strong>Vendor:</strong> ${r.vendor} | <strong>PO #:</strong> ${r.poNumber || 'N/A'} | <strong>Receipt Bin:</strong> ${r.storageBin} | <strong>Received By:</strong> ${r.receivedBy}</p>
+                    <table style="width:100%;border-collapse:collapse;margin:16px 0;">
+                        <thead><tr style="background:#eee;"><th style="padding:8px;text-align:left;">SKU</th><th style="padding:8px;text-align:left;">Item</th><th style="padding:8px;text-align:center;">Floor</th><th style="padding:8px;text-align:center;">Backroom</th><th style="padding:8px;text-align:right;">Total</th></tr></thead>
+                        <tbody>${(r.items || []).map(i => `<tr><td style="padding:8px;border-bottom:1px solid #ddd;">${i.sku}</td><td style="padding:8px;border-bottom:1px solid #ddd;">${i.name}</td><td style="padding:8px;border-bottom:1px solid #ddd;text-align:center;">${i.floorQty}</td><td style="padding:8px;border-bottom:1px solid #ddd;text-align:center;">${i.backroomQty}</td><td style="padding:8px;border-bottom:1px solid #ddd;text-align:right;">${i.floorQty + i.backroomQty}</td></tr>`).join('')}</tbody>
+                    </table>
+                    ${r.notes ? `<p><strong>Associate Notes:</strong> ${r.notes}</p>` : ''}
+                    ${(r.comments || []).length ? `<h3>Manager Comments</h3>${r.comments.map(c => `<p><strong>${c.author}</strong> (${new Date(c.at).toLocaleString()}): ${c.text}</p>`).join('')}` : ''}
+                </div>`;
+            area.classList.remove('hidden');
+            window.print();
+            area.classList.add('hidden');
+        };
+
+        window.addEventListener('DOMContentLoaded', initApp);
+    </script>
+</body>
+</html>
