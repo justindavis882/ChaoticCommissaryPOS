@@ -13,30 +13,19 @@
         
         body {
             font-family: 'JetBrains Mono', monospace;
-            background-color: #0f172a; /* slate-900 */
-            color: #e2e8f0; /* slate-200 */
+            background-color: #0f172a;
+            color: #e2e8f0;
             overflow: hidden;
             user-select: none;
             -webkit-tap-highlight-color: transparent;
         }
 
-        /* Custom subtle scrollbars */
-        ::-webkit-scrollbar {
-            width: 4px;
-        }
-        ::-webkit-scrollbar-track {
-            background: transparent;
-        }
-        ::-webkit-scrollbar-thumb {
-            background: #94a3b8;
-            border-radius: 4px;
-        }
+        ::-webkit-scrollbar { width: 4px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 4px; }
 
-        input {
-            outline: none;
-        }
+        input { outline: none; }
 
-        /* Toast notification */
         #toast {
             transition: opacity 0.25s ease-in-out, transform 0.25s ease-in-out;
             transform: translate(-50%, -20px);
@@ -54,18 +43,11 @@
             width: 100vw;
             flex-direction: column;
         }
-        .screen.active {
-            display: flex;
-        }
+        .screen.active { display: flex; }
 
-        /* Print Media Queries for Receipt */
         @media print {
-            body * {
-                visibility: hidden !important;
-            }
-            #print-receipt, #print-receipt * {
-                visibility: visible !important;
-            }
+            body * { visibility: hidden !important; }
+            #print-receipt, #print-receipt * { visibility: visible !important; }
             #print-receipt {
                 display: block !important;
                 position: absolute;
@@ -101,11 +83,27 @@
             </form>
             
             <div class="text-xs text-slate-500 mt-2 flex flex-col items-center gap-2">
-                <span class="opacity-70">Mobile Terminal v1.3</span>
+                <span class="opacity-70">Mobile Terminal v1.5</span>
                 <button type="button" class="bg-slate-700/60 hover:bg-slate-700 text-slate-300 py-2 px-4 rounded-lg transition-colors" onclick="window.location.href='dash.html'">
                     ← Back to Dashboard
                 </button>
             </div>
+        </div>
+    </div>
+
+    <!-- BAG LOCK SCREEN -->
+    <div id="screen-bag" class="screen justify-center items-center p-4 bg-slate-900">
+        <div class="text-center bg-slate-800 p-7 rounded-2xl shadow-2xl border border-slate-700 w-full max-w-sm">
+            <h2 class="text-2xl font-bold text-amber-400 mb-2">SCAN CASH BAG</h2>
+            <p class="text-slate-400 mb-5 text-xs">Locked until a Drawer or Mobile Bag tag is scanned in.</p>
+            <form onsubmit="event.preventDefault(); handleBagScan();">
+                <input type="text" id="bag-scan-input" placeholder="e.g. MB-2048 or DR-1042"
+                    class="w-full bg-slate-900 text-emerald-400 border-2 border-slate-600 focus:border-amber-500 text-center text-xl p-3 rounded-xl mb-3 uppercase" autocomplete="off">
+                <button type="submit" class="w-full bg-amber-600 hover:bg-amber-500 text-white font-bold py-3.5 rounded-xl text-sm mb-2">
+                    OPEN MOBILE REGISTER
+                </button>
+            </form>
+            <button type="button" onclick="switchScreen('lock')" class="text-xs text-slate-400 hover:text-white mt-1">← Lock / Switch User</button>
         </div>
     </div>
 
@@ -115,7 +113,7 @@
         <!-- Top Header: Lock Button + Scanbar -->
         <header class="bg-slate-800 border-b border-slate-700 p-2.5 flex items-center gap-2 shrink-0 z-10 shadow-md">
             <button type="button" onclick="lockRegister()" title="Lock Terminal"
-                class="bg-slate-700 active:bg-slate-600 text-slate-300 px-3 py-2.5 rounded-lg text-xs font-bold border border-slate-600 shrink-0">
+                class="bg-slate-700 active:bg-slate-600 text-slate-300 px-2.5 py-2.5 rounded-lg text-xs font-bold border border-slate-600 shrink-0">
                 LOCK
             </button>
             <form id="scan-form" class="flex-1 flex gap-1.5" onsubmit="event.preventDefault(); handleScanSubmit();">
@@ -129,155 +127,134 @@
             </form>
         </header>
 
+        <!-- Sub-bar: Bag & Network Status + Manager Drawer Actions -->
+        <div class="bg-slate-900/90 border-b border-slate-800 px-3 py-1.5 flex items-center justify-between gap-2 text-[11px] shrink-0">
+            <div class="flex items-center gap-2 overflow-hidden">
+                <span id="mobile-bag-badge" class="px-2 py-0.5 rounded bg-amber-950/70 border border-amber-700 text-amber-300 font-bold truncate">BAG: --</span>
+                <span id="mobile-net-badge" class="px-2 py-0.5 rounded bg-emerald-950/70 border border-emerald-800 text-emerald-300 shrink-0">ONLINE</span>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" onclick="openPayInOutModal('payIn')" class="bg-slate-800 active:bg-slate-700 text-emerald-300 border border-slate-700 px-2 py-1 rounded font-bold">Pay In/Out</button>
+                <button type="button" onclick="openZConfirmModal()" class="bg-amber-950/80 active:bg-amber-900 text-amber-300 border border-amber-700 px-2 py-1 rounded font-bold">Close Z</button>
+            </div>
+        </div>
+
         <!-- Body: Live Receipt Layout -->
         <main class="flex-1 overflow-y-auto p-3 flex flex-col items-center bg-slate-950">
             <div id="live-receipt-paper" class="w-full max-w-md bg-white text-black rounded-md shadow-xl p-4 flex flex-col min-h-full">
                 
-                <!-- Receipt Header -->
                 <div class="text-center border-b border-dashed border-black pb-3 mb-3">
                     <img src="receiptLogo.png" alt="Store Logo" onerror="this.style.display='none'" 
                         class="w-32 h-auto mx-auto mb-1.5 grayscale contrast-125 block">
                     <p class="m-0 text-xs">Have a wonderful day!</p>
                 </div>
 
-                <!-- Receipt Metadata -->
                 <div class="mb-3 text-xs space-y-0.5">
-                    <div class="flex justify-between">
-                        <span>Date:</span>
-                        <span id="receipt-live-date">--/--/----</span>
-                    </div>
-                    <div class="flex justify-between">
-                        <strong>Cashier:</strong>
-                        <strong id="receipt-live-cashier">Cashier</strong>
-                    </div>
-                    <div class="flex justify-between">
-                        <span>Items:</span>
-                        <span id="receipt-live-count">0</span>
-                    </div>
+                    <div class="flex justify-between"><span>Date:</span><span id="receipt-live-date">--/--/----</span></div>
+                    <div class="flex justify-between"><strong>Cashier:</strong><strong id="receipt-live-cashier">Cashier</strong></div>
+                    <div class="flex justify-between"><span>Bag:</span><span id="receipt-live-bag">--</span></div>
+                    <div class="flex justify-between"><span>Items:</span><span id="receipt-live-count">0</span></div>
                 </div>
 
-                <!-- Void Mode Banner (Hidden unless Void mode active) -->
                 <div id="void-mode-banner" class="hidden bg-red-100 border border-red-400 text-red-800 text-xs p-2 rounded mb-2 text-center font-bold">
                     TAP ITEMS TO SELECT FOR VOID
                 </div>
 
-                <!-- Receipt Line Items -->
                 <div id="cart-list" class="border-t border-b border-dashed border-black py-2.5 mb-3 text-xs flex-1 space-y-2">
                     <div class="text-center text-gray-400 py-8 italic">Scan an item or tap Search to begin...</div>
                 </div>
 
-                <!-- Receipt Totals -->
                 <div class="space-y-1 text-xs mb-2">
-                    <div class="flex justify-between text-gray-600">
-                        <span>Tax (0%):</span>
-                        <span>$0.00</span>
-                    </div>
+                    <div class="flex justify-between text-gray-600"><span>Tax (0%):</span><span>$0.00</span></div>
                     <div class="flex justify-between font-bold text-base pt-1 border-t border-black">
                         <span>TOTAL:</span>
                         <span id="register-total">$0.00</span>
                     </div>
                 </div>
 
-                <div class="text-center text-[10px] text-gray-500 mt-auto pt-3">
-                    * * * LIVE TICKET PREVIEW * * *
-                </div>
+                <div class="text-center text-[10px] text-gray-500 mt-auto pt-3">* * * LIVE TICKET PREVIEW * * *</div>
             </div>
         </main>
 
-        <!-- Bottom Action Bar: Search | Void | Pay (or Void Confirm Bar) -->
+        <!-- Bottom Action Bar -->
         <footer id="standard-bottom-bar" class="bg-slate-800 border-t border-slate-700 p-2.5 grid grid-cols-3 gap-2 shrink-0">
-            <button type="button" onclick="switchScreen('inventory')"
-                class="bg-slate-700 active:bg-slate-600 text-white font-bold py-3.5 rounded-xl border border-slate-600 text-sm tracking-wide">
-                Search
-            </button>
-            <button type="button" onclick="toggleVoidMode(true)"
-                class="bg-amber-600 active:bg-amber-700 text-white font-bold py-3.5 rounded-xl text-sm tracking-wide">
-                Void
-            </button>
-            <button type="button" onclick="openPaymentScreen()"
-                class="bg-green-600 active:bg-green-700 text-white font-bold py-3.5 rounded-xl text-sm tracking-wide">
-                Pay
-            </button>
+            <button type="button" onclick="switchScreen('inventory')" class="bg-slate-700 active:bg-slate-600 text-white font-bold py-3.5 rounded-xl border border-slate-600 text-sm">Search</button>
+            <button type="button" onclick="toggleVoidMode(true)" class="bg-amber-600 active:bg-amber-700 text-white font-bold py-3.5 rounded-xl text-sm">Void</button>
+            <button type="button" onclick="openPaymentScreen()" class="bg-green-600 active:bg-green-700 text-white font-bold py-3.5 rounded-xl text-sm">Pay</button>
         </footer>
 
         <!-- Void Mode Action Bar -->
         <footer id="void-bottom-bar" class="hidden bg-slate-800 border-t border-slate-700 p-2.5 grid grid-cols-2 gap-2 shrink-0">
-            <button type="button" onclick="toggleVoidMode(false)"
-                class="bg-slate-700 active:bg-slate-600 text-white font-bold py-3.5 rounded-xl border border-slate-600 text-sm">
-                Cancel
-            </button>
-            <button type="button" onclick="confirmVoidSelected()"
-                class="bg-red-600 active:bg-red-700 text-white font-bold py-3.5 rounded-xl text-sm">
-                Void Selected (<span id="void-selected-count">0</span>)
-            </button>
+            <button type="button" onclick="toggleVoidMode(false)" class="bg-slate-700 active:bg-slate-600 text-white font-bold py-3.5 rounded-xl border border-slate-600 text-sm">Cancel</button>
+            <button type="button" onclick="confirmVoidSelected()" class="bg-red-600 active:bg-red-700 text-white font-bold py-3.5 rounded-xl text-sm">Void Selected (<span id="void-selected-count">0</span>)</button>
         </footer>
+    </div>
+
+    <!-- PAY IN / PAY OUT MODAL -->
+    <div id="pay-inout-modal" class="fixed inset-0 bg-black/80 hidden items-center justify-center z-40 p-4">
+        <div class="bg-slate-800 border border-slate-600 rounded-2xl p-5 w-full max-w-sm space-y-3">
+            <h3 class="text-base font-bold text-emerald-400">MANAGER PAY IN / PAY OUT</h3>
+            <div class="grid grid-cols-2 gap-2">
+                <button id="m-btn-payIn" type="button" onclick="setPayInOutType('payIn')" class="py-2 rounded-lg font-bold bg-emerald-600 text-white text-xs">PAY IN</button>
+                <button id="m-btn-payOut" type="button" onclick="setPayInOutType('payOut')" class="py-2 rounded-lg font-bold bg-slate-700 text-slate-300 text-xs">PAY OUT</button>
+            </div>
+            <input type="number" inputmode="decimal" step="0.01" id="m-pio-amount" placeholder="Amount $" class="w-full bg-slate-900 text-green-400 border-2 border-slate-600 p-3 rounded-xl text-xl text-right font-bold">
+            <input type="text" id="m-pio-reason" placeholder="Reason (optional)" class="w-full bg-slate-900 text-white border-2 border-slate-600 p-2.5 rounded-xl text-sm">
+            <div class="flex gap-2">
+                <button type="button" onclick="closePayInOutModal()" class="flex-1 py-2.5 rounded-xl bg-slate-700 text-white font-bold text-xs">Cancel</button>
+                <button type="button" onclick="submitPayInOutModal()" class="flex-1 py-2.5 rounded-xl bg-blue-600 text-white font-bold text-xs">Save</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- CLOSE BAG / Z-REPORT CONFIRMATION MODAL -->
+    <div id="close-drawer-modal" class="fixed inset-0 bg-black/80 hidden items-center justify-center z-40 p-4">
+        <div class="bg-slate-800 border-2 border-amber-500/80 rounded-2xl p-5 w-full max-w-sm space-y-3 shadow-2xl">
+            <h3 class="text-base font-extrabold text-amber-400 uppercase">Close Bag & Print Z-Report?</h3>
+            <div class="bg-slate-900 border border-slate-700 rounded-xl p-3 text-xs space-y-1">
+                <div class="flex justify-between"><span class="text-slate-400">Bag ID:</span><span id="m-z-bag" class="font-bold text-amber-300">--</span></div>
+                <div class="flex justify-between"><span class="text-slate-400">Operator:</span><span id="m-z-user" class="font-bold text-white">--</span></div>
+                <div class="flex justify-between"><span class="text-slate-400">Open Cart Items:</span><span id="m-z-cart" class="font-bold text-blue-300">0</span></div>
+            </div>
+            <label class="flex items-start gap-2 text-xs text-slate-200 bg-slate-900/70 p-2.5 rounded-xl border border-slate-700">
+                <input type="checkbox" id="m-z-check" class="mt-0.5 w-4 h-4 accent-amber-500 shrink-0">
+                <span>Sales are finished and I am handing this bag to the closing manager.</span>
+            </label>
+            <div class="flex gap-2">
+                <button type="button" onclick="closeZConfirmModal()" class="flex-1 py-3 rounded-xl bg-slate-700 text-white font-bold text-xs">Cancel</button>
+                <button type="button" id="m-z-btn" onclick="confirmCloseDrawerAndPrintZ()" disabled class="flex-1 py-3 rounded-xl bg-amber-600 disabled:bg-slate-700 disabled:text-slate-500 text-white font-extrabold text-xs">Print Z & Close</button>
+            </div>
+        </div>
     </div>
 
     <!-- 3. PAYMENT SCREEN -->
     <div id="screen-payment" class="screen bg-slate-900 p-3 flex-col justify-between relative overflow-y-auto">
-        
-        <!-- Top Bar -->
         <div class="flex justify-between items-center mb-2 shrink-0">
-            <button type="button" onclick="handlePaymentBack()"
-                class="bg-slate-800 active:bg-slate-700 text-slate-200 px-3.5 py-2 rounded-lg border border-slate-700 text-xs font-bold">
-                ← Back
-            </button>
+            <button type="button" onclick="handlePaymentBack()" class="bg-slate-800 active:bg-slate-700 text-slate-200 px-3.5 py-2 rounded-lg border border-slate-700 text-xs font-bold">← Back</button>
             <span class="text-sm font-bold text-blue-400">CHECKOUT</span>
             <div class="w-14"></div>
         </div>
 
-        <!-- Totals Card -->
         <div class="bg-slate-800 rounded-xl border border-slate-700 p-4 text-center mb-3 shrink-0">
             <div class="grid grid-cols-3 gap-2 divide-x divide-slate-700">
-                <div>
-                    <div class="text-[10px] text-slate-400">TOTAL DUE</div>
-                    <div class="text-lg font-bold text-blue-400" id="payment-total-due">$0.00</div>
-                </div>
-                <div>
-                    <div class="text-[10px] text-slate-400">BALANCE</div>
-                    <div class="text-lg font-bold text-red-400" id="payment-balance">$0.00</div>
-                </div>
-                <div>
-                    <div class="text-[10px] text-slate-400">CHANGE</div>
-                    <div class="text-lg font-bold text-green-400" id="payment-change">$0.00</div>
-                </div>
+                <div><div class="text-[10px] text-slate-400">TOTAL DUE</div><div class="text-lg font-bold text-blue-400" id="payment-total-due">$0.00</div></div>
+                <div><div class="text-[10px] text-slate-400">BALANCE</div><div class="text-lg font-bold text-red-400" id="payment-balance">$0.00</div></div>
+                <div><div class="text-[10px] text-slate-400">CHANGE</div><div class="text-lg font-bold text-green-400" id="payment-change">$0.00</div></div>
             </div>
         </div>
 
-        <!-- Tender Selection Buttons -->
         <div id="payment-options" class="flex flex-col gap-3 my-auto">
             <h3 class="text-xs text-slate-400 text-center uppercase tracking-wider">Select Payment Method</h3>
-            <button type="button" onclick="startTender('CASH')"
-                class="w-full bg-slate-800 active:bg-slate-700 border-2 border-slate-600 p-4 rounded-xl flex justify-between items-center">
-                <span class="text-lg font-bold text-green-400">Cash</span>
-                <span class="text-xs text-slate-400">Tap to enter →</span>
-            </button>
-            <button type="button" onclick="startTender('CREDIT')"
-                class="w-full bg-slate-800 active:bg-slate-700 border-2 border-slate-600 p-4 rounded-xl flex justify-between items-center">
-                <span class="text-lg font-bold text-blue-400">Credit / Debit</span>
-                <span class="text-xs text-slate-400">Tap to enter →</span>
-            </button>
-            <button type="button" onclick="startTender('CHECK')"
-                class="w-full bg-slate-800 active:bg-slate-700 border-2 border-slate-600 p-4 rounded-xl flex justify-between items-center">
-                <span class="text-lg font-bold text-amber-400">Check</span>
-                <span class="text-xs text-slate-400">Tap to enter →</span>
-            </button>
+            <button type="button" onclick="startTender('CASH')" class="w-full bg-slate-800 active:bg-slate-700 border-2 border-slate-600 p-4 rounded-xl flex justify-between items-center"><span class="text-lg font-bold text-green-400">Cash</span><span class="text-xs text-slate-400">Tap to enter →</span></button>
+            <button type="button" onclick="startTender('CREDIT')" class="w-full bg-slate-800 active:bg-slate-700 border-2 border-slate-600 p-4 rounded-xl flex justify-between items-center"><span class="text-lg font-bold text-blue-400">Credit / Debit</span><span class="text-xs text-slate-400">Tap to enter →</span></button>
+            <button type="button" onclick="startTender('CHECK')" class="w-full bg-slate-800 active:bg-slate-700 border-2 border-slate-600 p-4 rounded-xl flex justify-between items-center"><span class="text-lg font-bold text-amber-400">Check</span><span class="text-xs text-slate-400">Tap to enter →</span></button>
         </div>
 
-        <!-- Dynamic Tender Input Area -->
         <div id="payment-input-area" class="hidden flex-col gap-3 bg-slate-800 p-4 rounded-xl border border-slate-700 my-auto">
             <h4 id="payment-input-title" class="text-sm font-bold text-blue-400 text-center">ENTER AMOUNT</h4>
+            <input type="number" inputmode="decimal" step="0.01" id="payment-amount-input" class="w-full bg-slate-900 text-green-400 border-2 border-slate-600 focus:border-blue-500 text-3xl p-3 rounded-xl text-right font-bold" onkeydown="if(event.key==='Enter'){event.preventDefault(); submitTenderInput();}">
+            <input type="text" inputmode="numeric" id="payment-check-input" class="w-full bg-slate-900 text-green-400 border-2 border-slate-600 focus:border-blue-500 text-2xl p-3 rounded-xl hidden text-center font-bold" placeholder="Check Number" onkeydown="if(event.key==='Enter'){event.preventDefault(); submitTenderInput();}">
             
-            <input type="number" inputmode="decimal" step="0.01" id="payment-amount-input" 
-                class="w-full bg-slate-900 text-green-400 border-2 border-slate-600 focus:border-blue-500 text-3xl p-3 rounded-xl text-right font-bold"
-                onkeydown="if(event.key==='Enter'){event.preventDefault(); submitTenderInput();}">
-            
-            <input type="text" inputmode="numeric" id="payment-check-input" 
-                class="w-full bg-slate-900 text-green-400 border-2 border-slate-600 focus:border-blue-500 text-2xl p-3 rounded-xl hidden text-center font-bold" 
-                placeholder="Check Number"
-                onkeydown="if(event.key==='Enter'){event.preventDefault(); submitTenderInput();}">
-            
-            <!-- Card Type Selection -->
             <div id="payment-card-types" class="hidden grid grid-cols-2 gap-2.5 mt-1">
                 <button type="button" onclick="selectCardType('VISA')" class="bg-slate-700 active:bg-blue-600 p-3.5 rounded-xl font-bold text-sm border border-slate-600">VISA</button>
                 <button type="button" onclick="selectCardType('AMEX')" class="bg-slate-700 active:bg-blue-600 p-3.5 rounded-xl font-bold text-sm border border-slate-600">AMEX</button>
@@ -286,70 +263,42 @@
             </div>
 
             <div id="tender-action-buttons" class="grid grid-cols-2 gap-2 mt-2">
-                <button type="button" onclick="cancelCurrentTender()" class="bg-slate-700 active:bg-slate-600 py-3 rounded-xl font-bold text-sm">
-                    Cancel
-                </button>
-                <button type="button" onclick="submitTenderInput()" class="bg-blue-600 active:bg-blue-700 py-3 rounded-xl font-bold text-sm text-white">
-                    Apply
-                </button>
+                <button type="button" onclick="cancelCurrentTender()" class="bg-slate-700 active:bg-slate-600 py-3 rounded-xl font-bold text-sm">Cancel</button>
+                <button type="button" onclick="submitTenderInput()" class="bg-blue-600 active:bg-blue-700 py-3 rounded-xl font-bold text-sm text-white">Apply</button>
             </div>
         </div>
 
-        <!-- Applied Payments Log -->
         <div class="bg-slate-800 rounded-xl border border-slate-700 p-3 mt-3 max-h-36 overflow-y-auto shrink-0">
             <h3 class="text-xs text-slate-400 border-b border-slate-700 pb-1.5 mb-2">APPLIED PAYMENTS</h3>
-            <div id="applied-payments-list" class="flex flex-col gap-1.5 text-xs">
-                <span class="text-slate-500 italic">No payments applied yet</span>
-            </div>
+            <div id="applied-payments-list" class="flex flex-col gap-1.5 text-xs"><span class="text-slate-500 italic">No payments applied yet</span></div>
         </div>
 
-        <!-- Completion Overlay -->
         <div id="payment-complete-overlay" class="hidden absolute inset-0 bg-slate-900/95 backdrop-blur-sm flex flex-col justify-center items-center p-6 z-20 text-center">
-            <div class="w-16 h-16 rounded-full bg-green-500/20 text-green-400 flex items-center justify-center text-3xl font-bold mb-4 border-2 border-green-500">
-                ✓
-            </div>
+            <div class="w-16 h-16 rounded-full bg-green-500/20 text-green-400 flex items-center justify-center text-3xl font-bold mb-4 border-2 border-green-500">✓</div>
             <h2 class="text-2xl font-bold text-green-400 mb-2">TRANSACTION COMPLETE</h2>
             <p class="text-slate-300 text-lg mb-8">Change due: <span id="overlay-change-due" class="font-bold text-white">$0.00</span></p>
-            <button type="button" onclick="finalizeTransaction()"
-                class="w-full max-w-xs bg-blue-600 active:bg-blue-700 text-white font-bold py-4 px-6 rounded-xl text-base shadow-lg">
-                PRINT RECEIPT & NEW SALE
-            </button>
+            <button type="button" onclick="finalizeTransaction()" class="w-full max-w-xs bg-blue-600 active:bg-blue-700 text-white font-bold py-4 px-6 rounded-xl text-base shadow-lg">PRINT RECEIPT & NEW SALE</button>
         </div>
     </div>
 
     <!-- 4. INVENTORY SEARCH SCREEN -->
     <div id="screen-inventory" class="screen bg-slate-900 p-3 flex-col gap-3">
         <div class="flex items-center gap-2 shrink-0">
-            <button type="button" onclick="closeSearchScreen()"
-                class="bg-slate-800 active:bg-slate-700 text-slate-200 px-3.5 py-2.5 rounded-lg border border-slate-700 text-xs font-bold shrink-0">
-                ← Back
-            </button>
-            <input type="text" id="pos-item-search" 
-                class="w-full px-3.5 py-2.5 bg-slate-800 border-2 border-slate-600 rounded-xl text-base text-white focus:border-blue-500" 
-                placeholder="Search item name or UPC..." 
-                oninput="renderPOSInventory(this.value)">
+            <button type="button" onclick="closeSearchScreen()" class="bg-slate-800 active:bg-slate-700 text-slate-200 px-3.5 py-2.5 rounded-lg border border-slate-700 text-xs font-bold shrink-0">← Back</button>
+            <input type="text" id="pos-item-search" class="w-full px-3.5 py-2.5 bg-slate-800 border-2 border-slate-600 rounded-xl text-base text-white focus:border-blue-500" placeholder="Search item name or UPC..." oninput="renderPOSInventory(this.value)">
         </div>
-
         <div class="flex-1 bg-slate-800 rounded-xl border border-slate-700 overflow-y-auto">
-            <div id="pos-inventory-list" class="divide-y divide-slate-700">
-                <!-- Populated via JS -->
-            </div>
+            <div id="pos-inventory-list" class="divide-y divide-slate-700"></div>
         </div>
     </div>
 
-    <!-- Global Toast Notification -->
-    <div id="toast" class="fixed top-4 left-1/2 bg-blue-600 text-white px-5 py-2.5 rounded-full shadow-xl font-bold text-xs z-50 whitespace-nowrap">
-        Notification Message
-    </div>
-
-    <!-- Hidden Print Receipt Container -->
+    <div id="toast" class="fixed top-4 left-1/2 bg-blue-600 text-white px-5 py-2.5 rounded-full shadow-xl font-bold text-xs z-50 whitespace-nowrap"></div>
     <div id="print-receipt" class="hidden"></div>
 
-    <!-- Firebase SDK Imports -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore, collection, doc, getDocs, setDoc, serverTimestamp, updateDoc, increment, enableMultiTabIndexedDbPersistence, query, where } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { getFirestore, collection, doc, getDocs, getDoc, setDoc, serverTimestamp, updateDoc, increment, enableMultiTabIndexedDbPersistence, query, where } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
         const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-pos-app';
         const firebaseConfig = {
@@ -363,28 +312,28 @@
         };
         const customAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
 
-        // Initialize Firebase
+        const BAG_CACHE_KEY = `cc_pos_active_bag_${appId}`;
+        const RECEIPTS_CACHE_KEY = `cc_pos_receipts_${appId}`;
+        const PENDING_SYNC_KEY = `cc_pos_pending_bag_sync_${appId}`;
+        const ALLOWED_ROLES = ['admin', 'manager', 'store_manager', 'owner', 'lead'];
+
         const app = initializeApp(firebaseConfig);
         const auth = getAuth(app);
         const db = getFirestore(app);
-        let userId = null;
 
-        enableMultiTabIndexedDbPersistence(db).catch((err) => {
-            console.warn("Offline persistence note:", err.code);
-        });
+        enableMultiTabIndexedDbPersistence(db).catch(() => {});
 
-        let inventoryRef;
-        let receiptsRef;
-        let accountsRef;
+        let inventoryRef, receiptsRef, accountsRef;
+        const bagsRef = collection(db, 'artifacts', appId, 'public', 'data', 'cash_bags');
 
-        // Application State
         let currentScreen = 'lock';
         let inventoryData = [];
         let cart = [];
         let payments = [];
         let currentUserAccount = null;
+        let activeBag = null;
+        let payInOutType = 'payIn';
 
-        // Mobile Void & Tender State
         let isVoidMode = false;
         let selectedVoidUids = new Set();
         let currentPaymentType = null;
@@ -392,7 +341,68 @@
 
         const finalSound = new Audio('final.mp3');
 
-        // Helper: Show Toast (Top positioned so mobile keyboard doesn't cover it)
+        function readJson(key, fallback) {
+            try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : fallback; } catch (_) { return fallback; }
+        }
+        function writeJson(key, value) {
+            try { localStorage.setItem(key, JSON.stringify(value)); } catch (_) {}
+        }
+
+        function cacheActiveBag(bag) {
+            activeBag = bag;
+            if (bag) writeJson(BAG_CACHE_KEY, bag);
+            else localStorage.removeItem(BAG_CACHE_KEY);
+            updateBagUI();
+        }
+
+        function queueBagSync(bagId, patch) {
+            const queue = readJson(PENDING_SYNC_KEY, []);
+            queue.push({ bagId, patch, at: Date.now() });
+            writeJson(PENDING_SYNC_KEY, queue);
+        }
+
+        async function flushBagSyncQueue() {
+            if (!navigator.onLine) return;
+            const queue = readJson(PENDING_SYNC_KEY, []);
+            if (!queue.length) return;
+            const remaining = [];
+            for (const entry of queue) {
+                try { await setDoc(doc(bagsRef, entry.bagId), entry.patch, { merge: true }); } catch (_) { remaining.push(entry); }
+            }
+            writeJson(PENDING_SYNC_KEY, remaining);
+        }
+
+        function updateNetUI() {
+            const el = document.getElementById('mobile-net-badge');
+            if (!el) return;
+            if (navigator.onLine) {
+                el.textContent = 'ONLINE';
+                el.className = 'px-2 py-0.5 rounded bg-emerald-950/70 border border-emerald-800 text-emerald-300 shrink-0';
+            } else {
+                el.textContent = 'OFFLINE';
+                el.className = 'px-2 py-0.5 rounded bg-amber-950/70 border border-amber-700 text-amber-300 shrink-0';
+            }
+        }
+
+        function updateBagUI() {
+            const label = activeBag ? activeBag.id : '--';
+            const badge = document.getElementById('mobile-bag-badge');
+            const liveBag = document.getElementById('receipt-live-bag');
+            if (badge) badge.textContent = `BAG: ${label}`;
+            if (liveBag) liveBag.textContent = label;
+        }
+
+        function getMobileRole(account) {
+            if (!account) return '';
+            if (account.isAdmin === true) return 'admin';
+            if (account.isManager === true) return 'manager';
+            if (Array.isArray(account.roles)) {
+                const hit = account.roles.map(r => String(r).toLowerCase().trim()).find(r => ALLOWED_ROLES.includes(r));
+                if (hit) return hit;
+            }
+            return String(account.department ?? account.role ?? account.accessLevel ?? account.jobTitle ?? '').toLowerCase().trim();
+        }
+
         function showToast(message, isError = false) {
             const toast = document.getElementById('toast');
             toast.textContent = message;
@@ -401,77 +411,64 @@
             setTimeout(() => toast.classList.remove('show'), 2500);
         }
 
-        const formatMoney = (amount) => `$${parseFloat(amount).toFixed(2)}`;
+        const formatMoney = (amount) => `$${parseFloat(amount || 0).toFixed(2)}`;
 
-        // Initialize App
         async function initApp() {
+            updateNetUI();
+            window.addEventListener('online', () => { updateNetUI(); flushBagSyncQueue(); });
+            window.addEventListener('offline', updateNetUI);
+
+            const cachedBag = readJson(BAG_CACHE_KEY, null);
+            if (cachedBag && cachedBag.id && cachedBag.status !== 'closed_pending_count' && cachedBag.status !== 'reconciled') {
+                activeBag = cachedBag;
+                updateBagUI();
+            }
+
             try {
-                if (customAuthToken) {
-                    await signInWithCustomToken(auth, customAuthToken);
-                } else {
-                    await signInAnonymously(auth);
-                }
-                
-                userId = auth.currentUser.uid;
-                
+                if (customAuthToken) await signInWithCustomToken(auth, customAuthToken);
+                else await signInAnonymously(auth);
+
                 inventoryRef = collection(db, 'artifacts', appId, 'public', 'data', 'inventory');
                 receiptsRef = collection(db, 'artifacts', appId, 'public', 'data', 'receipts');
                 accountsRef = collection(db, 'artifacts', appId, 'public', 'data', 'accounts');
 
+                await flushBagSyncQueue();
                 await fetchInventory();
-                
-                // Update live receipt date/time
-                setInterval(() => {
-                    const dateEl = document.getElementById('receipt-live-date');
-                    if (dateEl) dateEl.textContent = new Date().toLocaleString();
-                }, 1000);
-                
-                switchScreen('lock');
             } catch (error) {
                 console.error("Auth/Init Error:", error);
-                showToast("System initialization failed.", true);
+                showToast("Offline mode: using cached bag.", false);
             }
+
+            setInterval(() => {
+                const dateEl = document.getElementById('receipt-live-date');
+                if (dateEl) dateEl.textContent = new Date().toLocaleString();
+            }, 1000);
+
+            switchScreen('lock');
         }
 
         async function fetchInventory() {
-            try {
-                const snapshot = await getDocs(inventoryRef);
-                inventoryData = [];
-                snapshot.forEach(doc => {
-                    inventoryData.push({ id: doc.id, ...doc.data() });
-                });
-
-                if (inventoryData.length === 0) {
-                    const seedData = [
-                        { sku: "1001", name: "Apple", price: 1.50 },
-                        { sku: "1002", name: "Orange", price: 0.75 },
-                        { sku: "1003", name: "Coffee", price: 3.25 },
-                        { sku: "4011", name: "Banana", price: 0.99 }
-                    ];
-                    for (const item of seedData) {
-                        await setDoc(doc(inventoryRef, item.sku), item);
-                        inventoryData.push({ id: item.sku, ...item });
-                    }
-                }
-                renderPOSInventory();
-            } catch (e) {
-                console.error("Inventory fetch error:", e);
-                showToast("Failed to load inventory", true);
-            }
+            const snapshot = await getDocs(inventoryRef);
+            inventoryData = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+            renderPOSInventory();
         }
 
         window.switchScreen = function(screenId) {
             document.querySelectorAll('.screen').forEach(el => el.classList.remove('active'));
             document.getElementById(`screen-${screenId}`).classList.add('active');
             currentScreen = screenId;
-            
+
             if (screenId === 'lock') {
                 document.getElementById('pin-input').value = '';
                 setTimeout(() => document.getElementById('pin-input').focus(), 100);
+            } else if (screenId === 'bag') {
+                document.getElementById('bag-scan-input').value = '';
+                setTimeout(() => document.getElementById('bag-scan-input').focus(), 100);
             } else if (screenId === 'register') {
                 toggleVoidMode(false);
+                updateBagUI();
                 document.getElementById('sku-input').value = '';
-                document.getElementById('receipt-live-cashier').textContent = currentUserAccount ? currentUserAccount.name : 'Cashier';
+                document.getElementById('receipt-live-cashier').textContent = currentUserAccount ? (currentUserAccount.preferredName || currentUserAccount.name) : 'Cashier';
                 renderCart();
                 setTimeout(() => document.getElementById('sku-input').focus(), 100);
             } else if (screenId === 'inventory') {
@@ -484,7 +481,6 @@
             }
         };
 
-        // 1. LOCK SCREEN LOGIC
         window.handleLockSubmit = async function() {
             const pinInput = document.getElementById('pin-input');
             const unlockBtn = document.getElementById('unlock-btn');
@@ -498,30 +494,20 @@
             try {
                 const snapshot = await getDocs(accountsRef);
                 let foundAccount = null;
-                
-                snapshot.forEach(doc => {
-                    const data = doc.data();
-                    if (data.pin === pin) {
-                        foundAccount = { id: doc.id, ...data };
-                    }
+                snapshot.forEach(docSnap => {
+                    if (String(docSnap.data().pin ?? '').trim() === pin) foundAccount = { id: docSnap.id, ...docSnap.data() };
                 });
-
-                if (snapshot.empty && pin === '1234') {
-                    const newAdmin = { name: "System Admin", pin: "1234", role: "manager" };
-                    await setDoc(doc(accountsRef, "admin-user"), newAdmin);
-                    foundAccount = { id: "admin-user", ...newAdmin };
+                if (!foundAccount && snapshot.empty && pin === '1234') {
+                    foundAccount = { id: 'admin-user', name: 'System Admin', department: 'Manager' };
                 }
 
                 if (foundAccount) {
                     currentUserAccount = foundAccount;
-                    showToast(`Welcome, ${currentUserAccount.name}`);
-                    switchScreen('register');
+                    showToast(`Welcome, ${currentUserAccount.preferredName || currentUserAccount.name}`);
+                    switchScreen(activeBag ? 'register' : 'bag');
                 } else {
                     showToast("Invalid PIN", true);
                 }
-            } catch (err) {
-                console.error("Login Error:", err);
-                showToast("Database error during login", true);
             } finally {
                 pinInput.disabled = false;
                 unlockBtn.disabled = false;
@@ -529,203 +515,213 @@
             }
         };
 
-        window.lockRegister = function() {
-            if (cart.length > 0) {
-                if (!confirm("Void current transaction and lock mobile register?")) {
-                    return;
+        window.handleBagScan = async function() {
+            const bagId = document.getElementById('bag-scan-input').value.trim().toUpperCase();
+            if (!bagId) return;
+            try {
+                const snap = await getDoc(doc(bagsRef, bagId));
+                if (!snap.exists()) return showToast('Bag ID not found', true);
+                const bag = snap.data();
+                if (bag.status === 'closed_pending_count' || bag.status === 'reconciled') return showToast('Bag already closed', true);
+                const assignedTo = currentUserAccount?.preferredName || currentUserAccount?.name || 'Cashier';
+                await updateDoc(doc(bagsRef, bagId), { status: 'checked_out', assignedTo });
+                cacheActiveBag({ id: bagId, ...bag, status: 'checked_out', assignedTo });
+                showToast(`Bag ${bagId} opened!`);
+                switchScreen('register');
+            } catch (_) {
+                const cached = readJson(BAG_CACHE_KEY, null);
+                if (cached && cached.id === bagId) {
+                    cacheActiveBag(cached);
+                    showToast(`Offline: resumed ${bagId}`, false);
+                    switchScreen('register');
+                } else {
+                    showToast('Cannot verify bag offline', true);
                 }
             }
+        };
+
+        window.openPayInOutModal = function(type = 'payIn') {
+            if (!activeBag) return showToast('No active bag', true);
+            const role = getMobileRole(currentUserAccount);
+            if (!ALLOWED_ROLES.includes(role)) return showToast(`Manager PIN required (${role || 'none'})`, true);
+            setPayInOutType(type);
+            document.getElementById('m-pio-amount').value = '';
+            document.getElementById('m-pio-reason').value = '';
+            const m = document.getElementById('pay-inout-modal');
+            m.classList.remove('hidden');
+            m.classList.add('flex');
+        };
+
+        window.setPayInOutType = function(type) {
+            payInOutType = type;
+            document.getElementById('m-btn-payIn').className = `py-2 rounded-lg font-bold text-xs ${type === 'payIn' ? 'bg-emerald-600 text-white' : 'bg-slate-700 text-slate-300'}`;
+            document.getElementById('m-btn-payOut').className = `py-2 rounded-lg font-bold text-xs ${type === 'payOut' ? 'bg-amber-600 text-white' : 'bg-slate-700 text-slate-300'}`;
+        };
+
+        window.closePayInOutModal = function() {
+            const m = document.getElementById('pay-inout-modal');
+            m.classList.add('hidden');
+            m.classList.remove('flex');
+        };
+
+        window.submitPayInOutModal = async function() {
+            const amt = parseFloat(document.getElementById('m-pio-amount').value);
+            if (isNaN(amt) || amt <= 0) return showToast('Enter valid amount', true);
+            const reason = document.getElementById('m-pio-reason').value.trim();
+            const field = payInOutType === 'payIn' ? 'payIns' : 'payOuts';
+            const list = [...(activeBag[field] || []), { amount: amt, reason, by: currentUserAccount.name, at: new Date().toISOString() }];
+            cacheActiveBag({ ...activeBag, [field]: list });
+            try { await updateDoc(doc(bagsRef, activeBag.id), { [field]: list }); } catch (_) { queueBagSync(activeBag.id, { [field]: list }); }
+            showToast(`${payInOutType === 'payIn' ? 'Pay In' : 'Pay Out'} logged`);
+            closePayInOutModal();
+        };
+
+        document.getElementById('m-z-check').addEventListener('change', (e) => {
+            document.getElementById('m-z-btn').disabled = !e.target.checked;
+        });
+
+        window.openZConfirmModal = function() {
+            if (!activeBag) return showToast('No active bag', true);
+            document.getElementById('m-z-bag').textContent = activeBag.id;
+            document.getElementById('m-z-user').textContent = currentUserAccount?.name || 'Unknown';
+            document.getElementById('m-z-cart').textContent = String(cart.length);
+            document.getElementById('m-z-check').checked = false;
+            document.getElementById('m-z-btn').disabled = true;
+            const m = document.getElementById('close-drawer-modal');
+            m.classList.remove('hidden');
+            m.classList.add('flex');
+        };
+
+        window.closeZConfirmModal = function() {
+            const m = document.getElementById('close-drawer-modal');
+            m.classList.add('hidden');
+            m.classList.remove('flex');
+        };
+
+        window.confirmCloseDrawerAndPrintZ = async function() {
+            if (!document.getElementById('m-z-check').checked || !activeBag) return;
+            const bagToClose = { ...activeBag };
+            let bagReceipts = readJson(RECEIPTS_CACHE_KEY, []).filter(r => r.bagId === bagToClose.id);
+            try {
+                const snap = await getDocs(query(receiptsRef, where('bagId', '==', bagToClose.id)));
+                if (!snap.empty) bagReceipts = snap.docs.map(d => d.data());
+            } catch (_) {}
+
+            let cashSales = 0, cardSales = 0, checkSales = 0;
+            bagReceipts.forEach(r => (r.payments || []).forEach(p => {
+                if (p.method === 'CASH') cashSales += Number(p.amount || 0);
+                else if (p.method === 'CREDIT') cardSales += Number(p.amount || 0);
+                else if (p.method === 'CHECK') checkSales += Number(p.amount || 0);
+            }));
+
+            const payIn = (bagToClose.payIns || []).reduce((s, x) => s + Number(x.amount || 0), 0);
+            const payOut = (bagToClose.payOuts || []).reduce((s, x) => s + Number(x.amount || 0), 0);
+            const expectedCash = Number(bagToClose.startingFloat || 0) + cashSales + payIn - payOut;
+            const closedBy = currentUserAccount?.name || 'Cashier';
+            const patch = { status: 'closed_pending_count', expectedCash, closedBy, closedAtIso: new Date().toISOString() };
+
+            try { await updateDoc(doc(bagsRef, bagToClose.id), { ...patch, closedAt: serverTimestamp() }); }
+            catch (_) { queueBagSync(bagToClose.id, patch); }
+
+            document.getElementById('print-receipt').innerHTML = `
+                <div style="text-align:center;border-bottom:1px dashed #000;padding-bottom:6px;margin-bottom:6px;">
+                    <h3 style="margin:0;">MOBILE Z-REPORT</h3>
+                    <p style="margin:2px 0;font-size:11px;">Bag: ${bagToClose.id} | ${closedBy}</p>
+                </div>
+                <div style="font-size:12px;">
+                    <div>Float: ${formatMoney(bagToClose.startingFloat)}</div>
+                    <div>Cash Sales: ${formatMoney(cashSales)}</div>
+                    <div>Pay Ins: +${formatMoney(payIn)}</div>
+                    <div>Pay Outs: -${formatMoney(payOut)}</div>
+                    <div style="border-top:1px dashed #000;margin-top:6px;padding-top:4px;font-weight:bold;">Expected Cash: ${formatMoney(expectedCash)}</div>
+                    <div>Card: ${formatMoney(cardSales)} | Check: ${formatMoney(checkSales)}</div>
+                </div>`;
+            window.print();
+            closeZConfirmModal();
+            cacheActiveBag(null);
+            cart = [];
+            payments = [];
+            switchScreen('lock');
+        };
+
+        window.lockRegister = function() {
+            if (cart.length > 0 && !confirm("Void current transaction and lock mobile register?")) return;
             cart = [];
             switchScreen('lock');
         };
 
-        // 2. REGISTER & RECEIPT LOGIC
         window.handleScanSubmit = function() {
-            if (isVoidMode) {
-                toggleVoidMode(false);
-            }
+            if (isVoidMode) toggleVoidMode(false);
             const input = document.getElementById('sku-input');
             const sku = input.value.trim();
-            if (sku) {
-                processBarcode(sku);
-                input.value = '';
-                input.focus();
-            }
+            if (sku) { processBarcode(sku); input.value = ''; input.focus(); }
         };
 
         window.processBarcode = function(sku) {
             const item = inventoryData.find(i => i.sku === sku);
-            if (item) {
-                let currentPrice = item.price;
-                
-                if (item.modifier && item.modifier.active) {
-                    if (item.modifier.type === 'percent') {
-                        currentPrice = currentPrice * (1 + (item.modifier.value / 100));
-                    } else if (item.modifier.type === 'flat') {
-                        currentPrice = currentPrice + item.modifier.value;
-                    }
-                    currentPrice = Math.max(0, currentPrice);
-                }
-
-                cart.push({ 
-                    ...item, 
-                    price: currentPrice, 
-                    basePrice: item.price, 
-                    uid: String(Date.now() + Math.random())
-                });
-                
-                renderCart();
-            } else {
-                showToast(`UPC ${sku} not found`, true);
+            if (!item) return showToast(`UPC ${sku} not found`, true);
+            let currentPrice = item.price;
+            if (item.modifier?.active) {
+                currentPrice = item.modifier.type === 'percent' ? item.price * (1 + item.modifier.value / 100) : item.price + item.modifier.value;
+                currentPrice = Math.max(0, currentPrice);
             }
+            cart.push({ ...item, price: currentPrice, uid: String(Date.now() + Math.random()) });
+            renderCart();
         };
 
         function renderCart() {
             const list = document.getElementById('cart-list');
-            const countEl = document.getElementById('receipt-live-count');
-            const totalEl = document.getElementById('register-total');
-            
-            list.innerHTML = '';
-            let subtotal = 0;
-            countEl.textContent = cart.length;
-
+            document.getElementById('receipt-live-count').textContent = cart.length;
             if (cart.length === 0) {
                 list.innerHTML = `<div class="text-center text-gray-400 py-8 italic">Scan an item or tap Search to begin...</div>`;
-                totalEl.textContent = "$0.00";
+                document.getElementById('register-total').textContent = "$0.00";
                 return;
             }
-
+            let subtotal = 0;
+            list.innerHTML = '';
             cart.forEach(item => {
                 subtotal += item.price;
                 const isChecked = selectedVoidUids.has(item.uid);
-
                 const row = document.createElement('div');
-                row.className = `flex justify-between items-center py-1 px-1 rounded transition-colors ${isVoidMode ? 'cursor-pointer hover:bg-red-50' : ''} ${isChecked ? 'bg-red-100 line-through text-red-700' : ''}`;
-                
-                if (isVoidMode) {
-                    row.onclick = () => toggleVoidCheckbox(item.uid);
-                }
-
-                row.innerHTML = `
-                    <div class="flex items-center gap-2 pr-2 overflow-hidden">
-                        ${isVoidMode ? `<input type="checkbox" ${isChecked ? 'checked' : ''} class="w-4 h-4 accent-red-600 pointer-events-none shrink-0">` : ''}
-                        <div class="truncate">
-                            <span class="font-medium">${item.name}</span>
-                            <span class="text-[10px] text-gray-500 block">UPC: ${item.sku}</span>
-                        </div>
-                    </div>
-                    <span class="font-bold shrink-0">${formatMoney(item.price)}</span>
-                `;
+                row.className = `flex justify-between items-center py-1 px-1 rounded ${isVoidMode ? 'cursor-pointer hover:bg-red-50' : ''} ${isChecked ? 'bg-red-100 line-through text-red-700' : ''}`;
+                if (isVoidMode) row.onclick = () => { if (selectedVoidUids.has(item.uid)) selectedVoidUids.delete(item.uid); else selectedVoidUids.add(item.uid); document.getElementById('void-selected-count').textContent = selectedVoidUids.size; renderCart(); };
+                row.innerHTML = `<div class="flex items-center gap-2 pr-2 overflow-hidden">${isVoidMode ? `<input type="checkbox" ${isChecked ? 'checked' : ''} class="w-4 h-4 accent-red-600 pointer-events-none shrink-0">` : ''}<div class="truncate"><span class="font-medium">${item.name}</span><span class="text-[10px] text-gray-500 block">UPC: ${item.sku}</span></div></div><span class="font-bold shrink-0">${formatMoney(item.price)}</span>`;
                 list.appendChild(row);
             });
-
-            // Scroll receipt container to bottom
-            const mainContainer = list.closest('main');
-            if (mainContainer) mainContainer.scrollTop = mainContainer.scrollHeight;
-            totalEl.textContent = formatMoney(subtotal);
+            document.getElementById('register-total').textContent = formatMoney(subtotal);
         }
 
-        function getCartTotal() {
-            return cart.reduce((sum, item) => sum + item.price, 0);
-        }
+        const getCartTotal = () => cart.reduce((sum, item) => sum + item.price, 0);
 
-        // VOID MODE LOGIC
         window.toggleVoidMode = function(enable) {
-            if (enable && cart.length === 0) {
-                showToast("Cart is empty", true);
-                return;
-            }
+            if (enable && cart.length === 0) return showToast("Cart is empty", true);
             isVoidMode = enable;
             selectedVoidUids.clear();
-            updateVoidCount();
-
+            document.getElementById('void-selected-count').textContent = '0';
             document.getElementById('void-mode-banner').classList.toggle('hidden', !enable);
             document.getElementById('standard-bottom-bar').classList.toggle('hidden', enable);
             document.getElementById('void-bottom-bar').classList.toggle('hidden', !enable);
             renderCart();
         };
 
-        function toggleVoidCheckbox(uid) {
-            if (selectedVoidUids.has(uid)) {
-                selectedVoidUids.delete(uid);
-            } else {
-                selectedVoidUids.add(uid);
-            }
-            updateVoidCount();
-            renderCart();
-        }
-
-        function updateVoidCount() {
-            document.getElementById('void-selected-count').textContent = selectedVoidUids.size;
-        }
-
         window.confirmVoidSelected = function() {
-            if (selectedVoidUids.size === 0) {
-                showToast("Select at least one item to void", true);
-                return;
-            }
-            const removedCount = selectedVoidUids.size;
+            if (selectedVoidUids.size === 0) return showToast("Select at least one item", true);
             cart = cart.filter(item => !selectedVoidUids.has(item.uid));
-            showToast(`Voided ${removedCount} item(s)`);
             toggleVoidMode(false);
         };
 
-        // 3. SEARCH SCREEN LOGIC
         window.renderPOSInventory = function(filterStr = '') {
             const list = document.getElementById('pos-inventory-list');
-            if (!list) return;
-            
-            list.innerHTML = '';
-            const searchLower = filterStr.toLowerCase();
-            
-            const filtered = inventoryData.filter(i => 
-                i.sku.toLowerCase().includes(searchLower) || 
-                i.name.toLowerCase().includes(searchLower)
-            );
-
-            if (filtered.length === 0) {
-                list.innerHTML = `<div class="p-6 text-center text-slate-400 text-sm">No matching items found</div>`;
-                return;
-            }
-
-            filtered.forEach(item => {
-                const row = document.createElement('button');
-                row.type = 'button';
-                row.className = 'w-full text-left p-3.5 flex justify-between items-center active:bg-blue-600 transition-colors';
-                row.onclick = () => {
-                    processBarcode(item.sku);
-                    showToast(`Added ${item.name}`);
-                    switchScreen('register');
-                };
-                
-                row.innerHTML = `
-                    <div class="pr-3">
-                        <div class="font-bold text-slate-100 text-sm">${item.name}</div>
-                        <div class="text-xs text-slate-400">UPC: ${item.sku}</div>
-                    </div>
-                    <div class="font-bold text-green-400 text-sm shrink-0">${formatMoney(item.price)}</div>
-                `;
-                list.appendChild(row);
-            });
+            const s = filterStr.toLowerCase();
+            const filtered = inventoryData.filter(i => i.sku.toLowerCase().includes(s) || i.name.toLowerCase().includes(s));
+            list.innerHTML = filtered.map(item => `<button type="button" onclick="processBarcode('${item.sku}'); switchScreen('register');" class="w-full text-left p-3.5 flex justify-between items-center active:bg-blue-600"><div class="pr-3"><div class="font-bold text-slate-100 text-sm">${item.name}</div><div class="text-xs text-slate-400">UPC: ${item.sku}</div></div><div class="font-bold text-green-400 text-sm">${formatMoney(item.price)}</div></button>`).join('');
         };
 
-        window.closeSearchScreen = function() {
-            switchScreen('register');
-        };
-
-        // 4. PAYMENT SCREEN LOGIC
-        window.openPaymentScreen = function() {
-            if (cart.length === 0) {
-                showToast("Cart is empty", true);
-                return;
-            }
-            switchScreen('payment');
-        };
+        window.closeSearchScreen = () => switchScreen('register');
+        window.openPaymentScreen = () => cart.length ? switchScreen('payment') : showToast("Cart is empty", true);
 
         function resetPaymentScreen() {
-            payments = [];
-            currentPaymentType = null;
-            pendingCreditAmount = null;
+            payments = []; currentPaymentType = null; pendingCreditAmount = null;
             document.getElementById('payment-options').classList.remove('hidden');
             document.getElementById('payment-input-area').classList.add('hidden');
             document.getElementById('payment-complete-overlay').classList.add('hidden');
@@ -736,11 +732,9 @@
 
         function updatePaymentTotals() {
             const total = getCartTotal();
-            const paid = payments.reduce((sum, p) => sum + p.amount, 0);
+            const paid = payments.reduce((s, p) => s + p.amount, 0);
             const balance = total - paid;
-
             document.getElementById('payment-total-due').textContent = formatMoney(total);
-            
             if (balance <= 0.001) {
                 document.getElementById('payment-balance').textContent = "$0.00";
                 document.getElementById('payment-change').textContent = formatMoney(Math.abs(balance));
@@ -750,248 +744,93 @@
                 document.getElementById('payment-balance').textContent = formatMoney(balance);
                 document.getElementById('payment-change').textContent = "$0.00";
             }
-
-            const list = document.getElementById('applied-payments-list');
-            list.innerHTML = '';
-            if (payments.length === 0) {
-                list.innerHTML = `<span class="text-slate-500 italic">No payments applied yet</span>`;
-            } else {
-                payments.forEach(p => {
-                    list.innerHTML += `
-                        <div class="flex justify-between bg-slate-700 px-2.5 py-1.5 rounded">
-                            <span>${p.method} ${p.meta || ''}</span>
-                            <span class="text-green-400 font-bold">${formatMoney(p.amount)}</span>
-                        </div>
-                    `;
-                });
-            }
+            document.getElementById('applied-payments-list').innerHTML = payments.length
+                ? payments.map(p => `<div class="flex justify-between bg-slate-700 px-2.5 py-1.5 rounded"><span>${p.method} ${p.meta || ''}</span><span class="text-green-400 font-bold">${formatMoney(p.amount)}</span></div>`).join('')
+                : `<span class="text-slate-500 italic">No payments applied yet</span>`;
         }
 
-        window.handlePaymentBack = function() {
-            if (currentPaymentType !== null) {
-                cancelCurrentTender();
-            } else {
-                switchScreen('register');
-            }
-        };
-
+        window.handlePaymentBack = () => currentPaymentType ? cancelCurrentTender() : switchScreen('register');
         window.startTender = function(type) {
-            const total = getCartTotal();
-            const paid = payments.reduce((sum, p) => sum + p.amount, 0);
-            const balance = Math.max(0, total - paid);
-
+            const balance = Math.max(0, getCartTotal() - payments.reduce((s, p) => s + p.amount, 0));
             currentPaymentType = type;
             document.getElementById('payment-options').classList.add('hidden');
-            const inputArea = document.getElementById('payment-input-area');
-            const amtInput = document.getElementById('payment-amount-input');
-            const chkInput = document.getElementById('payment-check-input');
-            const cardTypes = document.getElementById('payment-card-types');
-            const actionBtns = document.getElementById('tender-action-buttons');
-            
-            inputArea.classList.remove('hidden');
-            cardTypes.classList.add('hidden');
-            actionBtns.classList.remove('hidden');
-            
-            if (type === 'CASH') {
-                document.getElementById('payment-input-title').textContent = "ENTER CASH TENDERED";
-                chkInput.classList.add('hidden');
-                amtInput.classList.remove('hidden');
-                amtInput.value = balance.toFixed(2);
-                setTimeout(() => { amtInput.focus(); amtInput.select(); }, 50);
-            } 
-            else if (type === 'CREDIT') {
-                document.getElementById('payment-input-title').textContent = "ENTER CARD AMOUNT";
-                chkInput.classList.add('hidden');
-                amtInput.classList.remove('hidden');
-                amtInput.value = balance.toFixed(2);
-                setTimeout(() => { amtInput.focus(); amtInput.select(); }, 50);
-            }
-            else if (type === 'CHECK') {
+            document.getElementById('payment-input-area').classList.remove('hidden');
+            document.getElementById('payment-card-types').classList.add('hidden');
+            document.getElementById('tender-action-buttons').classList.remove('hidden');
+            const amt = document.getElementById('payment-amount-input');
+            const chk = document.getElementById('payment-check-input');
+            if (type === 'CHECK') {
                 document.getElementById('payment-input-title').textContent = "ENTER CHECK NUMBER";
-                amtInput.classList.add('hidden');
-                chkInput.classList.remove('hidden');
-                chkInput.value = '';
-                amtInput.value = balance.toFixed(2);
-                setTimeout(() => chkInput.focus(), 50);
+                amt.classList.add('hidden'); chk.classList.remove('hidden'); chk.value = ''; amt.value = balance.toFixed(2); setTimeout(() => chk.focus(), 50);
+            } else {
+                document.getElementById('payment-input-title').textContent = `ENTER ${type} AMOUNT`;
+                chk.classList.add('hidden'); amt.classList.remove('hidden'); amt.value = balance.toFixed(2); setTimeout(() => { amt.focus(); amt.select(); }, 50);
             }
         };
 
         window.cancelCurrentTender = function() {
-            currentPaymentType = null;
-            pendingCreditAmount = null;
+            currentPaymentType = null; pendingCreditAmount = null;
             document.getElementById('payment-input-area').classList.add('hidden');
-            document.getElementById('payment-card-types').classList.add('hidden');
             document.getElementById('payment-options').classList.remove('hidden');
         };
 
         window.submitTenderInput = function() {
-            const amtInput = document.getElementById('payment-amount-input');
-            const chkInput = document.getElementById('payment-check-input');
-
+            const amt = document.getElementById('payment-amount-input');
+            const chk = document.getElementById('payment-check-input');
             if (currentPaymentType === 'CASH') {
-                const amt = parseFloat(amtInput.value);
-                if (!isNaN(amt) && amt > 0) {
-                    addPayment('CASH', amt);
-                } else {
-                    showToast("Enter valid amount", true);
-                }
-            } 
-            else if (currentPaymentType === 'CREDIT' && pendingCreditAmount === null) {
-                const amt = parseFloat(amtInput.value);
-                if (!isNaN(amt) && amt > 0) {
-                    pendingCreditAmount = amt;
-                    amtInput.classList.add('hidden');
-                    document.getElementById('tender-action-buttons').classList.add('hidden');
-                    document.getElementById('payment-input-title').textContent = "SELECT CARD TYPE";
-                    document.getElementById('payment-card-types').classList.remove('hidden');
-                } else {
-                    showToast("Enter valid amount", true);
-                }
-            }
-            else if (currentPaymentType === 'CHECK') {
-                if (!chkInput.classList.contains('hidden')) {
-                    if (chkInput.value.trim() === '') {
-                        showToast("Enter check number", true);
-                        return;
-                    }
-                    chkInput.classList.add('hidden');
-                    amtInput.classList.remove('hidden');
-                    document.getElementById('payment-input-title').textContent = "ENTER CHECK AMOUNT";
-                    setTimeout(() => { amtInput.focus(); amtInput.select(); }, 50);
-                } else {
-                    const amt = parseFloat(amtInput.value);
-                    if (!isNaN(amt) && amt > 0) {
-                        addPayment('CHECK', amt, `(#${chkInput.value.trim()})`);
-                    } else {
-                        showToast("Enter valid amount", true);
-                    }
-                }
+                const v = parseFloat(amt.value); if (v > 0) addPayment('CASH', v);
+            } else if (currentPaymentType === 'CREDIT' && pendingCreditAmount === null) {
+                const v = parseFloat(amt.value); if (v > 0) { pendingCreditAmount = v; amt.classList.add('hidden'); document.getElementById('tender-action-buttons').classList.add('hidden'); document.getElementById('payment-input-title').textContent = "SELECT CARD TYPE"; document.getElementById('payment-card-types').classList.remove('hidden'); }
+            } else if (currentPaymentType === 'CHECK') {
+                if (!chk.classList.contains('hidden')) {
+                    if (!chk.value.trim()) return showToast("Enter check #", true);
+                    chk.classList.add('hidden'); amt.classList.remove('hidden'); document.getElementById('payment-input-title').textContent = "ENTER CHECK AMOUNT"; setTimeout(() => { amt.focus(); amt.select(); }, 50);
+                } else { const v = parseFloat(amt.value); if (v > 0) addPayment('CHECK', v, `(#${chk.value.trim()})`); }
             }
         };
 
-        window.selectCardType = function(cardType) {
-            if (pendingCreditAmount !== null) {
-                addPayment('CREDIT', pendingCreditAmount, `(${cardType})`);
-                pendingCreditAmount = null;
-            }
-        };
+        window.selectCardType = (cardType) => { if (pendingCreditAmount !== null) { addPayment('CREDIT', pendingCreditAmount, `(${cardType})`); pendingCreditAmount = null; } };
 
         function addPayment(method, amount, meta = '') {
             payments.push({ method, amount, meta });
             currentPaymentType = null;
             document.getElementById('payment-input-area').classList.add('hidden');
-            document.getElementById('payment-card-types').classList.add('hidden');
             document.getElementById('payment-options').classList.remove('hidden');
             updatePaymentTotals();
         }
 
         window.finalizeTransaction = async function() {
-            showToast("Finalizing & Printing...");
-            
-            const receipt = {
-                timestamp: serverTimestamp(),
+            const localId = `MRCP-${Date.now()}`;
+            const receiptLocal = {
+                id: localId,
+                createdAtIso: new Date().toISOString(),
                 cashierName: currentUserAccount ? currentUserAccount.name : 'Unknown Cashier',
                 type: 'sale',
+                bagId: activeBag ? activeBag.id : null,
                 items: cart.map(i => ({ sku: i.sku, name: i.name, price: i.price })),
                 total: getCartTotal(),
-                payments: payments
+                payments
             };
+            const cachedReceipts = readJson(RECEIPTS_CACHE_KEY, []);
+            cachedReceipts.push(receiptLocal);
+            writeJson(RECEIPTS_CACHE_KEY, cachedReceipts.slice(-500));
 
+            let savedDocId = localId;
             try {
-                const newReceiptRef = doc(receiptsRef);
-                await setDoc(newReceiptRef, receipt);
-                
-                const stockDeductions = {};
-                cart.forEach(cartItem => {
-                    const localItem = inventoryData.find(i => i.sku === cartItem.sku);
-                    if (localItem && localItem.isBundle && localItem.components) {
-                        localItem.components.forEach(comp => {
-                            stockDeductions[comp.sku] = (stockDeductions[comp.sku] || 0) + (comp.qty || 1);
-                        });
-                    } else {
-                        stockDeductions[cartItem.sku] = (stockDeductions[cartItem.sku] || 0) + 1;
-                    }
-                });
+                const newRef = doc(receiptsRef);
+                await setDoc(newRef, { ...receiptLocal, timestamp: serverTimestamp() });
+                savedDocId = newRef.id;
+                const deductions = {};
+                cart.forEach(c => { deductions[c.sku] = (deductions[c.sku] || 0) + 1; });
+                for (const sku in deductions) { try { await updateDoc(doc(inventoryRef, sku), { floorStock: increment(-deductions[sku]) }); } catch (_) {} }
+            } catch (_) { showToast('Offline: receipt cached', false); }
 
-                for (const sku in stockDeductions) {
-                    try {
-                        const count = stockDeductions[sku];
-                        await updateDoc(doc(inventoryRef, sku), {
-                            floorStock: increment(-count)
-                        });
-                        const targetItem = inventoryData.find(i => i.sku === sku);
-                        if (targetItem && typeof targetItem.floorStock !== 'undefined') {
-                            targetItem.floorStock -= count;
-                        }
-                    } catch (err) {
-                        console.error(`Error updating stock for ${sku}`, err);
-                    }
-                }
-
-                try { finalSound.play(); } catch(e) {}
-                
-                const printContainer = document.getElementById('print-receipt');
-                
-                let itemsHtml = '';
-                receipt.items.forEach(item => {
-                    itemsHtml += `<div style="display:flex; justify-content:space-between;">
-                        <span>${item.name}</span>
-                        <span>${formatMoney(item.price)}</span>
-                    </div>`;
-                });
-
-                let paymentsHtml = '';
-                receipt.payments.forEach(p => {
-                    paymentsHtml += `<div style="display:flex; justify-content:space-between;">
-                        <span>${p.method} ${p.meta || ''}</span>
-                        <span>${formatMoney(p.amount)}</span>
-                    </div>`;
-                });
-
-                printContainer.innerHTML = `
-                    <div style="text-align:center; border-bottom: 1px dashed #000; padding-bottom: 10px; margin-bottom: 10px;">
-                        <img src="receiptLogo.png" style="width: 150px; height: auto; margin: 0 auto 8px auto; filter: grayscale(100%) contrast(120%); display: block;">
-                        <p style="margin:0; font-size:12px;">Have a wonderful day!</p>
-                    </div>
-                    <div style="margin-bottom: 10px; font-size:12px;">
-                        <div style="display:flex; justify-content:space-between;"><span>Date:</span> <span>${new Date().toLocaleString()}</span></div>
-                        <div style="display:flex; justify-content:space-between;"><strong>Cashier:</strong> <strong>${receipt.cashierName}</strong></div>
-                        <div style="display:flex; justify-content:space-between;"><strong>Receipt ID:</strong> <strong>${newReceiptRef.id}</strong></div>
-                    </div>
-                    <div style="border-top: 1px dashed #000; border-bottom: 1px dashed #000; padding: 10px 0; margin-bottom: 10px; font-size:12px;">
-                        ${itemsHtml}
-                    </div>
-                    <div style="display:flex; justify-content:space-between; font-weight:bold; font-size:14px; margin-bottom: 10px;">
-                        <span>TOTAL:</span>
-                        <span>${formatMoney(receipt.total)}</span>
-                    </div>
-                    <div style="font-size:12px; margin-bottom:20px;">
-                        ${paymentsHtml}
-                    </div>
-                    <div style="text-align:center; margin-bottom: 10px;">
-                        <svg id="barcode"></svg>
-                    </div>
-                    <div style="text-align:center; font-size:10px;">
-                        * * * END OF RECEIPT * * *
-                    </div>
-                `;
-
-                JsBarcode("#barcode", newReceiptRef.id, {
-                    format: "CODE128",
-                    width: 1.1,
-                    height: 40,
-                    displayValue: false,
-                    margin: 0
-                });
-
-                window.print();
-                
-                cart = [];
-                switchScreen('register');
-            } catch (e) {
-                console.error("Failed to save receipt", e);
-                showToast("Error saving transaction", true);
-            }
+            try { finalSound.play(); } catch (_) {}
+            document.getElementById('print-receipt').innerHTML = `<div style="text-align:center;border-bottom:1px dashed #000;padding-bottom:8px;margin-bottom:8px;"><p style="margin:0;font-size:12px;">Have a wonderful day!</p></div><div style="font-size:12px;"><div>Cashier: <b>${receiptLocal.cashierName}</b></div><div>Bag: <b>${receiptLocal.bagId || '--'}</b></div><div>Receipt: <b>${savedDocId}</b></div></div><div style="border-top:1px dashed #000;border-bottom:1px dashed #000;padding:8px 0;margin:8px 0;font-size:12px;">${receiptLocal.items.map(i => `<div style="display:flex;justify-content:space-between;"><span>${i.name}</span><span>${formatMoney(i.price)}</span></div>`).join('')}</div><div style="display:flex;justify-content:space-between;font-weight:bold;"><span>TOTAL:</span><span>${formatMoney(receiptLocal.total)}</span></div><div style="text-align:center;margin-top:8px;"><svg id="barcode"></svg></div>`;
+            JsBarcode("#barcode", savedDocId, { format: "CODE128", width: 1.1, height: 40, displayValue: false, margin: 0 });
+            window.print();
+            cart = []; payments = [];
+            switchScreen('register');
         };
 
         window.addEventListener('DOMContentLoaded', initApp);

@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cash Office | Chaotic Commissary</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"></script>
+    <link rel="icon" type="image/png" href="logo.png">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700;800&display=swap');
+        body { font-family: 'JetBrains Mono', monospace; background-color: #0f172a; color: #e2e8f0; }
+        @media print {
+            body * { visibility: hidden !important; }
+            #print-area, #print-area * { visibility: visible !important; }
+            #print-area { display: block !important; position: absolute; left: 0; top: 0; width: 300px; background: white; color: black; padding: 12px; }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- PIN LOCK OVERLAY (Admin / Manager Only) -->
+    <div id="lock-overlay" class="fixed inset-0 bg-slate-950/95 backdrop-blur z-50 flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 p-8 rounded-2xl max-w-sm w-full text-center shadow-2xl">
+            <i class="ph ph-vault text-5xl text-emerald-400 mb-3"></i>
+            <h1 class="text-2xl font-bold text-white mb-1">CASH OFFICE</h1>
+            <p class="text-xs text-slate-400 mb-6">Manager / Admin PIN required</p>
+            <form onsubmit="event.preventDefault(); verifyPin();">
+                <input type="password" inputmode="numeric" id="co-pin" placeholder="••••"
+                    class="w-full bg-slate-950 border-2 border-slate-700 focus:border-emerald-500 rounded-xl text-center text-3xl tracking-[0.4em] p-3 text-emerald-400 mb-4 outline-none">
+                <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-3 rounded-xl transition-colors">UNLOCK</button>
+            </form>
+            <button onclick="window.location.href='dash.html'" class="mt-4 text-xs text-slate-400 hover:text-white">← Back to Dashboard</button>
+        </div>
+    </div>
+
+    <!-- HEADER -->
+    <header class="bg-slate-900 border-b border-slate-800 p-4 flex flex-wrap justify-between items-center gap-3">
+        <div class="flex items-center gap-3">
+            <i class="ph ph-vault text-3xl text-emerald-400"></i>
+            <div>
+                <h1 class="text-xl font-bold text-white">CASH OFFICE</h1>
+                <p class="text-xs text-slate-400">
+                    Operator: <span id="operator-name" class="text-emerald-400">--</span>
+                    <span id="operator-role" class="ml-1.5 px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-[10px] uppercase text-blue-300">--</span>
+                </p>
+            </div>
+        </div>
+        <div class="flex items-center gap-2">
+            <button onclick="window.location.href='dash.html'" class="bg-slate-800 hover:bg-slate-700 px-3 py-2 rounded-lg text-xs font-bold border border-slate-700">Dashboard</button>
+            <button onclick="logout()" class="bg-red-950/60 hover:bg-red-900 text-red-300 px-3 py-2 rounded-lg text-xs font-bold border border-red-800">Lock</button>
+        </div>
+    </header>
+
+    <!-- TABS -->
+    <nav class="bg-slate-900/60 border-b border-slate-800 px-4 flex gap-2 overflow-x-auto">
+        <button onclick="switchTab('safe')" data-tab="safe" class="tab-btn px-4 py-3 text-xs font-bold border-b-2 border-emerald-400 text-emerald-400">Safe & Drawers</button>
+        <button onclick="switchTab('reconcile')" data-tab="reconcile" class="tab-btn px-4 py-3 text-xs font-bold border-b-2 border-transparent text-slate-400 hover:text-white">Reconcile</button>
+        <button onclick="switchTab('deposits')" data-tab="deposits" class="tab-btn px-4 py-3 text-xs font-bold border-b-2 border-transparent text-slate-400 hover:text-white">Deposits / PayPal</button>
+        <button onclick="switchTab('reports')" data-tab="reports" class="tab-btn px-4 py-3 text-xs font-bold border-b-2 border-transparent text-slate-400 hover:text-white">Reports & eCommerce</button>
+    </nav>
+
+    <main class="flex-1 max-w-7xl w-full mx-auto p-4 space-y-6">
+
+        <!-- TAB 1: SAFE & DRAWERS -->
+        <section id="tab-safe" class="tab-panel space-y-6">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div class="bg-slate-900 border border-emerald-900/60 rounded-2xl p-5">
+                    <p class="text-xs text-slate-400 uppercase">Current Safe Balance</p>
+                    <p id="safe-balance" class="text-4xl font-extrabold text-emerald-400 mt-1">$0.00</p>
+                    <div class="mt-4 flex gap-2">
+                        <input type="number" step="0.01" id="safe-adj-amt" placeholder="Amount" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white outline-none">
+                        <button onclick="adjustSafe(1)" class="bg-emerald-600 hover:bg-emerald-500 px-3 rounded-lg text-xs font-bold">Add</button>
+                        <button onclick="adjustSafe(-1)" class="bg-amber-600 hover:bg-amber-500 px-3 rounded-lg text-xs font-bold">Sub</button>
+                    </div>
+                </div>
+
+                <!-- CREATE DRAWER / MOBILE BAG -->
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 md:col-span-2">
+                    <h2 class="text-sm font-bold text-blue-400 mb-3">CREATE CASH DRAWER / MOBILE BAG</h2>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <select id="new-bag-type" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2.5 text-sm text-white outline-none">
+                            <option value="drawer">Register Drawer</option>
+                            <option value="mobile_bag">Mobile Van Cash Bag</option>
+                        </select>
+                        <input type="number" step="0.01" id="new-bag-float" value="100.00" placeholder="Starting Float $"
+                            class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2.5 text-sm text-emerald-400 font-bold outline-none">
+                        <button onclick="createCashBag()" class="bg-blue-600 hover:bg-blue-500 text-white font-bold rounded-lg px-4 py-2.5 text-sm">
+                            + Build & Print Tag
+                        </button>
+                    </div>
+                    <p class="text-[11px] text-slate-500 mt-2">Creating a bag automatically deducts the starting float from the Safe Balance and generates a scannable barcode for POS / mobilePOS.</p>
+                </div>
+            </div>
+
+            <!-- ACTIVE / SEALED BAGS TABLE -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
+                <div class="p-4 border-b border-slate-800 flex justify-between items-center">
+                    <h2 class="text-sm font-bold text-white">Active & Sealed Bags</h2>
+                    <button onclick="loadAllData()" class="text-xs text-blue-400 hover:underline">Refresh</button>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-xs">
+                        <thead class="bg-slate-950 text-slate-400 uppercase">
+                            <tr>
+                                <th class="p-3">Bag ID</th>
+                                <th class="p-3">Type</th>
+                                <th class="p-3">Float</th>
+                                <th class="p-3">Status</th>
+                                <th class="p-3">Cashier</th>
+                                <th class="p-3 text-right">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="bags-table-body" class="divide-y divide-slate-800"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 2: RECONCILE -->
+        <section id="tab-reconcile" class="tab-panel hidden space-y-4">
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+                <h2 class="text-sm font-bold text-amber-400 mb-3">Bags Pending Manager Count</h2>
+                <div id="reconcile-list" class="space-y-3"></div>
+            </div>
+        </section>
+
+        <!-- TAB 3: DEPOSITS / PAYPAL -->
+        <section id="tab-deposits" class="tab-panel hidden space-y-6">
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+                <h2 class="text-sm font-bold text-blue-400 mb-3">Prepare Bank Deposit / PayPal Cash Load</h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
+                    <select id="dep-method" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2.5 text-sm text-white outline-none">
+                        <option value="PayPal Cash Add (Retail)">PayPal Cash Add (Retail)</option>
+                        <option value="ATM Deposit">ATM Deposit</option>
+                        <option value="Bank Teller Deposit">Bank Teller Deposit</option>
+                    </select>
+                    <input type="number" step="0.01" id="dep-amount" placeholder="Cash Amount $" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2.5 text-sm text-emerald-400 font-bold outline-none">
+                    <input type="number" step="0.01" id="dep-fee" value="0.00" placeholder="Load Fee $ (e.g. 3.95)" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2.5 text-sm text-red-300 outline-none">
+                    <input type="text" id="dep-ref" placeholder="Receipt / Ref #" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2.5 text-sm text-white outline-none">
+                </div>
+                <button onclick="recordDeposit()" class="mt-4 bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-5 py-2.5 rounded-lg text-sm">
+                    Record Deposit & Deduct from Safe
+                </button>
+            </div>
+
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
+                <div class="p-4 border-b border-slate-800"><h2 class="text-sm font-bold text-white">Deposit History</h2></div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-xs">
+                        <thead class="bg-slate-950 text-slate-400 uppercase">
+                            <tr>
+                                <th class="p-3">Date</th>
+                                <th class="p-3">Method</th>
+                                <th class="p-3">Gross Cash</th>
+                                <th class="p-3">Fee</th>
+                                <th class="p-3">Net Posted</th>
+                                <th class="p-3">Ref #</th>
+                            </tr>
+                        </thead>
+                        <tbody id="deposits-table-body" class="divide-y divide-slate-800"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 4: REPORTS & ECOMMERCE -->
+        <section id="tab-reports" class="tab-panel hidden space-y-6">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+                    <p class="text-xs text-slate-400 uppercase">In-Store / Mobile POS Sales</p>
+                    <p id="rpt-pos-total" class="text-3xl font-extrabold text-green-400 mt-1">$0.00</p>
+                    <p id="rpt-pos-count" class="text-xs text-slate-500 mt-1">0 receipts</p>
+                </div>
+                <div class="bg-slate-900 border border-blue-900/60 rounded-2xl p-5">
+                    <p class="text-xs text-slate-400 uppercase">eCommerce Sales (Online)</p>
+                    <p id="rpt-ecom-total" class="text-3xl font-extrabold text-blue-400 mt-1">$0.00</p>
+                    <p id="rpt-ecom-count" class="text-xs text-slate-500 mt-1">0 online orders</p>
+                </div>
+                <div class="bg-slate-900 border border-emerald-900/60 rounded-2xl p-5">
+                    <p class="text-xs text-slate-400 uppercase">Combined Gross Sales</p>
+                    <p id="rpt-grand-total" class="text-3xl font-extrabold text-white mt-1">$0.00</p>
+                    <button onclick="printSummaryReport()" class="mt-2 text-xs text-emerald-400 hover:underline">Print Report Slip →</button>
+                </div>
+            </div>
+
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
+                <div class="p-4 border-b border-slate-800"><h2 class="text-sm font-bold text-blue-400">Recent eCommerce Sales (index.html)</h2></div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-xs">
+                        <thead class="bg-slate-950 text-slate-400 uppercase">
+                            <tr>
+                                <th class="p-3">Order ID</th>
+                                <th class="p-3">Customer</th>
+                                <th class="p-3">Payment</th>
+                                <th class="p-3 text-right">Total</th>
+                            </tr>
+                        </thead>
+                        <tbody id="ecom-table-body" class="divide-y divide-slate-800"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- PRINT CONTAINER -->
+    <div id="print-area" class="hidden"></div>
+
+    <!-- TOAST -->
+    <div id="toast" class="fixed bottom-5 right-5 bg-emerald-600 text-white px-4 py-2.5 rounded-xl text-xs font-bold shadow-xl hidden z-50"></div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, doc, getDoc, getDocs, setDoc, updateDoc, increment, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-pos-app';
+        const firebaseConfig = {
+            apiKey: "AIzaSyDuFg74Dvh8FydVdnvKlhShWTHq7SZASC0",
+            authDomain: "chaotic-commissary.firebaseapp.com",
+            projectId: "chaotic-commissary",
+            storageBucket: "chaotic-commissary.firebasestorage.app",
+            messagingSenderId: "282428310882",
+            appId: "1:282428310882:web:226ebc367cc69c296cd83b",
+            measurementId: "G-9S32HHN1Y2"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        const accountsRef = collection(db, 'artifacts', appId, 'public', 'data', 'accounts');
+        const safeDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'cash_office', 'safe');
+        const bagsRef = collection(db, 'artifacts', appId, 'public', 'data', 'cash_bags');
+        const depositsRef = collection(db, 'artifacts', appId, 'public', 'data', 'bank_deposits');
+        const receiptsRef = collection(db, 'artifacts', appId, 'public', 'data', 'receipts');
+
+        const ALLOWED_ROLES = ['admin', 'manager', 'store_manager', 'owner', 'lead'];
+
+        let currentUser = null;
+        let safeBalance = 0;
+        let bags = [];
+        let deposits = [];
+        let receipts = [];
+
+        const fmt = (n) => `$${Number(n || 0).toFixed(2)}`;
+        const showToast = (msg, err = false) => {
+            const t = document.getElementById('toast');
+            t.textContent = msg;
+            t.className = `fixed bottom-5 right-5 px-4 py-2.5 rounded-xl text-xs font-bold shadow-xl z-50 text-white ${err ? 'bg-red-600' : 'bg-emerald-600'}`;
+            t.classList.remove('hidden');
+            setTimeout(() => t.classList.add('hidden'), 2800);
+        };
+
+        function resolveRole(account) {
+            if (!account) return '';
+            if (account.isAdmin === true) return 'admin';
+            if (account.isManager === true) return 'manager';
+
+            if (Array.isArray(account.roles)) {
+                const match = account.roles.map(r => String(r).toLowerCase().trim()).find(r => ALLOWED_ROLES.includes(r));
+                if (match) return match;
+            }
+
+            const candidates = [
+                account.department,
+                account.role,
+                account.accessLevel,
+                account.jobTitle
+            ];
+            for (const c of candidates) {
+                if (typeof c === 'string' && c.trim()) return c.toLowerCase().trim();
+            }
+            return '';
+        }
+
+        window.verifyPin = async () => {
+            const pin = document.getElementById('co-pin').value.trim();
+            if (!pin) return;
+            try {
+                await signInAnonymously(auth);
+                const snap = await getDocs(accountsRef);
+                const matches = [];
+                snap.forEach(d => {
+                    const data = d.data();
+                    if (String(data.pin ?? '').trim() === pin) {
+                        const resolvedRole = resolveRole(data);
+                        matches.push({ id: d.id, ...data, _resolvedRole: resolvedRole });
+                    }
+                });
+
+                let found = matches.find(m => ALLOWED_ROLES.includes(m._resolvedRole)) || matches[0] || null;
+                if (!found && snap.empty && pin === '1234') {
+                    found = { id: 'admin-user', name: 'System Admin', department: 'Admin', _resolvedRole: 'admin' };
+                }
+
+                if (!found) return showToast('Invalid PIN', true);
+
+                const role = found._resolvedRole || resolveRole(found);
+                if (!ALLOWED_ROLES.includes(role)) {
+                    console.warn('Matched accounts for PIN:', matches);
+                    return showToast(`Blocked: "${found.preferredName || found.name}" has department/role "${role || 'none'}"`, true);
+                }
+
+                currentUser = { ...found, role };
+                const displayName = found.preferredName || found.name || found.legalName || 'Operator';
+                document.getElementById('operator-name').textContent = displayName;
+                document.getElementById('operator-role').textContent = role;
+                document.getElementById('lock-overlay').classList.add('hidden');
+                await loadAllData();
+            } catch (e) {
+                console.error(e);
+                showToast('Login error', true);
+            }
+        };
+
+        window.logout = () => {
+            currentUser = null;
+            document.getElementById('co-pin').value = '';
+            document.getElementById('operator-name').textContent = '--';
+            document.getElementById('operator-role').textContent = '--';
+            document.getElementById('lock-overlay').classList.remove('hidden');
+        };
+
+        window.switchTab = (tab) => {
+            document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+            document.getElementById(`tab-${tab}`).classList.remove('hidden');
+            document.querySelectorAll('.tab-btn').forEach(b => {
+                const active = b.dataset.tab === tab;
+                b.className = `tab-btn px-4 py-3 text-xs font-bold border-b-2 ${active ? 'border-emerald-400 text-emerald-400' : 'border-transparent text-slate-400 hover:text-white'}`;
+            });
+        };
+
+        window.loadAllData = async () => {
+            const sSnap = await getDoc(safeDocRef);
+            safeBalance = sSnap.exists() ? Number(sSnap.data().cashOnHand || 0) : 0;
+            document.getElementById('safe-balance').textContent = fmt(safeBalance);
+
+            const bSnap = await getDocs(bagsRef);
+            bags = bSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+            renderBags();
+            renderReconcile();
+
+            const dSnap = await getDocs(depositsRef);
+            deposits = dSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+            renderDeposits();
+
+            const rSnap = await getDocs(receiptsRef);
+            receipts = rSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+            renderReports();
+        };
+
+        window.adjustSafe = async (dir) => {
+            const amt = parseFloat(document.getElementById('safe-adj-amt').value);
+            if (isNaN(amt) || amt <= 0) return showToast('Enter valid amount', true);
+            await setDoc(safeDocRef, { cashOnHand: increment(amt * dir), lastAuditBy: currentUser.name, lastAuditAt: serverTimestamp() }, { merge: true });
+            document.getElementById('safe-adj-amt').value = '';
+            showToast('Safe balance updated');
+            await loadAllData();
+        };
+
+        window.createCashBag = async () => {
+            const type = document.getElementById('new-bag-type').value;
+            const startingFloat = parseFloat(document.getElementById('new-bag-float').value);
+            if (isNaN(startingFloat) || startingFloat < 0) return showToast('Invalid float amount', true);
+
+            const bagId = `${type === 'mobile_bag' ? 'MB' : 'DR'}-${Math.floor(1000 + Math.random() * 9000)}`;
+            await setDoc(doc(bagsRef, bagId), {
+                id: bagId,
+                type,
+                startingFloat,
+                status: 'sealed',
+                assignedTo: null,
+                payIns: [],
+                payOuts: [],
+                createdAt: serverTimestamp(),
+                createdBy: currentUser.name
+            });
+            await setDoc(safeDocRef, { cashOnHand: increment(-startingFloat), lastAuditAt: serverTimestamp() }, { merge: true });
+            showToast(`Created ${bagId}`);
+            printBagTag(bagId, type, startingFloat);
+            await loadAllData();
+        };
+
+        window.printBagTag = (bagId, type, floatAmt) => {
+            const p = document.getElementById('print-area');
+            p.innerHTML = `
+                <div style="text-align:center;">
+                    <h2 style="margin:0; font-size:16px;">CHAOTIC COMMISSARY</h2>
+                    <p style="margin:2px 0 8px 0; font-size:11px;">${type === 'mobile_bag' ? 'MOBILE CASH BAG' : 'REGISTER DRAWER'}</p>
+                    <p style="font-size:18px; font-weight:bold; margin:4px 0;">${bagId}</p>
+                    <p style="font-size:12px; margin:2px 0 8px 0;">Float: ${fmt(floatAmt)}</p>
+                    <svg id="bag-bc"></svg>
+                </div>`;
+            JsBarcode("#bag-bc", bagId, { format: "CODE128", width: 1.5, height: 48, displayValue: true });
+            window.print();
+        };
+
+        function renderBags() {
+            const tbody = document.getElementById('bags-table-body');
+            tbody.innerHTML = bags.map(b => `
+                <tr>
+                    <td class="p-3 font-bold text-white">${b.id}</td>
+                    <td class="p-3 text-slate-300">${b.type === 'mobile_bag' ? 'Mobile Bag' : 'Drawer'}</td>
+                    <td class="p-3 text-emerald-400 font-bold">${fmt(b.startingFloat)}</td>
+                    <td class="p-3"><span class="px-2 py-0.5 rounded bg-slate-800 border border-slate-700">${b.status}</span></td>
+                    <td class="p-3 text-slate-300">${b.assignedTo || '--'}</td>
+                    <td class="p-3 text-right">
+                        <button onclick="printBagTag('${b.id}','${b.type}',${b.startingFloat})" class="text-blue-400 hover:underline">Print Tag</button>
+                    </td>
+                </tr>`).join('') || `<tr><td colspan="6" class="p-4 text-center text-slate-500">No bags created yet</td></tr>`;
+        }
+
+        function renderReconcile() {
+            const container = document.getElementById('reconcile-list');
+            const pending = bags.filter(b => b.status === 'closed_pending_count');
+            if (!pending.length) {
+                container.innerHTML = `<p class="text-xs text-slate-500">No closed drawers waiting for reconciliation.</p>`;
+                return;
+            }
+            container.innerHTML = pending.map(b => {
+                const expected = Number(b.expectedCash ?? b.startingFloat);
+                return `
+                <div class="bg-slate-950 border border-slate-800 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <p class="font-bold text-white">${b.id} <span class="text-xs text-slate-400">(${b.assignedTo || 'Unknown'})</span></p>
+                        <p class="text-xs text-slate-400">Expected Cash: <span class="text-emerald-400 font-bold">${fmt(expected)}</span></p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <input type="number" step="0.01" id="cnt-${b.id}" placeholder="Counted $" class="w-28 bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-sm text-white">
+                        <button onclick="finalizeBag('${b.id}', ${expected})" class="bg-emerald-600 hover:bg-emerald-500 px-3 py-1.5 rounded-lg text-xs font-bold">Reconcile</button>
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
+        window.finalizeBag = async (bagId, expected) => {
+            const counted = parseFloat(document.getElementById(`cnt-${bagId}`).value);
+            if (isNaN(counted) || counted < 0) return showToast('Enter counted cash', true);
+            const variance = +(counted - expected).toFixed(2);
+            await updateDoc(doc(bagsRef, bagId), {
+                status: 'reconciled',
+                countedCash: counted,
+                variance,
+                reconciledBy: currentUser.name,
+                reconciledAt: serverTimestamp()
+            });
+            await setDoc(safeDocRef, { cashOnHand: increment(counted), lastAuditAt: serverTimestamp() }, { merge: true });
+            showToast(`${bagId} reconciled (Var: ${fmt(variance)})`);
+            await loadAllData();
+        };
+
+        window.recordDeposit = async () => {
+            const method = document.getElementById('dep-method').value;
+            const amount = parseFloat(document.getElementById('dep-amount').value);
+            const fee = parseFloat(document.getElementById('dep-fee').value) || 0;
+            const ref = document.getElementById('dep-ref').value.trim() || 'N/A';
+            if (isNaN(amount) || amount <= 0) return showToast('Enter deposit amount', true);
+
+            const id = `DEP-${Date.now()}`;
+            await setDoc(doc(depositsRef, id), {
+                id, method, grossAmount: amount, fee, netAmount: +(amount - fee).toFixed(2),
+                referenceNum: ref, createdBy: currentUser.name, createdAt: serverTimestamp()
+            });
+            await setDoc(safeDocRef, { cashOnHand: increment(-amount), lastAuditAt: serverTimestamp() }, { merge: true });
+            showToast('Deposit logged');
+            await loadAllData();
+        };
+
+        function renderDeposits() {
+            const tbody = document.getElementById('deposits-table-body');
+            tbody.innerHTML = deposits.map(d => `
+                <tr>
+                    <td class="p-3 text-slate-400">${d.id}</td>
+                    <td class="p-3 text-white">${d.method}</td>
+                    <td class="p-3 text-emerald-400 font-bold">${fmt(d.grossAmount)}</td>
+                    <td class="p-3 text-red-400">${fmt(d.fee)}</td>
+                    <td class="p-3 text-blue-400 font-bold">${fmt(d.netAmount)}</td>
+                    <td class="p-3 text-slate-300">${d.referenceNum}</td>
+                </tr>`).join('') || `<tr><td colspan="6" class="p-4 text-center text-slate-500">No deposits recorded</td></tr>`;
+        }
+
+        function renderReports() {
+            const posSales = receipts.filter(r => r.type === 'sale');
+            const ecomSales = receipts.filter(r => r.type === 'online_order');
+
+            const posTotal = posSales.reduce((s, r) => s + Number(r.total || 0), 0);
+            const ecomTotal = ecomSales.reduce((s, r) => s + Number(r.total || 0), 0);
+
+            document.getElementById('rpt-pos-total').textContent = fmt(posTotal);
+            document.getElementById('rpt-pos-count').textContent = `${posSales.length} receipts`;
+            document.getElementById('rpt-ecom-total').textContent = fmt(ecomTotal);
+            document.getElementById('rpt-ecom-count').textContent = `${ecomSales.length} online orders`;
+            document.getElementById('rpt-grand-total').textContent = fmt(posTotal + ecomTotal);
+
+            document.getElementById('ecom-table-body').innerHTML = ecomSales.map(o => `
+                <tr>
+                    <td class="p-3 text-slate-400">${o.id.slice(0, 8)}...</td>
+                    <td class="p-3 text-white">${o.customer?.name || 'Guest'}</td>
+                    <td class="p-3 text-slate-300">${o.payments?.[0]?.method || 'PAYPAL'}</td>
+                    <td class="p-3 text-right text-blue-400 font-bold">${fmt(o.total)}</td>
+                </tr>`).join('') || `<tr><td colspan="4" class="p-4 text-center text-slate-500">No eCommerce sales yet</td></tr>`;
+        }
+
+        window.printSummaryReport = () => {
+            const p = document.getElementById('print-area');
+            p.innerHTML = `
+                <h2 style="text-align:center; margin:0 0 8px 0;">SALES SUMMARY REPORT</h2>
+                <p style="font-size:11px;">Date: ${new Date().toLocaleString()}</p>
+                <p style="font-size:12px;">Safe Balance: <b>${document.getElementById('safe-balance').textContent}</b></p>
+                <p style="font-size:12px;">POS Sales: <b>${document.getElementById('rpt-pos-total').textContent}</b></p>
+                <p style="font-size:12px;">eCommerce Sales: <b>${document.getElementById('rpt-ecom-total').textContent}</b></p>
+                <p style="font-size:14px; border-top:1px dashed #000; padding-top:6px;">Combined Total: <b>${document.getElementById('rpt-grand-total').textContent}</b></p>
+            `;
+            window.print();
+        };
+    </script>
+</body>
+</html>
